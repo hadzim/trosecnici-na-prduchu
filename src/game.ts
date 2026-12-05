@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { createArt, createPersonArt, poly } from './art';
-import { createSettlers, findPath, advanceSettler, type Settler } from './settlers';
+import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
 
@@ -20,6 +20,7 @@ export interface MapHooks {
 export class IslandScene extends Phaser.Scene {
   world!: World;
   people: Settler[] = [];
+  deathSites: DeathSite[] = [];
   selectedPerson: Settler | null = null;
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -88,6 +89,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   loadIsland(seed: number) {
+    this.deathSites = [];
     for (const sprite of this.peopleSprites.values()) sprite.destroy();
     for (const label of this.nameLabels.values()) label.destroy();
     this.peopleSprites.clear(); this.nameLabels.clear(); this.selectedPerson = null;
@@ -363,7 +365,7 @@ export class IslandScene extends Phaser.Scene {
   movePerson(x: number, y: number) {
     const person = this.selectedPerson;
     if (!person) return false;
-    if (person.health <= 0) { this.hooks.message('Tento trosečník zemřel. Nové dobrodružství začne obnovením mapy.'); return false; }
+    if (person.health <= 0) { this.hooks.message('Trosečník se právě vrací k lodi.'); return false; }
     // Finish the current edge when redirecting, so a new order never cuts a corner.
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
@@ -383,6 +385,21 @@ export class IslandScene extends Phaser.Scene {
   private notifyPeople() {
     const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people)])]);
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
+  }
+
+  private respawnDeadPeople() {
+    for (const person of this.people) {
+      const site = respawnSettler(person);
+      if (!site) continue;
+      this.deathSites.push(site);
+      const pos = toWorld(person.x, person.y);
+      this.peopleSprites.get(person.id)!.setPosition(pos.x, pos.y + 21).setDepth(pos.y).clearTint().setAlpha(1);
+      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118);
+      if (this.selectedPerson?.id === person.id) {
+        this.cameras.main.centerOn(pos.x, pos.y); this.clampCamera();
+      }
+    }
+    this.notifyPeople();
   }
 
   private pickPerson(x: number, y: number) {
@@ -452,6 +469,7 @@ export class IslandScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
     const dt = Math.min(delta, 50) / 1000;
+    this.respawnDeadPeople();
     this.healthBars.clear();
     for (const person of this.people) {
       const previousX = person.x, previousY = person.y;
@@ -492,9 +510,10 @@ export class IslandScene extends Phaser.Scene {
         } else if (event.type === 'died' || _time - this.lastWarning > 4000) {
           this.lastWarning = _time;
           const victim = this.people.find(person => person.id === event.victimId)!;
-          this.hooks.message(event.type === 'died' ? `${victim.name} zemřel po útoku šelmy.` : `${SPECIES[event.hunter.kind].name} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
+          this.hooks.message(event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${SPECIES[event.hunter.kind].name} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
         }
       }
+      this.respawnDeadPeople();
     }
     const waterFrame = Math.floor(this.simulationTime * 12);
     if (waterFrame !== this.lastWaterFrame) {

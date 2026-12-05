@@ -1,8 +1,10 @@
 import type { World } from './world';
 
 export interface Cell { x: number; y: number }
+export interface InventoryItem { kind: string; quantity: number }
+export interface DeathSite extends Cell { ownerId: string; items: InventoryItem[] }
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress';
-export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number }
+export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[] }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0x344452, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
   { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
@@ -45,7 +47,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === 5) break;
     }
     if (cells.length < 5) continue;
-    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, path: [], health: 100 }));
+    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: [], path: [], health: 100 }));
   }
   throw new Error('Na ostrově chybí místo pro pět trosečníků.');
 }
@@ -58,4 +60,14 @@ export function advanceSettler(person: Settler, delta: number) {
     if (distance >= length) { person.x = next.x; person.y = next.y; person.path.shift(); distance -= length; }
     else { person.x += dx / length * distance; person.y += dy / length * distance; distance = 0; }
   }
+}
+
+/** Preserve possessions at the exact death location before returning to the landing site. */
+export function respawnSettler(person: Settler): DeathSite | null {
+  if (person.health > 0) return null;
+  const site: DeathSite = { ownerId: person.id, x: person.x, y: person.y, items: person.inventory.map(item => ({ ...item })) };
+  person.inventory = [];
+  person.x = person.spawn.x; person.y = person.spawn.y;
+  person.health = 100; person.path = [];
+  return site;
 }

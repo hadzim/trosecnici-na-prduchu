@@ -65,3 +65,4 @@ Ostrov bude přibližně 2x delší a širší, tedy 4x větší plochou.
 Přidat vlka, medvěda, tygra a jaguára. Budou lovit a požírat ostatní zvířata.
 Na osamocené trosečníky budou útočit. Skupina alespoň dvou živých lidí do vzdálenosti 3 políček je odradí.
 Útoky ubírají zdraví. Při zdraví 0 trosečník zemře.
+Po smrti se trosečník znovu objeví u lodi. Až budou podporované předměty, vše co nesl zůstane na místě úmrtí; u lodi začne s prázdným inventářem.

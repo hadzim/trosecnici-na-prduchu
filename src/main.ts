@@ -130,18 +130,18 @@ function renderPeople(people: Settler[], selected: string | null) {
   for (const person of people) {
     const row = list.querySelector<HTMLButtonElement>(`[data-person="${person.id}"]`)!;
     row.setAttribute('aria-pressed', String(person.id === selected));
-    row.querySelector('small')!.textContent = person.health <= 0 ? 'Zemřel' : `${person.path.length ? 'Na cestě' : 'Čeká na úkol'} · ♥ ${person.health}`;
+    row.querySelector('small')!.textContent = person.health <= 0 ? 'Vrací se k lodi' : `${person.path.length ? 'Na cestě' : 'Čeká na úkol'} · ♥ ${person.health}`;
   }
   const detail = $('#person-detail'), person = people.find(p => p.id === selected);
   if (!person) { detail.dataset.person = ''; detail.innerHTML = '<p class="selection-empty">Pět dobrodruhů čeká na tvoje pokyny. Kliknutím na jméno se přesuneš k panáčkovi.</p>'; return; }
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Dva živí lidé do 3 políček od sebe jsou chránění. Osamoceného člověka šelmy napadnou. Zdraví 0 znamená smrt; nové dobrodružství začne obnovením mapy.</p>`;
+    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Dva živí lidé do 3 políček od sebe jsou chránění. Osamoceného člověka šelmy napadnou. Po smrti se trosečník znovu objeví u lodi se zdravím 100. Věci zůstanou na místě úmrtí, až bude dostupný inventář.</p>`;
   }
-  $('#person-state').textContent = person.health <= 0 ? 'Zemřel po útoku šelmy' : person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn';
+  $('#person-state').textContent = person.health <= 0 ? 'Vrací se k lodi' : person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn';
   $('#person-health').textContent = `Zdraví ${person.health} / 100`;
   (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
-  $('#person-protection').textContent = person.health <= 0 ? 'Už nemůže plnit úkoly.' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
+  $('#person-protection').textContent = person.health <= 0 ? 'Za chvíli bude opět u lodi.' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
   $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
   $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;

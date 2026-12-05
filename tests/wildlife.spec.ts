@@ -58,6 +58,35 @@ test('šelmy loví zvířata, ohrožují samotáře a respektují živé skupiny
     return failures;
   });
   expect(failures).toEqual([]);
-  await expect(page.locator('#person-health')).toContainText('0 / 100');
-  await expect(page.locator('#give-move')).toBeDisabled();
+  await expect(page.locator('#person-health')).toContainText('100 / 100');
+  await expect(page.locator('#give-move')).toBeEnabled();
+});
+
+test('smrt vrací člověka k lodi a zachová jeho budoucí předměty na místě úmrtí', async ({ page }) => {
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  const expected = await page.evaluate(() => {
+    const scene = (window as any).prduch, person = scene.people[0];
+    scene.setMotion(true);
+    scene.selectPerson(person.id);
+    person.x = 40.25; person.y = 40;
+    person.inventory = [{ kind: 'wood', quantity: 3 }];
+    person.path = [{ x: 41, y: 40 }]; person.health = 0;
+    return { spawn: person.spawn, id: person.id };
+  });
+  await expect.poll(async () => page.evaluate(() => (window as any).prduch.people[0].health)).toBe(100);
+  const result = await page.evaluate(() => {
+    const scene = (window as any).prduch, person = scene.people[0];
+    return { x: person.x, y: person.y, inventory: person.inventory, path: person.path, sites: scene.deathSites };
+  });
+  expect(result).toEqual({ ...expected.spawn, inventory: [], path: [], sites: [{ ownerId: expected.id, x: 40.25, y: 40, items: [{ kind: 'wood', quantity: 3 }] }] });
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => (window as any).prduch.deathSites.length)).toBe(1);
+  await expect(page.locator('#give-move')).toBeEnabled();
+  // A second death produces a distinct record, without restoring the previous possessions.
+  await page.evaluate(() => { const p = (window as any).prduch.people[0]; p.x = 42; p.y = 40; p.health = 0; });
+  await expect.poll(async () => page.evaluate(() => (window as any).prduch.deathSites.length)).toBe(2);
+  expect(await page.evaluate(() => (window as any).prduch.deathSites[1].items)).toEqual([]);
+  await page.locator('#new-island').click();
+  expect(await page.evaluate(() => (window as any).prduch.deathSites)).toEqual([]);
 });
