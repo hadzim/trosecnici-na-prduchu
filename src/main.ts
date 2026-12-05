@@ -129,7 +129,7 @@ function renderPeople(people: Settler[], selected: string | null) {
   if (!person) { detail.dataset.person = ''; detail.innerHTML = '<p class="selection-empty">Pět dobrodruhů čeká na tvoje pokyny. Kliknutím na jméno se přesuneš k panáčkovi.</p>'; return; }
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Cestu uvidíš na mapě. Stromy, skály a voda se obcházejí. Potřeby a sběr surovin přidáme v další etapě.</p>`;
+    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Cestu uvidíš na mapě. Stromy, skály a voda se obcházejí. Potřeby a sběr surovin přidáme v další etapě.</p>`;
   }
   $('#person-state').textContent = person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;

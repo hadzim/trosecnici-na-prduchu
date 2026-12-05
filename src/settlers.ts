@@ -1,7 +1,14 @@
 import type { World } from './world';
 
 export interface Cell { x: number; y: number }
-export interface Settler extends Cell { id: string; name: string; color: number; path: Cell[] }
+export interface Settler extends Cell { id: string; name: string; description: string; color: number; path: Cell[] }
+const SETTLER_PROFILES = [
+  { name: 'Jachym', color: 0xd76d50, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
+  { name: 'Kryštof', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
+  { name: 'Éďa', color: 0xd5b34e, description: 'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.' },
+  { name: 'Štěpa', color: 0xa184c9, description: 'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.' },
+  { name: 'Anička', color: 0x55ab8d, description: 'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.' },
+];
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
 export function walkable(world: World, blocked: Set<string>, cell: Cell) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;
@@ -37,7 +44,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === 5) break;
     }
     if (cells.length < 5) continue;
-    return ['Jachym', 'Kryštof', 'Éďa', 'Štěpa', 'Anička'].map((name, i) => ({ id: `settler-${i}`, name, color: [0xd76d50, 0x5ca8d0, 0xd5b34e, 0xa184c9, 0x55ab8d][i], x: cells[i].x, y: cells[i].y, path: [] }));
+    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, path: [] }));
   }
   throw new Error('Na ostrově chybí místo pro pět trosečníků.');
 }
