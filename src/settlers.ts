@@ -37,7 +37,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === 5) break;
     }
     if (cells.length < 5) continue;
-    return ['Adam', 'Bára', 'Cyril', 'Dora', 'Eda'].map((name, i) => ({ id: `settler-${i}`, name, color: [0xd76d50, 0x5ca8d0, 0xd5b34e, 0xa184c9, 0x55ab8d][i], x: cells[i].x, y: cells[i].y, path: [] }));
+    return ['Jachym', 'Kryštof', 'Éďa', 'Štěpa', 'Anička'].map((name, i) => ({ id: `settler-${i}`, name, color: [0xd76d50, 0x5ca8d0, 0xd5b34e, 0xa184c9, 0x55ab8d][i], x: cells[i].x, y: cells[i].y, path: [] }));
   }
   throw new Error('Na ostrově chybí místo pro pět trosečníků.');
 }

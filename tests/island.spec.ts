@@ -169,7 +169,7 @@ test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo'
   await page.locator('#people-tab').click();
   await expect(page.locator('.person-row')).toHaveCount(5);
   await page.locator('[data-person=settler-0]').first().click();
-  await expect(page.locator('#person-detail h3')).toHaveText('Adam');
+  await expect(page.locator('#person-detail h3')).toHaveText('Jachym');
   await page.waitForTimeout(100);
   const target = await page.evaluate(async () => {
     const scene = (window as any).prduch;
