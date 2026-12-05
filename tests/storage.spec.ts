@@ -1,3 +1,4 @@
+import { selectOnMap } from './map-input';
 import { expect,test } from '@playwright/test';
 
 test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osadu',async({page})=>{
@@ -30,14 +31,14 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
     return errors;
   });
   expect(errors).toEqual([]);
-  await page.locator('#people-tab').click();
-  await expect(page.locator('.row-action')).toHaveCount(5);
-  await page.locator('.row-action').first().selectOption('chop');
+  await selectOnMap(page);
+  await expect(page.locator('.row-action')).toHaveCount(0);
+  await page.locator('#person-action').selectOption('chop');
   expect(await page.evaluate(()=>(window as any).prduch.people[0].action)).toBe('chop');
-  await page.locator('.person-select').first().click();
-  await expect(page.locator('#person-detail')).toBeVisible();
   const side=(await page.locator('#sidebar').boundingBox())!,card=(await page.locator('#person-detail').boundingBox())!;
-  expect(card.x).toBeGreaterThanOrEqual(side.x+side.width);
-  await page.locator('#close-person').click();
-  await expect(page.locator('#person-detail')).toBeHidden();
+  expect(card.x).toBeGreaterThanOrEqual(side.x);
+  expect(card.x+card.width).toBeLessThanOrEqual(side.x+side.width);
+  expect(await page.locator('#sidebar').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+  await page.locator('#clear-selection').click();
+  await expect(page.locator('#person-detail')).toHaveCount(0);
 });

@@ -19,6 +19,7 @@ export interface MapHooks {
   activity: (status: string) => void;
   site: (x: number, y: number) => void;
   settlement: (settlement: Settlement) => void;
+  building: (building: Building) => void;
 }
 
 export class IslandScene extends Phaser.Scene {
@@ -256,6 +257,7 @@ export class IslandScene extends Phaser.Scene {
             if (!this.settlement.enter(this.selectedPerson, building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
           } else if (this.selectedPerson && building.progress < 1) { this.setAction('build'); this.settlement.assign(this.selectedPerson, 'build', building.id, building); }
           else this.hooks.message(`${building.kind === 'house' ? 'Dům · 2 místa k ukrytí' : 'Sklad · sem se nosí náklad'} · ${Math.round(building.progress * 100)} %`);
+          this.inspectBuilding(building);
         } else if (person) this.selectPerson(person.id);
         else if (this.selectedPerson) {
           const object = this.pickObject(pos.x, pos.y);
@@ -263,7 +265,9 @@ export class IslandScene extends Phaser.Scene {
           if (dropIndex >= 0) this.settlement.assign(this.selectedPerson, 'loot', String(dropIndex), this.deathSites[dropIndex]);
           else if (object && this.selectedPerson.action && this.selectedPerson.action !== 'move') {
             if (!this.settlement.target(this.selectedPerson, object)) this.hooks.message('Tato akce neodpovídá cíli. Šelmy zatím nelze lovit.');
-          } else if (this.selectedPerson.action === 'build' && !object) this.hooks.site(tile.x, tile.y);
+            this.selectObject(object);
+          } else if(object) this.selectObject(object);
+          else if (this.selectedPerson.action === 'build') this.hooks.site(tile.x, tile.y);
           else this.movePerson(tile.x, tile.y);
         } else {
           const object = this.pickObject(pos.x, pos.y);
@@ -307,6 +311,9 @@ export class IslandScene extends Phaser.Scene {
     this.selectedTile = object ? `${Math.round(object.x)},${Math.round(object.y)}` : '';
     this.hooks.select(object);
     this.drawSelection();
+  }
+  inspectBuilding(building: Building) {
+    this.selectPerson(null); this.selected=null; this.selection.clear(); this.hooks.building(building);
   }
 
   private drawSelection() {
@@ -581,7 +588,7 @@ export class IslandScene extends Phaser.Scene {
     const building = this.settlement.place(kind, x, y);
     if (!building) { this.hooks.message('Parcela potřebuje volné políčko mimo cestu panáčků.'); return false; }
     if (this.selectedPerson?.action === 'build') this.settlement.assign(this.selectedPerson, 'build', building.id, building);
-    this.drawSettlement(); return true;
+    this.drawSettlement(); this.inspectBuilding(building); return true;
   }
   private drawSettlement() {
     for (const b of this.settlement.buildings) {

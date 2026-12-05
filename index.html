@@ -18,15 +18,8 @@
 
       <div class="workspace">
         <aside id="sidebar" class="sidebar" aria-label="Průzkumnický deník">
-          <div class="sidebar-top"><span class="eyebrow">NOVÉ DOBRODRUŽSTVÍ</span><h2>První břeh<span>.</span></h2><p>Za obzorem zůstala loď.<br>Před námi je celý ostrov.</p></div>
-          <nav class="tabs" aria-label="Panely hry"><button id="explore-tab" class="tab active" aria-selected="true">Průzkum</button><button id="people-tab" class="tab" aria-selected="false">Osadníci <span>5</span></button></nav>
-          <div id="explore-panel">
-            <div class="section-heading"><h3>Co ostrov ukrývá</h3><span id="object-total"></span></div>
-            <p class="section-hint">Vyber, co chceš na mapě vidět.</p>
-            <div id="layers" class="layers"></div>
-            <section class="discovery" aria-live="polite"><div class="section-heading"><h3>Pod lupou</h3><span id="selection-coordinate" class="coordinate"></span></div><div id="selection-content"></div></section>
-          </div>
-          <div id="people-panel" hidden></div>
+          <div class="context-heading"><span class="eyebrow">VYBRÁNO NA MAPĚ</span><button id="clear-selection" class="quiet-button" aria-label="Zrušit výběr">×</button></div>
+          <div id="context-content" aria-live="polite"></div>
           <div class="sidebar-bottom"><span class="eyebrow">TVŮJ KOUSEK SVĚTA</span><div class="seed-row"><span>Mapa <strong id="seed-label"></strong></span><button id="copy-seed" class="icon-button" aria-label="Zkopírovat odkaz na tuto mapu"></button></div><button id="new-island" class="new-island-button"></button><p>Stejné číslo = stejný ostrov.</p></div>
         </aside>
         <button class="sidebar-scrim" id="sidebar-scrim" aria-label="Zavřít deník" hidden></button>
@@ -44,7 +37,7 @@
       </div>
     </div>
     <div id="toast" role="status" hidden></div>
-    <dialog id="help-dialog"><button id="close-help" class="icon-button close-dialog" aria-label="Zavřít nápovědu"></button><span class="eyebrow">MALÝ PRŮVODCE</span><h2>Vzhůru na průzkum!</h2><p>Na větším ostrově čeká pět trosečníků a také šelmy. Vyber člověka v záložce Osadníci nebo na mapě a klikni na volnou zem.</p><dl><dt>Šelmy a bezpečí</dt><dd>Vlk, medvěd, tygr a jaguár loví zvířata i osamocené lidi. Dva živí trosečníci do 3 políček od sebe jsou chránění. Příchod posily zastaví další útoky. Při zdraví 0 se trosečník znovu objeví u lodi se zdravím 100. Nesené předměty zůstanou v bedýnce na místě úmrtí. Zdraví a ochranu uvidíš v panelu; červené značky na mapce označují šelmy.</dd><dt>Pauza</dt><dd>Tlačítko pauzy vpravo zastaví zvířata, šelmy i útoky. Lidem můžeš dál zadávat pohyb. Skrytí vrstvy pouze schová její objekty; lov pokračuje.</dd><dt>Posun mapy</dt><dd>Táhni myší nebo jedním prstem. Na klávesnici použij šipky nebo WASD.</dd><dt>Přiblížení</dt><dd>Otoč kolečkem, použij tlačítka + / − nebo roztáhni dva prsty.</dd><dt>Prozkoumání</dt><dd>V záložce Průzkum klikni na strom, keř, skálu či zvíře.</dd><dt>Pokyny panáčkům</dt><dd>Na mobilu nejdřív stiskni Vybrat cíl na mapě. Nové kliknutí změní cíl; zastavení najdeš v panelu. Escape zruší výběr, panáček zadanou cestu dokončí.</dd><dt>Celý ostrov a nový začátek</dt><dd>Domeček nebo Home ukáže celý ostrov. Obnovení stránky vrátí všechny na začátek, včetně zdraví a zvířat.</dd><dt>Připomínky</dt><dd>Poznamenej si číslo mapy a políčko vybraného předmětu.</dd></dl><button id="start-exploring" class="new-island-button">Jdeme objevovat</button></dialog>
+    <dialog id="help-dialog"><button id="close-help" class="icon-button close-dialog" aria-label="Zavřít nápovědu"></button><span class="eyebrow">MALÝ PRŮVODCE</span><h2>Vzhůru na průzkum!</h2><p>Na větším ostrově čeká pět trosečníků a také šelmy. Vyber člověka kliknutím na mapu a klikni na volnou zem.</p><dl><dt>Šelmy a bezpečí</dt><dd>Vlk, medvěd, tygr a jaguár loví zvířata i osamocené lidi. Dva živí trosečníci do 3 políček od sebe jsou chránění. Příchod posily zastaví další útoky. Při zdraví 0 se trosečník znovu objeví u lodi se zdravím 100. Nesené předměty zůstanou v bedýnce na místě úmrtí. Zdraví a ochranu uvidíš v panelu; červené značky na mapce označují šelmy.</dd><dt>Pauza</dt><dd>Tlačítko pauzy vpravo zastaví zvířata, šelmy i útoky. Lidem můžeš dál zadávat pohyb. </dd><dt>Posun mapy</dt><dd>Táhni myší nebo jedním prstem. Na klávesnici použij šipky nebo WASD.</dd><dt>Přiblížení</dt><dd>Otoč kolečkem, použij tlačítka + / − nebo roztáhni dva prsty.</dd><dt>Prozkoumání</dt><dd>Klikni na postavu, strom, zvíře či budovu na mapě. V levém panelu se ukáže pouze vybraný objekt. U skladiště vidíš jen jeho vlastní zásoby.</dd><dt>Pokyny panáčkům</dt><dd>Na mobilu nejdřív stiskni Vybrat cíl na mapě. Nové kliknutí změní cíl; zastavení najdeš v panelu. Escape zruší výběr, panáček zadanou cestu dokončí.</dd><dt>Celý ostrov a nový začátek</dt><dd>Domeček nebo Home ukáže celý ostrov. Obnovení stránky vrátí všechny na začátek, včetně zdraví a zvířat.</dd><dt>Připomínky</dt><dd>Poznamenej si číslo mapy a políčko vybraného předmětu.</dd></dl><button id="start-exploring" class="new-island-button">Jdeme objevovat</button></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import { selectOnMap } from './map-input';
 import { expect, test } from '@playwright/test';
 
 test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společně', async ({ page }) => {
@@ -61,8 +62,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     return errors;
   });
   expect(errors).toEqual([]);
-  await page.locator('#people-tab').click();
-  await page.locator('.person-select').first().click();
+  await selectOnMap(page);
   await expect(page.locator('#person-action option')).toHaveCount(7);
   await page.locator('#person-action').selectOption('build');
   const point = await page.evaluate(() => {

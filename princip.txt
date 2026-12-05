@@ -74,3 +74,5 @@ Dům poskytuje úkryt dvěma lidem. Do dokončeného skladu nosí trosečníci z
 Detail člověka se otevírá v plovoucí kartě vedle menu. V seznamu zůstává zdraví a výběr akce.
 Vrak slouží od začátku jako sklad s kapacitou 5, obsahuje 1 sekeru a 1 krumpáč. Dřevorubec i horník si nejdřív dojdou pro nástroj.
 Dům stojí 2 dřeva a 1 kámen. Sklad stojí 3 dřeva a 2 kameny a má kapacitu 50 předmětů. Budovy jsou izometrické.
+
+Levý panel zobrazuje pouze objekt vybraný na mapě: člověka se zdravím a akcemi, zvíře s popisem, skladiště s jeho vlastním obsahem, dům s obyvateli. Ostatní objekty jsou v panelu skryté, přepíná se klikáním na mapu. Seznam postav a plovoucí kartu nahrazuje tento panel bez posouvání.

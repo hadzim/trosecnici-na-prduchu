@@ -1,3 +1,4 @@
+import { selectOnMap } from './map-input';
 import { expect, test, type Page } from '@playwright/test';
 
 async function openMap(page: Page) {
@@ -21,8 +22,8 @@ async function clickWreck(page: Page) {
     return { x: rect.x + camera.width / 2 + (sprite.x - camera.scrollX - camera.width / 2) * camera.zoom, y: rect.y + camera.height / 2 + (sprite.y - 60 - camera.scrollY - camera.height / 2) * camera.zoom, coordinate: `[${object.x + 1}, ${object.y + 1}]` };
   });
   await page.mouse.click(point.x, point.y);
-  await expect(page.locator('#selection-content h4')).toHaveText('Ztroskotaná loď');
-  await expect(page.locator('#selection-coordinate')).toHaveText(point.coordinate);
+  await expect(page.locator('#storage-detail h2')).toContainText('Vrak');
+  await expect(page.locator('.capacity')).toContainText('/ 5');
 }
 
 test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page }) => {
@@ -35,25 +36,19 @@ test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page
   });
   await openMap(page);
   await expect(page.locator('#seed-label')).toHaveText('#2406');
-  await expect(page.locator('.layer')).toHaveCount(6);
-  await expect(page.locator('#object-total')).toContainText('objevů');
+  await expect(page.locator('.layer')).toHaveCount(0);
+  await expect(page.locator('#context-content')).toBeVisible();
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });
 
-test('výběr objektu a filtry mění skutečnou mapu', async ({ page }) => {
+test('kliknutí na mapě přepíná panel mezi vrakem a postavou', async ({ page }) => {
   await openMap(page);
   await clickWreck(page);
-  await page.locator('[data-layer=trees]').click();
-  expect(await page.evaluate(() => {
-    const scene = (window as any).prduch;
-    return scene.world.objects.filter((object: any) => object.category === 'trees').every((object: any) => !scene.sprites.get(object.id).visible);
-  })).toBe(true);
-  await page.locator('[data-layer=trees]').click();
-  expect(await page.evaluate(() => {
-    const scene = (window as any).prduch;
-    return scene.world.objects.filter((object: any) => object.category === 'trees').every((object: any) => scene.sprites.get(object.id).visible);
-  })).toBe(true);
+  await expect(page.locator('#storage-detail')).toBeVisible();
+  await selectOnMap(page);
+  await expect(page.locator('#person-detail')).toBeVisible();
+  await expect(page.locator('#storage-detail')).toHaveCount(0);
 });
 
 test('tažení, kolečko, klávesnice a přehledová mapka ovládají kameru', async ({ page }) => {
@@ -143,8 +138,7 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   await page.locator('#menu-toggle').tap();
   await expect(page.locator('#sidebar')).toHaveClass(/open/);
-  await page.locator('#people-tab').tap();
-  await expect(page.locator('#people-panel')).toBeVisible();
+  await expect(page.locator('#context-content')).toBeVisible();
   await page.locator('#sidebar-scrim').tap({ position: { x: 340, y: 300 } });
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   await expect(page.locator('#sidebar')).not.toBeInViewport();
@@ -167,9 +161,7 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
 
 test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo', async ({ page }) => {
   await openMap(page);
-  await page.locator('#people-tab').click();
-  await expect(page.locator('.person-row')).toHaveCount(5);
-  await page.locator('[data-person=settler-0]').first().click();
+  await selectOnMap(page);
   await expect(page.locator('#person-detail h3')).toHaveText('Jáchym');
   await page.waitForTimeout(100);
   const target = await page.evaluate(async () => {
@@ -199,7 +191,7 @@ test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo'
   // Rejected destinations keep the person on dry land.
   expect(await page.evaluate(() => (window as any).prduch.movePerson(0, 0))).toBe(false);
   await expect(page.locator('#toast')).toContainText('Tudy to nejde');
-  await page.locator('#explore-tab').click();
+  await page.locator('#clear-selection').click();
   expect(await page.evaluate(() => (window as any).prduch.selectedPerson)).toBeNull();
 });
 
