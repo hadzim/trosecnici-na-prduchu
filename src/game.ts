@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createArt, createPersonArt, poly } from './art';
+import { createArt, createPersonArt, poly, brick } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
 import { Settlement, type Building } from './settlement';
@@ -590,15 +590,21 @@ export class IslandScene extends Phaser.Scene {
       if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, this.add.text(p.x, p.y - 105, '', { fontSize: '17px', backgroundColor: '#173a3e', color: '#f0e2b2' }).setOrigin(.5, 1).setDepth(9995)); }
       g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
       if (b.progress > 0) {
-        g.fillStyle(b.progress < 1 ? 0xb5a179 : 0xe7d2a3, b.progress < 1 ? .65 : 1); g.fillRect(-28, -55 * Math.max(.15, b.progress), 56, 55 * Math.max(.15, b.progress));
+        const height=48*Math.max(.1,b.progress);
+        brick(g,0,-height,64,32,height,0xf0dfb8,0xc3ac7f,0xe1c897);
       }
       if (b.progress >= 1) {
-        g.fillStyle(b.kind === 'house' ? 0x7d89bc : 0x8e6949); g.fillTriangle(-39,-55,0,-94,39,-55);
-        g.fillStyle(0x66573e); g.fillRect(-8,-28,16,30);
-        if (b.kind === 'house') { g.fillStyle(0x8fc7cc); g.fillRect(-23,-43,12,12); g.fillRect(12,-43,12,12); }
-        else { g.fillStyle(0xc39556); g.fillRect(-27,-22,14,18); g.lineStyle(2,0x80613f); g.strokeRect(-27,-22,14,18); }
+        const house=b.kind==='house';
+        poly(g,[-18,-87,0,-66,36,-48,18,-69],house?0x9ca6d4:0xb38a5b);
+        poly(g,[-36,-48,0,-30,18,-69,-18,-87],house?0x707da9:0x81613e);
+        poly(g,[0,-30,36,-48,18,-69],0xe9d5a9);
+        g.lineStyle(2,house?0xb7bfe3:0xd0a778);g.lineBetween(-18,-87,18,-69);g.lineBetween(-36,-48,0,-30);
+        poly(g,[9,10,23,3,23,-26,9,-19],0x72583b);
+        g.fillStyle(0xe4c373);g.fillCircle(19,-6,1.5);
+        if(house){poly(g,[-26,-17,-12,-10,-12,-26,-26,-33],0x90c5cd);g.lineStyle(2,0xf5dfad);g.lineBetween(-19,-29,-19,-14);g.lineBetween(-26,-25,-12,-18);brick(g,-14,-77,9,7,17,0xc2b8a2,0x958974,0xab9b80);}
+        else{brick(g,-17,2,23,13,16,0xd4ac70,0xa37e49,0x89673f,true);brick(g,-5,-9,16,10,11,0xe0bc80,0xb28e55,0x977446);}
       } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
-      this.buildingLabels.get(b.id)!.setText(`${b.kind === 'house' ? 'Dům' : 'Sklad'} ${b.progress < 1 ? Math.round(b.progress * 100) + ' %' : b.kind === 'house' ? this.people.filter(p=>p.sheltered===b.id).length + '/2' : ''}`);
+      this.buildingLabels.get(b.id)!.setText(`${b.kind === 'house' ? 'Dům' : 'Sklad'} ${b.progress < 1 ? Math.round(b.progress * 100) + ' % · dřevo '+(b.materials.wood??0)+'/'+(b.kind==='house'?2:3)+' kámen '+(b.materials.stone??0)+'/'+(b.kind==='house'?1:2) : b.kind === 'house' ? this.people.filter(p=>p.sheltered===b.id).length + '/2' : 'kapacita 50'}`);
     }
     this.dropArt.clear();
     for (const drop of this.deathSites) if (drop.items.length) { const p = toWorld(drop.x, drop.y); this.dropArt.fillStyle(0xe4bc67); this.dropArt.fillRect(p.x-10,p.y-15,20,16); this.dropArt.lineStyle(2,0x876439); this.dropArt.strokeRect(p.x-10,p.y-15,20,16); }
