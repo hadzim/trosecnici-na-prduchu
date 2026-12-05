@@ -13,6 +13,7 @@ function brick(g: G, x: number, y: number, width: number, depth: number, height:
   poly(g, [x - width / 2, y, x, y + depth / 2, x, y + depth / 2 + height, x - width / 2, y + height], left);
   poly(g, [x, y + depth / 2, x + width / 2, y, x + width / 2, y + height, x, y + depth / 2 + height], right);
   poly(g, [x, y - depth / 2, x + width / 2, y, x, y + depth / 2, x - width / 2, y], top);
+  g.lineStyle(.7,0xffffff,.16);g.lineBetween(x-width/2,y,x,y-depth/2);g.lineBetween(x,y-depth/2,x+width/2,y);
   if (stud) {
     g.fillStyle(left); g.fillEllipse(x, y - 2, width * .27, depth * .32);
     g.fillStyle(top); g.fillEllipse(x, y - 4, width * .27, depth * .32);
@@ -158,6 +159,55 @@ export function createArt(scene: Phaser.Scene) {
 
 export { brick, poly };
 
+function toyHead(g:G,x:number,y:number) {
+  g.fillStyle(0xd5a329);g.fillRoundedRect(x-12,y,24,24,4);
+  g.fillStyle(0xf4ca3c);g.fillRoundedRect(x-10,y,21,22,4);
+  g.fillStyle(0xffdf63);g.fillEllipse(x,y,24,12);
+  g.lineStyle(1,0xffef9c,.5);g.lineBetween(x-8,y+5,x-8,y+18);
+}
+
+/** Toy tree-fort based on the children's brown LEGO tower and yellow flag. */
+export function drawTower(g:G, progress:number) {
+  g.fillStyle(0x193623,.2);g.fillEllipse(5,10,102,40);
+  brick(g,0,-6,82,42,12,0x775139,0x54382a,0x65432d,true);
+  const stages=Math.ceil(progress*6);
+  for(let i=0;i<Math.min(stages,4);i++) {
+    const y=-15-i*31;
+    // Stacked curved brown wall panels, with a large open space through the centre.
+    for(const x of [-23,24]) {
+      g.fillStyle(0x69412a);g.fillRoundedRect(x-13,y-30,26,34,4);
+      g.fillStyle(x<0?0x98633b:0x815333);g.fillRoundedRect(x-10,y-30,18,30,3);
+      g.fillStyle(0xaf7847);g.fillEllipse(x,y-30,25,11);
+      g.lineStyle(1,0x412d22,.65);g.lineBetween(x-10,y,x+12,y);
+      g.lineStyle(1,0xe5ac65,.25);g.lineBetween(x-8,y-25,x-8,y-5);
+    }
+    if(i===1) brick(g,0,y-3,33,22,6,0x9eca3e,0x719f2d,0x83b631,true);
+    brick(g,-39,y+6,25,16,6,0x875736,0x543925,0x6b442d,true);
+    brick(g,40,y-2,24,16,6,0x95623c,0x60432d,0x754b30,true);
+  }
+  if(stages>=5) {
+    // Rear guardrail first, then the studded deck and front parapet.
+    brick(g,0,-160,88,45,9,0xc1965d,0x947044,0xb0844f,true);
+    for(const x of [-35,0,35]) brick(g,x,-181+Math.abs(x)*.25,8,7,23,0xe1b976,0xb78c52,0xcaa168,true);
+    g.lineStyle(5,0xd4aa6d);g.lineBetween(-41,-170,0,-190);g.lineBetween(0,-190,41,-170);
+    for(const [x,y] of [[-36,-148],[-17,-139],[5,-136],[29,-147]]) brick(g,x,y-22,9,7,23,0xe1b976,0xad814b,0xc3975b,true);
+    g.lineStyle(6,0xd4aa6d);g.lineBetween(-43,-163,3,-143);g.lineBetween(3,-143,43,-163);
+    for(const x of [-39,39]) { g.fillStyle(0x805034);g.fillEllipse(x,-153,23,13);g.fillRoundedRect(x-11,-153,23,15,4);g.fillStyle(0xa37042);g.fillEllipse(x,-154,23,12); }
+    // Pink bricks from the reference remain as small accents on the back of the lookout.
+    brick(g,-21,-178,14,10,20,0xd7a2c6,0xae739f,0xc38ab2,true);
+    brick(g,21,-181,14,10,18,0xd7a2c6,0xae739f,0xc38ab2,true);
+  }
+  if(progress>=1) {
+    g.lineStyle(5,0x302d28);g.lineBetween(31,-155,31,-237);
+    g.fillStyle(0xe4b62c);g.fillCircle(31,-239,4);
+    poly(g,[33,-234,73,-226,67,-215,74,-207,33,-215],0xf3cb31);
+    poly(g,[33,-234,40,-232,40,-213,33,-215],0xd4a520);
+    g.lineStyle(1,0xffe98e,.8);g.lineBetween(42,-230,68,-225);
+    // A small silver climbing grip echoes the little grey animal on the photograph.
+    g.fillStyle(0xaab8b9);g.fillCircle(-37,-67,4);g.fillCircle(-30,-63,4);g.fillRoundedRect(-39,-66,12,11,3);
+  }
+}
+
 export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler) {
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
@@ -194,7 +244,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
   }
   for (const x of [61, 99]) {
     brick(g, x, 104, armor ? 16 : 9, armor ? 12 : 8, 19, armor ? 0xd4e0e0 : color, armor ? 0x9db5c0 : dark, armor ? 0x7d99a8 : darker);
-    brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : ninja ? 0x344452 : 0xf0cd91, armor ? 0x8ca5b2 : ninja ? 0x253642 : 0xcaa16e, armor ? 0x6a8796 : ninja ? 0x1d2c37 : 0xb58a5c);
+    brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : ninja ? 0x344452 : 0xffd64b, armor ? 0x8ca5b2 : ninja ? 0x253642 : 0xe1ad29, armor ? 0x6a8796 : ninja ? 0x1d2c37 : 0xc99522);
   }
   if (armor) {
     brick(g, 80, 73, 31, 23, 28, 0xe0e9e7, 0xa8bec7, 0x7f9caa, true);
@@ -209,7 +259,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.fillStyle(0x344452); g.fillRoundedRect(66, 66, 26, 30, 10);
     g.fillStyle(0xc55d56); g.fillRect(64, 77, 33, 5);
     poly(g, [65, 79, 50, 76, 43, 82, 62, 84], 0xc55d56);
-    g.fillStyle(0xf1ce92); g.fillRoundedRect(71, 83, 23, 8, 3);
+    g.fillStyle(0xf5ca3c); g.fillRoundedRect(71, 83, 23, 8, 3);
     g.fillStyle(0x182b36); g.fillRect(77, 85, 3, 3); g.fillRect(88, 85, 3, 3);
     // Two separate curved sabres, one held in each gloved hand.
     for (const side of [-1, 1]) {
@@ -224,14 +274,14 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     const lift = dress ? 10 : 0;
     if (dress) {
       // Separate the head from the dress with a visible skin-coloured neck.
-      brick(g, 80, 94, 11, 8, 13, 0xf3d39d, 0xdbb87f, 0xc89e6b);
-      brick(g, 80, 68, 23, 18, 22, 0xf3d39d, 0xdbb87f, 0xc89e6b);
+      brick(g, 80, 94, 11, 8, 13, 0xffd64b, 0xe9b936, 0xc99320);
+      toyHead(g,80,68);
     }
     else {
       // Éďa has a round head instead of the usual construction-brick head.
-      g.fillStyle(0xc99d69); g.fillEllipse(80, 87, 30, 32);
-      g.fillStyle(0xf1ce94); g.fillEllipse(81, 84, 28, 30);
-      g.fillStyle(0xf8dba5); g.fillEllipse(83, 81, 21, 21);
+      g.fillStyle(0xd3a126); g.fillEllipse(80, 87, 30, 32);
+      g.fillStyle(0xf5c93c); g.fillEllipse(81, 84, 28, 30);
+      g.fillStyle(0xffdc58); g.fillEllipse(83, 81, 21, 21);
     }
     g.fillStyle(0xf2da94); g.fillEllipse(80, 74 - lift, 31, 17);
     poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81].map((value, i) => i % 2 ? value - lift : value), 0xe8c578);

@@ -3,8 +3,9 @@ import type { World, WorldObject } from './world';
 
 export const ACTIONS: Record<WorkAction, string> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', hunt: 'Zabít zvíře', mine: 'Vytěžit nerost', build: 'Stavět', auto: 'Automatika' };
 export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč' };
-export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 } };
-export interface Building extends Cell { id: string; kind: 'house' | 'warehouse'; progress: number; materials: Record<string, number> }
+export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 } };
+export const BUILDING_NAMES = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž' };
+export interface Building extends Cell { id: string; kind: 'house' | 'warehouse' | 'tower'; progress: number; materials: Record<string, number> }
 export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number> }
 interface Job { kind: 'resource' | 'build' | 'deposit' | 'shelter' | 'loot' | 'tool'; target: string; progress: number; tool?: string }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : undefined;
@@ -92,7 +93,7 @@ export class Settlement {
       if (person.path.length) { person.workStatus = job.kind === 'deposit' ? 'Nese náklad do skladu' : job.kind === 'tool' ? `Jde pro ${job.tool==='axe'?'sekeru':'krumpáč'}` : 'Jde k úkolu'; continue; }
       if (dist(person, target) > 1.15) { if (!this.approach(person, target)) this.jobs.delete(person.id); continue; }
       if (job.kind === 'deposit') {
-        const keep = toolFor(person.action ?? 'move');
+        const keep = job.tool ?? toolFor(person.action ?? 'move');
         for (const item of person.inventory) { if(item.kind===keep) continue; const amount=Math.min(item.quantity,storage!.capacity-count(storage!.items)); storage!.items[item.kind]=(storage!.items[item.kind]??0)+amount; item.quantity-=amount; }
         person.inventory=person.inventory.filter(i=>i.quantity>0); this.jobs.delete(person.id); person.workStatus = 'Uložil náklad';
       } else if (job.kind === 'tool') {
@@ -138,7 +139,7 @@ export class Settlement {
     const required=toolFor(effective);
     const cargo=person.inventory.filter(i=>i.kind!==required);
     if (cargo.length) {
-      for (const b of byDistance(this.storages.filter(s=>count(s.items)<s.capacity))) if (this.assign(person, 'deposit', b.id, b)) return;
+      for (const b of byDistance(this.storages.filter(s=>count(s.items)<s.capacity))) if (this.assign(person, 'deposit', b.id, b)) { this.jobs.get(person.id)!.tool=required; return; }
       // Builders can finish a funded parcel even when the stores are full.
       if (effective !== 'build') { person.workStatus='Sklady jsou plné'; return; }
     }

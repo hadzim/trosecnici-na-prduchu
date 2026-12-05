@@ -41,9 +41,11 @@ Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v prav�
 
 ## Práce, stavění a předměty
 
+Nově lze postavit **strážní věž za 2 dřeva a 2 kameny**. Vzorem je dětská LEGO stavba: hnědé zakřivené sloupy, zelená podlážka, ochoz se zábradlím, růžové detaily a žlutá vlajka. Věž používá běžnou parcelu a 12 sekund práce po dodání materiálu. Zatím nemá bojové bonusy, sklad ani místa k ukrytí. Grafika zachovává izometrii; postavičky mají žluté hlavičky a stavby výraznější spoje, kulaté výstupky a plastové odlesky.
+
 U vybraného trosečníka nastavte akci: Pohyb, Pokácat strom, Vytěžit kámen, Zabít zvíře, Vytěžit nerost, Stavět nebo Automatika. Pracovní režim vyhledá nejbližší dosažitelný cíl; kliknutím na vhodný objekt zadáte konkrétní cíl. Šelmy lovit nelze. Práce trvá 4 sekundy, těžba nerostu 8 sekund. Po dokončení získá člověk náklad a odnese ho do dokončeného skladu. Bez skladu čeká s nákladem; stavebník a automatika mohou mezitím stavět sklad. Po kliknutí na sklad nebo vrak uvidíte v levém panelu pouze jeho vlastní obsah a kapacitu.
 
-Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného nastavte Stavět. Tlačítko Stavět nahoře přepne vybraného člověka do tohoto režimu. V nabídce vyberte Dům nebo Sklad. Vznikne pouze parcela s 0 %. Dům stojí 2 dřeva a 1 kámen, sklad 3 dřeva a 2 kameny. Materiál se postupně rezervuje ze skladovaných zásob, takže nezabírá malý vrak. Po zajištění materiálu stavba vyžaduje 12 sekund práce po příchodu dělníka, více dělníků přispívá současně.
+Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného nastavte Stavět. Tlačítko Stavět nahoře přepne vybraného člověka do tohoto režimu. V nabídce vyberte Dům, Skladiště nebo Strážní věž. Vznikne pouze parcela s 0 %. Dům stojí 2 dřeva a 1 kámen, sklad 3 dřeva a 2 kameny. Materiál se postupně rezervuje ze skladovaných zásob, takže nezabírá malý vrak. Po zajištění materiálu stavba vyžaduje 12 sekund práce po příchodu dělníka, více dělníků přispívá současně.
 
 Vybranému člověku klikněte na dokončený dům: dojde k němu a schová se. Dům má dvě místa včetně rezervací pro příchozí. Uvnitř je člověk chráněný před šelmami a nepracuje. V panelu zvolte Vyjít z domu nebo jinou akci, aby vyšel ven.
 

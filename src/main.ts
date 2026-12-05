@@ -1,7 +1,7 @@
 import './style.css';
 import { createGame } from './game';
 import type { Settler, WorkAction } from './settlers';
-import { ACTIONS, ITEMS, type Building, type Settlement } from './settlement';
+import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, type Building, type Settlement } from './settlement';
 import { isProtected } from './wildlife';
 import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
 
@@ -105,9 +105,9 @@ function renderBuilding(building: Building) {
   const previous=document.querySelector<HTMLElement>('#building-detail');
   if(view.kind==='building' && view.id===building.id && previous?.dataset.stamp===stamp) return;
   view={kind:'building',id:building.id};
-  const title=building.kind==='house'?'Dům':'Skladiště';
+  const title=BUILDING_NAMES[building.kind];
   if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title);
-  else $('#context-content').innerHTML=`<section id="building-detail"><h2>${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${building.kind==='house'?2:3}<br>Kámen ${building.materials.stone??0}/${building.kind==='house'?1:2}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
+  else $('#context-content').innerHTML=`<section id="building-detail"><h2>${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
   if(building.kind==='house' && building.progress>=1) for(const person of scene.people.filter(p=>p.sheltered===building.id)) $('#context-content').insertAdjacentHTML('beforeend',`<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`);
   const detail=document.querySelector<HTMLElement>('#building-detail'); if(detail) detail.dataset.stamp=stamp;
@@ -118,7 +118,7 @@ function renderTile(x:number,y:number) {
   const stamp=JSON.stringify([x,y,tile?.terrain,available,scene.selectedPerson?.id]);
   if(view.kind==='tile' && $('#context-content').dataset.tileStamp===stamp) return;
   view={kind:'tile',x,y}; $('#context-content').dataset.tileStamp=stamp;
-  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><p class="section-hint">${available?'Volné místo pro stavbu.':'Tady nyní nelze stavět: voda, překážka, postava nebo její cesta.'}</p>${available?'<h3>Označit parcelu</h3><button id="place-house" class="build-choice"><strong>🏠 Dům</strong><span>2 dřeva + 1 kámen</span><small>Úkryt pro 2 trosečníky</small></button><button id="place-warehouse" class="build-choice"><strong>📦 Skladiště</strong><span>3 dřeva + 2 kameny</span><small>Kapacita 50 předmětů</small></button><p class="section-hint">Vznikne parcela. Stavitel přijde a stavbu dokončí po dodání materiálu.</p>':''}${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
+  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><p class="section-hint">${available?'Volné místo pro stavbu.':'Tady nyní nelze stavět: voda, překážka, postava nebo její cesta.'}</p>${available?'<h3>Označit parcelu</h3><button id="place-house" class="build-choice"><strong>🏠 Dům</strong><span>2 dřeva + 1 kámen</span><small>Úkryt pro 2 trosečníky</small></button><button id="place-warehouse" class="build-choice"><strong>📦 Skladiště</strong><span>3 dřeva + 2 kameny</span><small>Kapacita 50 předmětů</small></button><button id="place-tower" class="build-choice"><strong>🚩 Strážní věž</strong><span>2 dřeva + 2 kameny</span><small>Dřevěný ochoz se žlutou vlajkou</small></button><p class="section-hint">Vznikne parcela. Stavitel přijde a stavbu dokončí po dodání materiálu.</p>':''}${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
 }
 
 const { scene } = createGame(seed, {
@@ -202,6 +202,7 @@ document.addEventListener('click', event => {
   if(view.kind==='tile') {
     if(target.closest('#place-house')) scene.placeBuilding('house',view.x,view.y);
     else if(target.closest('#place-warehouse')) scene.placeBuilding('warehouse',view.x,view.y);
+    else if(target.closest('#place-tower')) scene.placeBuilding('tower',view.x,view.y);
     else if(target.closest('#move-to-tile')) { scene.movePerson(view.x,view.y); setSidebar(false); }
   }
   const leave=target.closest<HTMLElement>('[data-leave-id]');

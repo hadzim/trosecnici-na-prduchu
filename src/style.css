@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+.build-choice{padding:10px 12px!important;gap:4px!important;margin:8px 0!important}.build-choice strong{font-size:15px!important}.build-choice small{font-size:11px!important}
+
 button.brand{background:transparent;text-align:left;padding:0;border-radius:10px}button.brand:focus-visible{outline-offset:6px}.sidebar:not(:has(#map-detail)) .sidebar-bottom{display:none}
 
 #person-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}#person-actions button{background:#24474b;border:1px solid #95b78a44;border-radius:6px;padding:8px 5px;text-align:left;font-size:12px;min-height:34px}#person-actions button[aria-pressed=true]{background:#d8eaaa;color:#243b2c;border-color:#d8eaaa}#person-actions button:last-child{grid-column:1/-1}.build-choice{display:flex;flex-direction:column;gap:7px;width:100%;margin:12px 0;padding:16px;text-align:left;background:#25484a;border:1px solid #c7dda355;border-radius:9px}.build-choice strong{font-size:17px}.build-choice span{font-size:13px;color:#d8eaaa}.build-choice small{font-size:12px;color:#bacdc0}
