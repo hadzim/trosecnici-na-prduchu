@@ -27,7 +27,7 @@ Pro připomínku stačí napsat číslo mapy, název objektu a jeho políčko, n
 
 Moře, mělčiny, písečná pláž, tráva, jezírko, borovice a duby, bobulové keře, kámen, železo, uhlí a zlato. Na ostrově se procházejí ovce, divočáci a jeleni. Na pobřeží leží ztroskotaná loď. Terén je rovný, výška stavebnicových dílků je pouze výtvarný efekt.
 
-Na břehu poblíž lodi se objeví Jachym, Kryštof, Éďa, Štěpa a Anička, každý v jiné barvě. V záložce **Osadníci** vyberte jméno (pohled se k postavě přiblíží), nebo klikněte na postavičku. Potom klikněte na volné místo na souši. Panáček vyhledá cestu kolem stromů, keřů, skal, nerostů a vody. Trasu uvidíte na mapě, stav a políčko se průběžně aktualizují v panelu.
+Na břehu poblíž lodi se objeví Jáchym jako ninja se dvěma šavlemi, Kryštof a Štěpa v brnění, Éďa s krátkými světlými vlasy, kulatou hlavou a fialovým trikem a Anička s dlouhými světlými vlasy a dlouhými modrými šaty. V záložce **Osadníci** vyberte jméno (pohled se k postavě přiblíží), nebo klikněte na postavičku. Potom klikněte na volné místo na souši. Panáček vyhledá cestu kolem stromů, keřů, skal, nerostů a vody. Trasu uvidíte na mapě, stav a políčko se průběžně aktualizují v panelu.
 
 Nové kliknutí změní cíl. Nedostupný cíl ponechá předchozí platnou cestu. Na mobilu zavřete panel tlačítkem **Vybrat cíl na mapě** a klepněte na zem. **Zastavit na nejbližším políčku** dokončí právě probíhající krok. Escape nebo záložka Průzkum zruší výběr panáčka; zadanou cestu dokončí.
 

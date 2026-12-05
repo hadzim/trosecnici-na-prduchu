@@ -114,11 +114,11 @@ export class IslandScene extends Phaser.Scene {
       } else this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
-    for (const [index, person] of this.people.entries()) {
-      createPersonArt(this, person.id, person.color, index);
+    for (const person of this.people) {
+      createPersonArt(this, person);
       const p = toWorld(person.x, person.y);
       this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
-      this.nameLabels.set(person.id, this.add.text(p.x, p.y - 88, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
+      this.nameLabels.set(person.id, this.add.text(p.x, p.y - 118, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
     }
     this.peopleSignature = ''; this.notifyPeople();
     for (let i = 0; i < 120; i++) {
@@ -446,7 +446,7 @@ export class IslandScene extends Phaser.Scene {
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
-      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 88).setVisible(this.selectedPerson?.id === person.id);
+      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id);
     }
     this.notifyPeople();
     if (this.selectedPerson) this.drawSelection();

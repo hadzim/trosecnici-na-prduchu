@@ -1,14 +1,15 @@
 import type { World } from './world';
 
 export interface Cell { x: number; y: number }
-export interface Settler extends Cell { id: string; name: string; description: string; color: number; path: Cell[] }
+export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress';
+export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[] }
 const SETTLER_PROFILES = [
-  { name: 'Jachym', color: 0xd76d50, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
-  { name: 'Kryštof', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
-  { name: 'Éďa', color: 0xd5b34e, description: 'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.' },
-  { name: 'Štěpa', color: 0xa184c9, description: 'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.' },
-  { name: 'Anička', color: 0x55ab8d, description: 'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.' },
-];
+  { name: 'Jáchym', appearance: 'ninja', color: 0x344452, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
+  { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
+  { name: 'Éďa', appearance: 'blond-shirt', color: 0x9b68cb, description: 'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.' },
+  { name: 'Štěpa', appearance: 'armor', color: 0xa184c9, description: 'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.' },
+  { name: 'Anička', appearance: 'blue-dress', color: 0x508ed4, description: 'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.' },
+] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
 export function walkable(world: World, blocked: Set<string>, cell: Cell) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;

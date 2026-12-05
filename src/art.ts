@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { type Species } from './world';
+import type { Settler } from './settlers';
 
 type G = Phaser.GameObjects.Graphics;
 function poly(g: G, points: number[], color: number, alpha = 1) {
@@ -121,24 +122,86 @@ export function createArt(scene: Phaser.Scene) {
 
 export { brick, poly };
 
-export function createPersonArt(scene: Phaser.Scene, id: string, color: number, index: number) {
+export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler) {
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
-  shadow(g, 80, 148, 33);
-  for (const x of [72, 86]) {
-    brick(g, x, 127, 10, 8, 20, 0x506273, 0x384c59, 0x2a414e);
-    brick(g, x + 2, 145, 13, 9, 6, 0x624f3c, 0x493f33, 0x3e382f);
-  }
+  const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = appearance === 'blue-dress';
   const dark = Phaser.Display.Color.IntegerToColor(color).darken(18).color;
-  brick(g, 80, 101, 29, 19, 28, color, dark, Phaser.Display.Color.IntegerToColor(color).darken(30).color, true);
-  for (const x of [61, 99]) {
-    brick(g, x, 104, 9, 8, 19, color, dark, dark);
-    brick(g, x, 122, 8, 7, 7, 0xf0cd91, 0xcaa16e, 0xb58a5c);
+  const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
+  shadow(g, 80, 148, dress ? 48 : 38);
+  // Long hair hangs behind the shoulders and below the head.
+  if (dress) {
+    g.fillStyle(0xcba65c); g.fillRoundedRect(61, 69, 38, 63, 10);
+    g.fillStyle(0xefd387); g.fillRoundedRect(63, 68, 34, 58, 9);
   }
-  brick(g, 80, 78, 23, 18, 22, 0xf3d39d, 0xdbb87f, 0xc89e6b, true);
-  const hair = [0x62472f, 0x9b5638, 0x554937, 0xc3984f, 0x453e32][index];
-  brick(g, 80, 74, 26, 20, 7, hair, hair, hair);
-  g.fillStyle(0x293d39); g.fillRect(82, 87, 2.5, 3); g.fillRect(89, 84, 2.5, 3);
-  g.lineStyle(1.3, 0x986c4c); g.lineBetween(84, 94, 89, 92);
+  for (const x of [72, 86]) {
+    brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x344452 : 0x506273, armor ? 0x849eae : 0x384c59, armor ? 0x627d8e : 0x2a414e);
+    brick(g, x + 2, 145, 13, 9, 6, armor ? 0xcbd6d8 : ninja ? 0x344452 : 0x624f3c, armor ? 0x879fac : 0x493f33, armor ? 0x68828f : 0x3e382f);
+  }
+  if (dress) {
+    // A flared floor-length skirt keeps the blue dress readable at map scale.
+    poly(g, [68, 112, 91, 112, 106, 145, 81, 155, 54, 144], color);
+    poly(g, [68, 112, 80, 117, 81, 155, 54, 144], dark);
+    poly(g, [80, 117, 91, 112, 106, 145, 81, 155], darker);
+    g.lineStyle(2, 0x9ac4ef, .7); g.lineBetween(68, 122, 62, 142); g.lineBetween(89, 123, 96, 142);
+  }
+  brick(g, 80, 101, 29, 19, dress ? 18 : 28, armor ? 0xd3dfe2 : color, armor ? 0x9db4be : dark, armor ? 0x7895a5 : darker, !dress);
+  if (armor) {
+    // Coloured surcoat and steel breastplate, with shoulder plates and rivets.
+    poly(g, [70, 111, 81, 116, 91, 111, 91, 132, 81, 139, 70, 133], color);
+    brick(g, 80, 109, 20, 11, 12, 0xdce6e6, 0xabbfc5, 0x819ca9);
+    g.fillStyle(0xf1df9c); g.fillCircle(75, 120, 1.5); g.fillCircle(85, 120, 1.5);
+  }
+  if (ninja) {
+    poly(g, [65, 123, 80, 130, 95, 123, 95, 129, 80, 136, 65, 129], 0xba5753);
+    poly(g, [79, 131, 84, 132, 87, 145, 81, 141], 0xce6b5c);
+  }
+  for (const x of [61, 99]) {
+    brick(g, x, 104, armor ? 16 : 9, armor ? 12 : 8, 19, armor ? 0xd4e0e0 : color, armor ? 0x9db5c0 : dark, armor ? 0x7d99a8 : darker);
+    brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : ninja ? 0x344452 : 0xf0cd91, armor ? 0x8ca5b2 : ninja ? 0x253642 : 0xcaa16e, armor ? 0x6a8796 : ninja ? 0x1d2c37 : 0xb58a5c);
+  }
+  if (armor) {
+    brick(g, 80, 73, 31, 23, 28, 0xe0e9e7, 0xa8bec7, 0x7f9caa, true);
+    // Narrow visor, brow ridge, and breathing slots.
+    poly(g, [66, 83, 80, 90, 95, 83, 95, 88, 80, 95, 66, 88], 0x283e4a);
+    g.lineStyle(2, 0xe5edeb); g.lineBetween(80, 88, 80, 104);
+    g.lineStyle(1.5, 0x516f80); for (const x of [84, 88, 92]) g.lineBetween(x, 96 - (x - 84) * .5, x, 100 - (x - 84) * .5);
+    brick(g, 80, 65, 7, 20, 7, 0xeaf0e9, 0xb7c9cb, 0x8ca6b2);
+    poly(g, [78, 64, 77, 48, 85, 45, 88, 62], color);
+  } else if (ninja) {
+    g.fillStyle(0x202e3a); g.fillRoundedRect(64, 65, 33, 38, 12);
+    g.fillStyle(0x344452); g.fillRoundedRect(66, 66, 26, 30, 10);
+    g.fillStyle(0xc55d56); g.fillRect(64, 77, 33, 5);
+    poly(g, [65, 79, 50, 76, 43, 82, 62, 84], 0xc55d56);
+    g.fillStyle(0xf1ce92); g.fillRoundedRect(71, 83, 23, 8, 3);
+    g.fillStyle(0x182b36); g.fillRect(77, 85, 3, 3); g.fillRect(88, 85, 3, 3);
+    // Two separate curved sabres, one held in each gloved hand.
+    for (const side of [-1, 1]) {
+      const handX = 80 + side * 19;
+      const blade = [handX + side * 4, 115, handX + side * 22, 84, handX + side * 28, 65, handX + side * 29, 82, handX + side * 11, 117];
+      poly(g, blade, 0xdce9e8);
+      g.lineStyle(1.5, 0xffffff, .9); g.lineBetween(handX + side * 7, 113, handX + side * 25, 78);
+      g.lineStyle(5, 0x816343); g.lineBetween(handX, 126, handX + side * 5, 115);
+      g.lineStyle(3, 0xd9bf78); g.lineBetween(handX - side * 1, 112, handX + side * 13, 120);
+    }
+  } else {
+    if (dress) brick(g, 80, 78, 23, 18, 22, 0xf3d39d, 0xdbb87f, 0xc89e6b);
+    else {
+      // Éďa has a round head instead of the usual construction-brick head.
+      g.fillStyle(0xc99d69); g.fillEllipse(80, 87, 30, 32);
+      g.fillStyle(0xf1ce94); g.fillEllipse(81, 84, 28, 30);
+      g.fillStyle(0xf8dba5); g.fillEllipse(83, 81, 21, 21);
+    }
+    g.fillStyle(0xf2da94); g.fillEllipse(80, 74, 31, 17);
+    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81], 0xe8c578);
+    g.lineStyle(2, 0xffe6a3); g.lineBetween(72, 70, 81, 68); g.lineBetween(85, 70, 90, 73);
+    if (dress) {
+      poly(g, [65, 76, 70, 79, 69, 121, 61, 126, 62, 91], 0xf2d88e);
+      poly(g, [93, 76, 98, 81, 101, 120, 93, 125, 92, 96], 0xdabb73);
+      g.lineStyle(1.5, 0xffe6a3); g.lineBetween(65, 89, 65, 117); g.lineBetween(96, 87, 97, 116);
+    }
+    g.fillStyle(0x293d39); g.fillCircle(80, 86, 1.6); g.fillCircle(89, 85, 1.6);
+    g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93, 88, 92);
+  }
   g.generateTexture(id, 160, 172); g.destroy();
 }
