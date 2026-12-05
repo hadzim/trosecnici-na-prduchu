@@ -49,6 +49,8 @@ Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného
 
 Vybranému člověku klikněte na dokončený dům: dojde k němu a schová se. Dům má dvě místa včetně rezervací pro příchozí. Uvnitř je člověk chráněný před šelmami a nepracuje. V panelu zvolte Vyjít z domu nebo jinou akci, aby vyšel ven.
 
+Dům vychází z dětské LEGO předlohy: světlé kostkové stěny, plochá modrozelená střecha s výstupky a velké hnědé dveře s proskleným horním dílem. Zachovává izometrický pohled a při stavění mu postupně rostou stěny.
+
 Automatika přednostně ukládá náklad a získává chybějící materiál pro parcely, potom pomáhá stavět. Inventář funguje: náklad i nástroj po smrti zůstanou jako bedýnka na místě úmrtí. Vyberte člověka a klikněte na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
 
 Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna sekera a jeden krumpáč. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.

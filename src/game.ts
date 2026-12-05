@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createArt, createPersonArt, poly, brick, drawTower } from './art';
+import { createArt, createPersonArt, poly, brick, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
 import { Settlement, BUILDING_NAMES, type Building } from './settlement';
@@ -596,24 +596,25 @@ export class IslandScene extends Phaser.Scene {
       if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, this.add.text(p.x, p.y - 105, '', { fontSize: '17px', backgroundColor: '#173a3e', color: '#f0e2b2' }).setOrigin(.5, 1).setDepth(9995)); }
       g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
       if(b.kind==='tower') { drawTower(g,b.progress); this.buildingLabels.get(b.id)!.setPosition(p.x,p.y-255).setText(`Strážní věž${b.progress<1?' · '+Math.round(b.progress*100)+' %':''}`);continue; }
-      if (b.progress > 0) {
-        const height=48*Math.max(.1,b.progress);
-        brick(g,0,-height,64,32,height,0xf0dfb8,0xc3ac7f,0xe1c897);
+      if(b.kind==='house') drawHouse(g,b.progress);
+      else {
+        if (b.progress > 0) {
+          const height=48*Math.max(.1,b.progress);
+          brick(g,0,-height,64,32,height,0xf0dfb8,0xc3ac7f,0xe1c897);
+        }
+        if (b.progress >= 1) {
+          poly(g,[-18,-87,0,-66,36,-48,18,-69],0xb38a5b);
+          poly(g,[-36,-48,0,-30,18,-69,-18,-87],0x81613e);
+          poly(g,[0,-30,36,-48,18,-69],0xe9d5a9);
+          g.lineStyle(2,0xd0a778);g.lineBetween(-18,-87,18,-69);g.lineBetween(-36,-48,0,-30);
+          poly(g,[9,10,23,3,23,-26,9,-19],0x72583b);
+          g.fillStyle(0xe4c373);g.fillCircle(19,-6,1.5);
+          brick(g,-17,2,23,13,16,0xd4ac70,0xa37e49,0x89673f,true);brick(g,-5,-9,16,10,11,0xe0bc80,0xb28e55,0x977446);
+          // Studs and visible courses keep the warehouse in the same toy construction style.
+          for(const [x,y] of [[-21,-52],[-9,-46],[3,-56],[12,-72]]) {g.fillStyle(0xc39c68);g.fillEllipse(x,y,7,4);g.lineStyle(.7,0xffffff,.35);g.strokeEllipse(x,y-1,7,4);}
+          g.lineStyle(1,0x9b835b,.45);for(const y of [-7,-23]){g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);}
+        } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
       }
-      if (b.progress >= 1) {
-        const house=b.kind==='house';
-        poly(g,[-18,-87,0,-66,36,-48,18,-69],house?0x9ca6d4:0xb38a5b);
-        poly(g,[-36,-48,0,-30,18,-69,-18,-87],house?0x707da9:0x81613e);
-        poly(g,[0,-30,36,-48,18,-69],0xe9d5a9);
-        g.lineStyle(2,house?0xb7bfe3:0xd0a778);g.lineBetween(-18,-87,18,-69);g.lineBetween(-36,-48,0,-30);
-        poly(g,[9,10,23,3,23,-26,9,-19],0x72583b);
-        g.fillStyle(0xe4c373);g.fillCircle(19,-6,1.5);
-        if(house){poly(g,[-26,-17,-12,-10,-12,-26,-26,-33],0x90c5cd);g.lineStyle(2,0xf5dfad);g.lineBetween(-19,-29,-19,-14);g.lineBetween(-26,-25,-12,-18);brick(g,-14,-77,9,7,17,0xc2b8a2,0x958974,0xab9b80);}
-        else{brick(g,-17,2,23,13,16,0xd4ac70,0xa37e49,0x89673f,true);brick(g,-5,-9,16,10,11,0xe0bc80,0xb28e55,0x977446);}
-        // Studs and visible courses connect the houses to the same toy construction system.
-        for(const [x,y] of [[-21,-52],[-9,-46],[3,-56],[12,-72]]) {g.fillStyle(house?0xa9b4e1:0xc39c68);g.fillEllipse(x,y,7,4);g.lineStyle(.7,0xffffff,.35);g.strokeEllipse(x,y-1,7,4);}
-        g.lineStyle(1,0x9b835b,.45);for(const y of [-7,-23]){g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);}
-      } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
       this.buildingLabels.get(b.id)!.setText(`${b.kind === 'house' ? 'Dům' : 'Sklad'} ${b.progress < 1 ? Math.round(b.progress * 100) + ' % · dřevo '+(b.materials.wood??0)+'/'+(b.kind==='house'?2:3)+' kámen '+(b.materials.stone??0)+'/'+(b.kind==='house'?1:2) : b.kind === 'house' ? this.people.filter(p=>p.sheltered===b.id).length + '/2' : 'kapacita 50'}`);
     }
     this.dropArt.clear();

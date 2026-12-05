@@ -166,6 +166,60 @@ function toyHead(g:G,x:number,y:number) {
   g.lineStyle(1,0xffef9c,.5);g.lineBetween(x-8,y+5,x-8,y+18);
 }
 
+/** Cream toy-brick house with the flat teal roof and windowed door from the photo. */
+export function drawHouse(g:G, progress:number) {
+  g.fillStyle(0x193623,.18);g.fillEllipse(3,13,83,31);
+  if(progress>0) {
+    const height=60*progress;
+    brick(g,0,-4-height,64,32,height,0xf2eed5,0xd1cdb5,0xe4e6d9);
+    // Brick courses rise from the foundation as the builder works.
+    g.lineStyle(.8,0x899487,.45);
+    for(let h=12;h<height;h+=12) {
+      const y=12-h;
+      g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);
+      const x=(h/12)%2?16:23;
+      const jointHeight=Math.min(12,height-h);
+      g.lineBetween(x,y-x/2,x,y-x/2-jointHeight);
+      g.lineBetween(-x,y-x/2,-x,y-x/2-jointHeight);
+    }
+  }
+  if(progress<1) {
+    g.lineStyle(3,0xba9d68);g.lineBetween(-26,0,-26,-68);g.lineBetween(26,0,26,-68);g.lineBetween(-26,-68,26,-68);
+    return;
+  }
+  // Pale doorposts, a small amber brick, and a cream side wall.
+  poly(g,[-32,-64,-27,-61.5,-27,2.5,-32,0],0xf1f0dc);
+  poly(g,[-6,-51,0,-48,0,16,-6,13],0xf4f4e3);
+  poly(g,[0,-48,6,-51,6,13,0,16],0xd7e3de);
+  poly(g,[-6,-51,0,-48,0,-36,-6,-39],0xe9a72c);
+  // Recessed brown door, with a glazed upper panel and crossed wooden bars.
+  poly(g,[-27,-61.5,-6,-51,-6,13,-27,2.5],0x453526);
+  poly(g,[-25,-57,-8,-48.5,-8,10,-25,1.5],0x705238);
+  poly(g,[-23,-53,-10,-46.5,-10,-23,-23,-29.5],0xa7beb8);
+  g.lineStyle(2.2,0x493a2b);
+  g.lineBetween(-24,-54,-9,-46.5);g.lineBetween(-24,-30,-9,-22.5);
+  g.lineBetween(-23,-53,-23,-29);g.lineBetween(-10,-46.5,-10,-23);
+  g.lineBetween(-17,-50,-17,-26);g.lineBetween(-23,-41,-10,-34.5);
+  g.lineBetween(-16,-49.5,-10,-35);g.lineBetween(-16,-26,-10,-34);
+  poly(g,[-23,-25,-10,-18.5,-10,6,-23,-.5],0x62462f);
+  g.lineStyle(.8,0xa17d54,.7);g.lineBetween(-22,-23,-11,-17.5);g.lineBetween(-22,-1,-11,4.5);
+  g.fillStyle(0x382d24);g.fillEllipse(-22,-17,4,5);
+  g.fillStyle(0xc0a16b);g.fillCircle(-22.5,-18,1);
+  // A small side window is set into the lighter wall.
+  poly(g,[13,-38,26,-44.5,26,-26.5,13,-20],0xb8b59b);
+  poly(g,[15,-36,24,-40.5,24,-28,15,-23.5],0x719ea6);
+  g.lineStyle(1.5,0xf8f2d6);g.lineBetween(19.5,-38.25,19.5,-25.75);g.lineBetween(15,-30,24,-34.5);
+  // The roof is one flat studded plate, with an ivory fascia beneath it.
+  brick(g,0,-66,78,39,4,0xf5ebca,0xd9cfac,0xe7dfbf);
+  brick(g,0,-71,82,41,5,0x218c9b,0x17616f,0x1b7482);
+  for(let u=0;u<5;u++)for(let v=0;v<5;v++) {
+    const x=(u-v)*7.1,y=-87+(u+v)*3.55;
+    g.fillStyle(0x156472);g.fillEllipse(x,y,5.8,3.8);
+    g.fillStyle(0x3aa0aa);g.fillEllipse(x,y-2,5.8,3.3);
+    g.lineStyle(.6,0x9bd2cd,.55);g.strokeEllipse(x,y-2,5.8,3.3);
+  }
+}
+
 /** Toy tree-fort based on the children's brown LEGO tower and yellow flag. */
 export function drawTower(g:G, progress:number) {
   g.fillStyle(0x193623,.2);g.fillEllipse(5,10,102,40);
