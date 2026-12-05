@@ -1,4 +1,4 @@
-import { itemIcon, actionIcon } from './icons';
+import { itemIcon, actionIcon, buildingIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
 import type { Settler, WorkAction } from './settlers';
@@ -97,11 +97,11 @@ function renderSelection(object: WorldObject | null) {
   if (object.kind === 'wreck') renderStorage(scene.settlement, 'wreck-store', 'Vrak · skladiště');
   if (window.innerWidth <= 760) setSidebar(true);
 }
-function renderStorage(settlement: Settlement, id: string, title: string) {
+function renderStorage(settlement: Settlement, id: string, title: string, kind?:Building['kind']) {
   const storage=settlement.storages.find(s=>s.id===id);
   if(!storage) return;
   const used=Object.values(storage.items).reduce((a,b)=>a+b,0);
-  $('#context-content').innerHTML=`<section id="storage-detail"><h2>${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span class="item-label">${itemIcon(k)}${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
+  $('#context-content').innerHTML=`<section id="storage-detail"><h2 class="building-heading">${kind?buildingIcon(kind):''}${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span class="item-label">${itemIcon(k)}${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
 }
 function renderBuilding(building: Building) {
   const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id)]);
@@ -109,8 +109,8 @@ function renderBuilding(building: Building) {
   if(view.kind==='building' && view.id===building.id && previous?.dataset.stamp===stamp) return;
   view={kind:'building',id:building.id};
   const title=BUILDING_NAMES[building.kind];
-  if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title);
-  else $('#context-content').innerHTML=`<section id="building-detail"><h2>${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
+  if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title,building.kind);
+  else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
   if(building.kind==='house' && building.progress>=1) for(const person of scene.people.filter(p=>p.sheltered===building.id)) $('#context-content').insertAdjacentHTML('beforeend',`<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`);
   const detail=document.querySelector<HTMLElement>('#building-detail'); if(detail) detail.dataset.stamp=stamp;
@@ -128,7 +128,7 @@ function renderBuildMenu() {
   const stamp=JSON.stringify(scene.settlement.buildings.map(b=>[b.kind,b.progress>=1]));
   if(view.kind==='build-menu'&&document.querySelector<HTMLElement>('#build-menu')?.dataset.stamp===stamp)return;
   view={kind:'build-menu'};
-  $('#context-content').innerHTML=`<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom klikni na místo na mapě. Zelená políčka jsou volná, červená blokují stavbu.</p>${(Object.keys(BUILDING_NAMES) as Building['kind'][]).map(kind=>`<button class="build-choice" data-build-kind="${kind}" aria-pressed="${scene.placementKind===kind}"><strong>${BUILDING_NAMES[kind]}</strong><span>${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]} políček · ${COSTS[kind].wood} dřeva + ${COSTS[kind].stone} ${COSTS[kind].stone===1?'kámen':'kameny'}</span><small>${kind==='house'?'Úkryt pro 2 trosečníky':kind==='warehouse'?'Kapacita 50 předmětů':'Strážní ochoz se žlutou vlajkou'} · postaveno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress>=1).length} / rozestavěno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress<1).length}</small></button>`).join('')}<p class="section-hint">Umístění zrušíš pravým tlačítkem nebo Escape.</p><button id="cancel-placement" class="person-stop">Zrušit umisťování</button></section>`;
+  $('#context-content').innerHTML=`<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom klikni na místo na mapě. Zelená políčka jsou volná, červená blokují stavbu.</p>${(Object.keys(BUILDING_NAMES) as Building['kind'][]).map(kind=>`<button class="build-choice" data-build-kind="${kind}" aria-pressed="${scene.placementKind===kind}"><strong>${buildingIcon(kind)}${BUILDING_NAMES[kind]}</strong><span>${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]} políček · ${COSTS[kind].wood} dřeva + ${COSTS[kind].stone} ${COSTS[kind].stone===1?'kámen':'kameny'}</span><small>${kind==='house'?'Úkryt pro 2 trosečníky':kind==='warehouse'?'Kapacita 50 předmětů':'Strážní ochoz se žlutou vlajkou'} · postaveno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress>=1).length} / rozestavěno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress<1).length}</small></button>`).join('')}<p class="section-hint">Umístění zrušíš pravým tlačítkem nebo Escape.</p><button id="cancel-placement" class="person-stop">Zrušit umisťování</button></section>`;
   $('#build-menu').dataset.stamp=stamp;
 }
 

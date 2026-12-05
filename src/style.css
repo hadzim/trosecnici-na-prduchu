@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+.build-choice strong,.building-heading{display:flex;align-items:center;gap:9px}.build-choice .building-icon,.building-heading .building-icon{width:32px;height:32px;stroke:none}
+
 .inspector-tools{display:flex;gap:8px;flex-shrink:0;padding:0 0 10px;margin-bottom:8px;border-bottom:1px solid #ffffff20}.inspector-tools .icon-button{width:42px;height:38px;background:#24474b;border:1px solid #ffffff22}.sidebar:has(#map-detail) #sidebar-map-button,.sidebar:has(#build-menu) #build-menu-button{background:#d8eaaa;color:#243b2c}.sidebar:has(#build-menu) .context-heading{display:none}
 
 .game-icon{width:24px;height:24px;flex-shrink:0;vertical-align:middle}.item-label,.cargo-item{display:inline-flex;align-items:center;gap:8px}.cargo-item{gap:4px;white-space:nowrap}.cargo-item .game-icon{width:18px;height:18px}#person-actions button{display:flex;align-items:center;gap:6px}#person-actions .game-icon{width:21px;height:21px}.storage-items>div{align-items:center}
