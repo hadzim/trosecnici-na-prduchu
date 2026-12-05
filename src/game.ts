@@ -252,14 +252,15 @@ export class IslandScene extends Phaser.Scene {
         const tile = toTile(point.x, point.y);
         const building = [...this.settlement.buildings].sort((a,b)=>b.x+b.y-a.x-a.y).find(b => { const p = toWorld(b.x, b.y); return Math.abs(p.x - point.x) < (b.kind==='tower'?80:44) && point.y > p.y - (b.kind==='tower'?245:100) && point.y < p.y + 24; });
         const person = this.pickPerson(pos.x, pos.y);
-        if (building) {
+        // People remain selectable even inside the footprint of a tall building.
+        if (person) this.selectPerson(person.id);
+        else if (building) {
           if (this.selectedPerson && building.progress >= 1 && building.kind === 'house') {
             if (!this.settlement.enter(this.selectedPerson, building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
           } else if (this.selectedPerson && building.progress < 1) { this.setAction('build'); this.settlement.assign(this.selectedPerson, 'build', building.id, building); }
           else this.hooks.message(`${BUILDING_NAMES[building.kind]} · ${Math.round(building.progress * 100)} %`);
           this.inspectBuilding(building);
-        } else if (person) this.selectPerson(person.id);
-        else if (this.selectedPerson) {
+        } else if (this.selectedPerson) {
           const object = this.pickObject(pos.x, pos.y);
           const dropIndex = this.deathSites.findIndex(d => d.items.length && Math.hypot(d.x - tile.x, d.y - tile.y) < 1);
           if (dropIndex >= 0) this.settlement.assign(this.selectedPerson, 'loot', String(dropIndex), this.deathSites[dropIndex]);

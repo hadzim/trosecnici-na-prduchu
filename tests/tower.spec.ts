@@ -1,4 +1,25 @@
 import { expect,test } from '@playwright/test';
+import { selectOnMap } from './map-input';
+
+test('postavu za věží lze vybrat kliknutím na mapu',async({page})=>{
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:15000});
+  await page.evaluate(()=>{
+    const s=(window as any).prduch;
+    s.setMotion(false);
+    const tile=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y)&&
+      !s.world.objects.some((o:any)=>Math.hypot(o.x-t.x,o.y-t.y)<2)&&
+      ['grass','sand'].includes(s.world.tileAt(t.x-1,t.y)?.terrain));
+    s.placeBuilding('tower',tile.x,tile.y);
+    s.settlement.buildings[0].progress=1;
+    const person=s.people[0];person.x=tile.x-1;person.y=tile.y;person.path=[];
+    s.peopleSprites.get(person.id).setPosition((person.x-person.y)*40,(person.x+person.y)*20-1660+21).setDepth((person.x+person.y)*20-1660);
+  });
+  await page.locator('#clear-selection').click();
+  await selectOnMap(page);
+  await expect(page.locator('#person-detail h3')).toHaveText('Jáchym');
+  await expect(page.locator('#building-detail')).toHaveCount(0);
+});
 
 test('strážní věž stojí dvě dřeva a dva kameny a staví se dělníkem',async({page})=>{
   await page.goto('/?mapa=2406');
