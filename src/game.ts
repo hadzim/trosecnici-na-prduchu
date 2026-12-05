@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { createArt, createPersonArt, poly } from './art';
 import { createSettlers, findPath, advanceSettler, type Settler } from './settlers';
+import { WildlifeSimulation, isProtected } from './wildlife';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
 
 export interface MapHooks {
@@ -12,14 +13,8 @@ export interface MapHooks {
   people: (people: Settler[], selected: string | null) => void;
   personSelected: () => void;
   message: (message: string) => void;
-}
-interface Animal {
-  object: WorldObject;
-  sprite: Phaser.GameObjects.Image;
-  homeX: number; homeY: number;
-  targetX: number; targetY: number;
-  wait: number;
-  random: () => number;
+  population: () => void;
+  activity: (status: string) => void;
 }
 
 export class IslandScene extends Phaser.Scene {
@@ -37,7 +32,9 @@ export class IslandScene extends Phaser.Scene {
   private selection!: Phaser.GameObjects.Graphics;
   private water!: Phaser.GameObjects.Graphics;
   private sprites = new Map<string, Phaser.GameObjects.Image>();
-  private animals: Animal[] = [];
+  wildlife!: WildlifeSimulation;
+  private lastWarning = -10000;
+  private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
   private waves: { x: number; y: number; length: number; phase: number }[] = [];
   private hidden = new Set<Category>();
@@ -72,6 +69,7 @@ export class IslandScene extends Phaser.Scene {
     this.terrain = this.add.graphics().setDepth(-10000);
     this.grid = this.add.graphics().setDepth(-9999).setVisible(false);
     this.selection = this.add.graphics().setDepth(10000);
+    this.healthBars = this.add.graphics().setDepth(9997);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
@@ -95,7 +93,6 @@ export class IslandScene extends Phaser.Scene {
     this.peopleSprites.clear(); this.nameLabels.clear(); this.selectedPerson = null;
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
-    this.animals = [];
     this.blocked.clear();
     this.waves = [];
     this.selected = null;
@@ -109,11 +106,10 @@ export class IslandScene extends Phaser.Scene {
       const sprite = this.add.image(pos.x, pos.y + 21, `${object.kind}-${object.variant}`).setOrigin(.5, 1).setDepth(pos.y);
       sprite.setVisible(!this.hidden.has(object.category));
       this.sprites.set(object.id, sprite);
-      if (object.category === 'animals') {
-        this.animals.push({ object, sprite, homeX: object.x, homeY: object.y, targetX: object.x, targetY: object.y, wait: random() * 6 + 1, random: randomFrom(seed + object.x * 17 + object.y * 73) });
-      } else this.blocked.add(`${object.x},${object.y}`);
+      if (object.category !== 'animals' && object.category !== 'predators') this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
+    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked);
     for (const person of this.people) {
       createPersonArt(this, person);
       const p = toWorld(person.x, person.y);
@@ -179,9 +175,10 @@ export class IslandScene extends Phaser.Scene {
     // Bake the static island once rather than replaying thousands of drawing commands each frame.
     const left = Math.floor(this.bounds.minX - 100), top = Math.floor(this.bounds.minY - 30);
     const width = Math.ceil(this.bounds.maxX - left + 100), height = Math.ceil(this.bounds.maxY - top + 60);
-    for (let y = 0; y < height; y += 2048) for (let x = 0; x < width; x += 2048) {
-      const image = this.add.renderTexture(left + x, top + y, Math.min(2048, width - x), Math.min(2048, height - y)).setOrigin(0, 0).setDepth(-10000);
-      image.draw(this.terrain, -left - x, -top - y);
+    // Overlap one pixel at the borders to prevent filtering seams when zoomed out.
+    for (let y = 0; y < height; y += 2046) for (let x = 0; x < width; x += 2046) {
+      const image = this.add.renderTexture(left + x - 1, top + y - 1, Math.min(2046, width - x) + 2, Math.min(2046, height - y) + 2).setOrigin(0, 0).setDepth(-10000);
+      image.draw(this.terrain, -left - x + 1, -top - y + 1);
       this.terrainImages.push(image);
     }
     this.terrain.setVisible(false);
@@ -285,7 +282,7 @@ export class IslandScene extends Phaser.Scene {
     this.selection.clear();
     if (this.selectedPerson) {
       const person = this.selectedPerson, pos = toWorld(person.x, person.y);
-      this.selection.lineStyle(2 / this.cameras.main.zoom, 0xfff0a6, .95);
+      this.selection.lineStyle(2 / this.cameras.main.zoom, person.health <= 0 ? 0x879395 : isProtected(person, this.people) ? 0xb9ed96 : 0xf2a36f, .95);
       this.selection.strokeEllipse(pos.x, pos.y, 48, 25);
       if (person.path.length) {
         const points = [pos, ...person.path.map(cell => toWorld(cell.x, cell.y))];
@@ -366,6 +363,7 @@ export class IslandScene extends Phaser.Scene {
   movePerson(x: number, y: number) {
     const person = this.selectedPerson;
     if (!person) return false;
+    if (person.health <= 0) { this.hooks.message('Tento trosečník zemřel. Nové dobrodružství začne obnovením mapy.'); return false; }
     // Finish the current edge when redirecting, so a new order never cuts a corner.
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
@@ -383,7 +381,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   private notifyPeople() {
-    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length])]);
+    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people)])]);
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
   }
 
@@ -392,7 +390,7 @@ export class IslandScene extends Phaser.Scene {
     const object = this.pickObject(x, y);
     for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
       const sprite = this.peopleSprites.get(person.id)!;
-      if (object && this.sprites.get(object.id)!.depth > sprite.depth) continue;
+      if (person.health <= 0 || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
       if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, person.id) ?? 0) > 100) return person;
@@ -413,7 +411,7 @@ export class IslandScene extends Phaser.Scene {
       ctx.beginPath(); ctx.moveTo(x, y - TILE_H / 2 * scale); ctx.lineTo(x + TILE_W / 2 * scale, y); ctx.lineTo(x, y + TILE_H / 2 * scale); ctx.lineTo(x - TILE_W / 2 * scale, y); ctx.closePath(); ctx.fill();
     }
     for (const object of this.world.objects) {
-      if (this.hidden.has(object.category) || object.category === 'animals') continue;
+      if (this.hidden.has(object.category) || object.category === 'animals' || object.category === 'predators') continue;
       const p = toWorld(object.x, object.y);
       ctx.fillStyle = object.category === 'trees' ? '#3d7750' : object.category === 'minerals' ? '#ece3a0' : object.kind === 'wreck' ? '#f1e4bb' : '#7b8a64';
       ctx.fillRect((p.x - cx) * scale + width / 2 - 1, (p.y - cy) * scale + height / 2 - 1, 2, 2);
@@ -434,6 +432,15 @@ export class IslandScene extends Phaser.Scene {
     ctx.strokeStyle = '#f3edc5'; ctx.lineWidth = 1;
     ctx.strokeRect((centerX - viewWidth / 2 - cx) * scale + width / 2, (centerY - viewHeight / 2 - cy) * scale + height / 2, viewWidth * scale, viewHeight * scale);
     ctx.fillStyle = '#f3edc5'; ctx.beginPath(); ctx.arc((centerX - cx) * scale + width / 2, (centerY - cy) * scale + height / 2, 1.5, 0, Math.PI * 2); ctx.fill();
+    if (!this.hidden.has('predators')) for (const agent of this.wildlife.agents) {
+      if (agent.object.category !== 'predators') continue;
+      const p = toWorld(agent.object.x, agent.object.y);
+      ctx.fillStyle = '#f99578'; ctx.fillRect((p.x - cx) * scale + width / 2 - 1.5, (p.y - cy) * scale + height / 2 - 1.5, 3, 3);
+    }
+    for (const person of this.people) if (person.health > 0) {
+      const p = toWorld(person.x, person.y);
+      ctx.fillStyle = '#e5f4b7'; ctx.fillRect((p.x - cx) * scale + width / 2 - 1.5, (p.y - cy) * scale + height / 2 - 1.5, 3, 3);
+    }
   }
 
   private panFromMinimap(x: number, y: number) {
@@ -445,6 +452,7 @@ export class IslandScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
     const dt = Math.min(delta, 50) / 1000;
+    this.healthBars.clear();
     for (const person of this.people) {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
@@ -452,6 +460,11 @@ export class IslandScene extends Phaser.Scene {
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id);
+      if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
+      else if (person.health < 100 || this.selectedPerson?.id === person.id) {
+        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112, 38, 5);
+        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111, 36 * person.health / 100, 3);
+      }
     }
     this.notifyPeople();
     if (this.selectedPerson) this.drawSelection();
@@ -463,22 +476,23 @@ export class IslandScene extends Phaser.Scene {
     }
     if (!this.motionPaused) {
       this.simulationTime += dt;
-      for (const animal of this.animals) {
-        if (animal.wait > 0) { animal.wait -= dt; continue; }
-        const object = animal.object;
-        const dx = animal.targetX - object.x, dy = animal.targetY - object.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance < .02) {
-          object.x = animal.targetX; object.y = animal.targetY;
-          const x = Math.round(object.x) + Math.floor(animal.random() * 3) - 1;
-          const y = Math.round(object.y) + Math.floor(animal.random() * 3) - 1;
-          if (this.world.tileAt(x, y)?.terrain === 'grass' && !this.blocked.has(`${x},${y}`) && Math.hypot(x - animal.homeX, y - animal.homeY) < 3) { animal.targetX = x; animal.targetY = y; }
-          animal.wait = 1.5 + animal.random() * 5;
-        } else {
-          const speed = Math.min(distance, dt * .34);
-          object.x += dx / distance * speed; object.y += dy / distance * speed;
-          const p = toWorld(object.x, object.y);
-          animal.sprite.setPosition(p.x, p.y + 21 + Math.sin(this.simulationTime * 10) * .8).setDepth(p.y).setFlipX(dx - dy < 0);
+      const events = this.wildlife.update(dt);
+      for (const agent of this.wildlife.agents) {
+        const sprite = this.sprites.get(agent.object.id)!, p = toWorld(agent.object.x, agent.object.y);
+        const dx = p.x - sprite.x;
+        sprite.setPosition(p.x, p.y + 21).setDepth(p.y);
+        if (Math.abs(dx) > .01) sprite.setFlipX(dx < 0);
+        if (agent.state === 'attacking') sprite.setTint(0xffbf99); else sprite.clearTint();
+      }
+      for (const event of events) {
+        if (event.type === 'eaten') {
+          if (this.selected?.id === event.victimId) this.selectObject(null);
+          this.sprites.get(event.victimId)?.destroy(); this.sprites.delete(event.victimId);
+          this.hooks.population();
+        } else if (event.type === 'died' || _time - this.lastWarning > 4000) {
+          this.lastWarning = _time;
+          const victim = this.people.find(person => person.id === event.victimId)!;
+          this.hooks.message(event.type === 'died' ? `${victim.name} zemřel po útoku šelmy.` : `${SPECIES[event.hunter.kind].name} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
         }
       }
     }
@@ -497,7 +511,11 @@ export class IslandScene extends Phaser.Scene {
       if (tile !== this.selectedTile) { this.selectedTile = tile; this.hooks.position(Math.round(this.selected.x), Math.round(this.selected.y)); }
     }
     const frame = Math.floor(_time / 80);
-    if (frame !== this.lastMinimapFrame) { this.lastMinimapFrame = frame; this.drawMinimap(); }
+    if (frame !== this.lastMinimapFrame) {
+      this.lastMinimapFrame = frame; this.drawMinimap();
+      const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
+      this.hooks.activity(agent ? `${({ wandering: 'Prochází se', hunting: 'Na lovu', attacking: 'Útočí', eating: 'Požírá kořist', fleeing: 'Utíká před šelmou' })[agent.state]} · zdraví ${agent.object.health}/100` : '');
+    }
   }
 }
 

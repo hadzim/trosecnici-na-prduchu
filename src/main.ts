@@ -1,6 +1,7 @@
 import './style.css';
 import { createGame } from './game';
 import type { Settler } from './settlers';
+import { isProtected } from './wildlife';
 import { CATEGORIES, SPECIES, type Category, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -85,7 +86,7 @@ function renderSelection(object: WorldObject | null) {
   }
   const info = SPECIES[object.kind];
   $('#selection-coordinate').textContent = `[${Math.round(object.x) + 1}, ${Math.round(object.y) + 1}]`;
-  $('#selection-content').innerHTML = `<div class="selection-title"><span aria-hidden="true">${info.icon}</span><h4>${info.name}</h4></div><p class="selection-description">${info.description}</p><span class="resource-tag">${info.resource}</span>`;
+  $('#selection-content').innerHTML = `<div class="selection-title"><span aria-hidden="true">${info.icon}</span><h4>${info.name}</h4></div><p class="selection-description">${info.description}</p><p id="wildlife-state" class="section-hint"></p><span class="resource-tag">${info.resource}</span>`;
   setTab('explore');
   if (window.innerWidth <= 760) setSidebar(true);
 }
@@ -101,8 +102,13 @@ const { scene } = createGame(seed, {
   select: renderSelection,
   position: (x, y) => { $('#selection-coordinate').textContent = `[${x + 1}, ${y + 1}]`; },
   people: renderPeople,
-  personSelected: () => { setTab('people'); if (window.innerWidth <= 760) setSidebar(true); },
+  personSelected: () => {
+    setTab('people');
+    if (window.innerWidth <= 760) { setSidebar(true); requestAnimationFrame(() => $('#person-detail').scrollIntoView({ block: 'nearest' })); }
+  },
   message: message => toast(message),
+  population: () => renderLayers(),
+  activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
   zoom: percent => { $('#zoom-label').textContent = `${percent} %`; },
   hover: (name, x = 0, y = 0) => {
     const label = $('#hover-label');
@@ -117,23 +123,28 @@ const { scene } = createGame(seed, {
 
 function renderPeople(people: Settler[], selected: string | null) {
   const panel = $('#people-panel');
-  if (!panel.querySelector('#people-list')) panel.innerHTML = '<div class="section-heading"><h3>Naši trosečníci</h3><span>5 NA BŘEHU</span></div><p class="section-hint">Vyber panáčka a klikni na volnou zem.</p><div id="people-list"></div><section id="person-detail" class="discovery"></section>';
+  if (!panel.querySelector('#people-list')) panel.innerHTML = '<div class="section-heading"><h3>Naši trosečníci</h3><span id="people-alive"></span></div><p class="section-hint">Drž je ve dvojicích do 3 políček. Šelmy si na skupinku netroufnou.</p><div id="people-list"></div><section id="person-detail" class="discovery"></section>';
+  $('#people-alive').textContent = `${people.filter(person => person.health > 0).length} ŽIVÝCH`;
   const list = $('#people-list');
   if (!list.children.length) list.innerHTML = people.map(person => `<button class="person-row" data-person="${person.id}" aria-pressed="false"><span class="person-avatar" style="--shirt:#${person.color.toString(16)}">${person.name[0]}</span><span><strong>${person.name}</strong><small></small></span><span class="person-marker">○</span></button>`).join('');
   for (const person of people) {
     const row = list.querySelector<HTMLButtonElement>(`[data-person="${person.id}"]`)!;
     row.setAttribute('aria-pressed', String(person.id === selected));
-    row.querySelector('small')!.textContent = person.path.length ? 'Na cestě' : 'Čeká na úkol';
+    row.querySelector('small')!.textContent = person.health <= 0 ? 'Zemřel' : `${person.path.length ? 'Na cestě' : 'Čeká na úkol'} · ♥ ${person.health}`;
   }
   const detail = $('#person-detail'), person = people.find(p => p.id === selected);
   if (!person) { detail.dataset.person = ''; detail.innerHTML = '<p class="selection-empty">Pět dobrodruhů čeká na tvoje pokyny. Kliknutím na jméno se přesuneš k panáčkovi.</p>'; return; }
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Cestu uvidíš na mapě. Stromy, skály a voda se obcházejí. Potřeby a sběr surovin přidáme v další etapě.</p>`;
+    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Dva živí lidé do 3 políček od sebe jsou chránění. Osamoceného člověka šelmy napadnou. Zdraví 0 znamená smrt; nové dobrodružství začne obnovením mapy.</p>`;
   }
-  $('#person-state').textContent = person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn';
+  $('#person-state').textContent = person.health <= 0 ? 'Zemřel po útoku šelmy' : person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn';
+  $('#person-health').textContent = `Zdraví ${person.health} / 100`;
+  (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
+  $('#person-protection').textContent = person.health <= 0 ? 'Už nemůže plnit úkoly.' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
-  $<HTMLButtonElement>('#stop-person').disabled = !person.path.length;
+  $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
+  $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;
 }
 $('#people-panel').addEventListener('click', event => {
   const target = event.target as HTMLElement;
@@ -163,7 +174,7 @@ $('#toggle-grid').addEventListener('click', () => {
 });
 function updateMotionButton() {
   $('#toggle-motion').setAttribute('aria-pressed', String(motionPaused));
-  $('#toggle-motion').setAttribute('aria-label', motionPaused ? 'Spustit pohyb zvířat a moře' : 'Pozastavit pohyb zvířat a moře');
+$('#toggle-motion').setAttribute('aria-label', motionPaused ? 'Spustit zvířata, šelmy a moře' : 'Pozastavit zvířata, šelmy a moře');
   $('#toggle-motion').innerHTML = motionPaused ? icons.play : icons.pause;
 }
 updateMotionButton();

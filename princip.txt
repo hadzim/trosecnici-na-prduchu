@@ -58,3 +58,10 @@ Zkus začít nějakou základní vizualizací mapy ostrova. Kde jsou stromy, zv�
 Potřebujeme iterovat se zpětnou vazbou, abychom si mohli prohlédnout a komentovat co už máš.
 
 Ve hře bude panel vlevo s panáčky, kde si budeš moct vybrat panáčka a vidět jeho atributy a dávat mu úkoly (těžit dřevo / kámen / stavět / atd)
+
+Rozšíření ostrova a šelmy
+------------------------
+Ostrov bude přibližně 2x delší a širší, tedy 4x větší plochou.
+Přidat vlka, medvěda, tygra a jaguára. Budou lovit a požírat ostatní zvířata.
+Na osamocené trosečníky budou útočit. Skupina alespoň dvou živých lidí do vzdálenosti 3 políček je odradí.
+Útoky ubírají zdraví. Při zdraví 0 trosečník zemře.

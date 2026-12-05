@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function openMap(page: Page) {
   await page.goto('/?mapa=2406');
-  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
 }
 async function camera(page: Page) {
   return page.evaluate(() => {
@@ -35,7 +35,7 @@ test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page
   });
   await openMap(page);
   await expect(page.locator('#seed-label')).toHaveText('#2406');
-  await expect(page.locator('.layer')).toHaveCount(5);
+  await expect(page.locator('.layer')).toHaveCount(6);
   await expect(page.locator('#object-total')).toContainText('objevů');
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
@@ -121,7 +121,7 @@ test('každá mapa má všechny suroviny a zvířata na souši', async ({ page }
     const problems: string[] = [];
     for (const seed of [1, 2, 7, 42, 2406, 12345, 654321, 999999]) {
       const world = generateWorld(seed);
-      for (const kind of ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'wreck']) {
+      for (const kind of ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar']) {
         if (!world.objects.some((object: any) => object.kind === kind)) problems.push(`${seed}: chybí ${kind}`);
       }
       for (const object of world.objects) {
@@ -211,7 +211,7 @@ test('cesty obcházejí překážky a změna rozkazu uprostřed kroku neřeže r
     const errors: string[] = [];
     for (const seed of [1, 42, 2406, 999999]) {
       const world = generateWorld(seed);
-      const blocked = new Set<string>(world.objects.filter((o: any) => o.category !== 'animals').map((o: any) => `${o.x},${o.y}`));
+      const blocked = new Set<string>(world.objects.filter((o: any) => o.category !== 'animals' && o.category !== 'predators').map((o: any) => `${o.x},${o.y}`));
       const people = createSettlers(world, blocked);
       if (people.length !== 5 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 5) errors.push('spawn');
       for (const person of people) {

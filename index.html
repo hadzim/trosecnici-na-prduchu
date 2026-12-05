@@ -13,7 +13,7 @@
       <header class="topbar">
         <button id="menu-toggle" class="icon-button mobile-only" aria-label="Otevřít průzkumnický deník" aria-expanded="false"></button>
         <div class="brand"><span class="brand-mark" id="brand-icon"></span><div><h1>OSTROV PRDUCH</h1><p>Každé dobrodružství začíná na břehu.</p></div></div>
-        <div class="topbar-right"><span class="version"><span></span> PRVNÍ OSADNÍCI <b>0.2</b></span><button id="help-button" class="quiet-button"></button></div>
+        <div class="topbar-right"><span class="version"><span></span> DIVOKÝ OSTROV <b>0.3</b></span><button id="help-button" class="quiet-button"></button></div>
       </header>
 
       <div class="workspace">
@@ -33,18 +33,18 @@
 
         <main id="map-area" aria-label="Interaktivní mapa ostrova">
           <div id="game" tabindex="0" aria-label="Mapa. Tažením ji posuneš, kolečkem přiblížíš. Fungují také šipky a klávesy plus a minus."></div>
-          <div class="map-heading"><div class="map-tag"><span></span> NEPROZKOUMANÝ OSTROV</div><h2>Vítej na Prduchu.</h2><p>Rozhlédni se. Tady jednou vyroste vaše osada.</p></div>
+          <div class="map-heading"><div class="map-tag"><span></span> NEPROZKOUMANÝ OSTROV</div><h2>Vítej na Prduchu.</h2><p>Pozor na šelmy. Ve dvojici je bezpečněji!</p></div>
           <div class="map-tools"><button id="zoom-in" class="map-button" aria-label="Přiblížit mapu"></button><span id="zoom-label">100 %</span><button id="zoom-out" class="map-button" aria-label="Oddálit mapu"></button><span class="tool-divider"></span><button id="fit-map" class="map-button" aria-label="Ukázat celý ostrov"></button><button id="toggle-grid" class="map-button" aria-label="Zobrazit mřížku" aria-pressed="false"></button><button id="toggle-motion" class="map-button" aria-label="Pozastavit pohyb zvířat a moře" aria-pressed="false"></button></div>
           <div id="hover-label" hidden></div>
           <div class="map-caption"><span class="caption-marker"></span><div><strong>Nový domov čeká na objevení</strong><span>Klikni na strom, keř, skálu nebo zvíře.</span></div></div>
           <div class="minimap-card"><div><span>MALÝ VELKÝ SVĚT</span><span id="compass">S</span></div><canvas id="minimap" width="196" height="112" tabindex="0" aria-label="Přehled ostrova. Kliknutím přesuneš pohled."></canvas><p>kliknutím přesuneš pohled</p></div>
-          <div class="map-footer"><span id="controls-hint"></span><span class="prototype-label">PRŮZKUM OSTROVA · TERÉN JE ZATÍM ROVNÝ</span></div>
+          <div class="map-footer"><span id="controls-hint"></span><span class="prototype-label">84 × 84 POLÍČEK · ČTYŘNÁSOBNÁ PLOCHA OSTROVA</span></div>
           <div id="loading"><div class="loading-island">🏝</div><strong>Objevujeme nový ostrov…</strong><span>Rostou stromy a připlouvají vlny.</span></div>
         </main>
       </div>
     </div>
     <div id="toast" role="status" hidden></div>
-    <dialog id="help-dialog"><button id="close-help" class="icon-button close-dialog" aria-label="Zavřít nápovědu"></button><span class="eyebrow">MALÝ PRŮVODCE</span><h2>Vzhůru na průzkum!</h2><p>Na břehu čeká pět trosečníků. Vyber jednoho v záložce Osadníci nebo kliknutím na postavičku. Potom klikni na volnou zem a panáček se tam vydá.</p><dl><dt>Posun mapy</dt><dd>Táhni myší nebo jedním prstem. Na klávesnici použij šipky nebo WASD.</dd><dt>Přiblížení</dt><dd>Otoč kolečkem, použij tlačítka + / − nebo roztáhni dva prsty.</dd><dt>Prozkoumání</dt><dd>V záložce Průzkum klikni na strom, keř, skálu či zvíře.</dd><dt>Pokyny panáčkům</dt><dd>Vyber jméno v záložce Osadníci a klikni na volnou zem. Na mobilu nejdřív stiskni Vybrat cíl na mapě. Nové kliknutí změní cíl; zastavení najdeš v panelu. Escape zruší výběr, panáček zadanou cestu dokončí.</dd><dt>Celý ostrov</dt><dd>Stiskni domeček vpravo nebo klávesu Home.</dd><dt>Připomínky</dt><dd>Poznamenej si číslo mapy a políčko vybraného předmětu.</dd></dl><button id="start-exploring" class="new-island-button">Jdeme objevovat</button></dialog>
+    <dialog id="help-dialog"><button id="close-help" class="icon-button close-dialog" aria-label="Zavřít nápovědu"></button><span class="eyebrow">MALÝ PRŮVODCE</span><h2>Vzhůru na průzkum!</h2><p>Na větším ostrově čeká pět trosečníků a také šelmy. Vyber člověka v záložce Osadníci nebo na mapě a klikni na volnou zem.</p><dl><dt>Šelmy a bezpečí</dt><dd>Vlk, medvěd, tygr a jaguár loví zvířata i osamocené lidi. Dva živí trosečníci do 3 políček od sebe jsou chránění. Příchod posily zastaví další útoky. Zdraví 0 znamená smrt. Zdraví a ochranu uvidíš v panelu; červené značky na mapce označují šelmy.</dd><dt>Pauza</dt><dd>Tlačítko pauzy vpravo zastaví zvířata, šelmy i útoky. Lidem můžeš dál zadávat pohyb. Skrytí vrstvy pouze schová její objekty; lov pokračuje.</dd><dt>Posun mapy</dt><dd>Táhni myší nebo jedním prstem. Na klávesnici použij šipky nebo WASD.</dd><dt>Přiblížení</dt><dd>Otoč kolečkem, použij tlačítka + / − nebo roztáhni dva prsty.</dd><dt>Prozkoumání</dt><dd>V záložce Průzkum klikni na strom, keř, skálu či zvíře.</dd><dt>Pokyny panáčkům</dt><dd>Na mobilu nejdřív stiskni Vybrat cíl na mapě. Nové kliknutí změní cíl; zastavení najdeš v panelu. Escape zruší výběr, panáček zadanou cestu dokončí.</dd><dt>Celý ostrov a nový začátek</dt><dd>Domeček nebo Home ukáže celý ostrov. Obnovení stránky vrátí všechny na začátek, včetně zdraví a zvířat.</dd><dt>Připomínky</dt><dd>Poznamenej si číslo mapy a políčko vybraného předmětu.</dd></dl><button id="start-exploring" class="new-island-button">Jdeme objevovat</button></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
