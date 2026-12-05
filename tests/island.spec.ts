@@ -84,6 +84,7 @@ test('tažení, kolečko, klávesnice a přehledová mapka ovládají kameru', a
 test('nový ostrov má vlastní adresu a Zpět vrátí původní mapu', async ({ page }) => {
   await openMap(page);
   const original = await page.evaluate(() => (window as any).prduch.world.objects.map((object: any) => object.id));
+  await page.locator('#map-info-button').click();
   await page.locator('#new-island').click();
   await expect(page.locator('#seed-label')).not.toHaveText('#2406');
   const newLabel = await page.locator('#seed-label').textContent();

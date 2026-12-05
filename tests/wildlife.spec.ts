@@ -87,6 +87,7 @@ test('smrt vrací člověka k lodi a zachová jeho budoucí předměty na míst�
   await page.evaluate(() => { const p = (window as any).prduch.people[0]; p.x = 42; p.y = 40; p.health = 0; });
   await expect.poll(async () => page.evaluate(() => (window as any).prduch.deathSites.length)).toBe(2);
   expect(await page.evaluate(() => (window as any).prduch.deathSites[1].items)).toEqual([]);
+  await page.locator('#map-info-button').click();
   await page.locator('#new-island').click();
   expect(await page.evaluate(() => (window as any).prduch.deathSites)).toEqual([]);
 });

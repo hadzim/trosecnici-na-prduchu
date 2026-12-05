@@ -3,7 +3,7 @@ import { createGame } from './game';
 import type { Settler, WorkAction } from './settlers';
 import { ACTIONS, ITEMS, type Building, type Settlement } from './settlement';
 import { isProtected } from './wildlife';
-import { SPECIES, type Category, type World, type WorldObject } from './world';
+import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
@@ -60,12 +60,31 @@ function setSidebar(open: boolean) {
 $('#menu-toggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
 $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
-type View = { kind: 'none' } | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
+type View = { kind: 'none' } | {kind:'map'} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
 let view: View = { kind: 'none' };
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
   view = { kind: 'none' };
   $('#context-content').innerHTML = '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
+}
+function renderMapInfo() {
+  view={kind:'map'};
+  const land=world.tiles.filter(t=>t.terrain==='grass'||t.terrain==='sand').length;
+  const buildings=scene.settlement.buildings;
+  const rows=[
+    ['Rozměry',`${MAP_SIZE} × ${MAP_SIZE} políček`],
+    ['Souš',`${land} políček`],
+    ['Trosečníci',String(scene.people.filter(p=>p.health>0).length)],
+    ['Zvířata',String(world.objects.filter(o=>o.category==='animals').length)],
+    ['Šelmy',String(world.objects.filter(o=>o.category==='predators').length)],
+    ['Hotové budovy',String(buildings.filter(b=>b.progress>=1).length)],
+    ['Parcely',String(buildings.filter(b=>b.progress<1).length)],
+    ['Kapacita skladů',String(scene.settlement.storages.reduce((n,s)=>n+s.capacity,0))],
+  ];
+  const stamp=JSON.stringify(rows);
+  if(document.querySelector<HTMLElement>('#map-detail')?.dataset.stamp===stamp) return;
+  $('#context-content').innerHTML=`<section id="map-detail"><h2>Ostrov Prduch</h2><p class="section-hint">Přehled tohoto ostrova</p><div class="storage-items">${rows.map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
+  $('#map-detail').dataset.stamp=stamp;
 }
 function renderSelection(object: WorldObject | null) {
   if (!object) { if (view.kind === 'object') emptyPanel(); return; }
@@ -123,6 +142,7 @@ const { scene } = createGame(seed, {
   activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true); },
   settlement: settlement => {
+    if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
     if(view.kind==='building') { const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id); if(b) renderBuilding(b); }
     else if(view.kind==='object') { const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id); if(object?.kind==='wreck') renderStorage(settlement,'wreck-store','Vrak · skladiště'); }
@@ -137,6 +157,12 @@ const { scene } = createGame(seed, {
       label.style.top = `${Math.max(0, y - 33)}px`;
     }
   },
+});
+
+$('#map-info-button').addEventListener('click',()=>{
+  if(!world) return;
+  scene.selectPerson(null);scene.selectObject(null);renderMapInfo();
+  if(window.innerWidth<=760) setSidebar(true);
 });
 
 

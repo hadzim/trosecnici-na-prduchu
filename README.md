@@ -12,6 +12,8 @@ Pro mobil použijte adresu vypsanou ve spouštěči jako „Mobil na stejne Wi-F
 
 ## Ovládání
 
+Kliknutím na název **OSTROV PRDUCH** v horní liště otevřete v levém panelu informace o mapě: velikost, rozlohu souše, počty trosečníků, zvířat, šelem, budov a parcel i celkovou kapacitu skladů. V tomto pohledu je také číslo mapy, kopírování odkazu a tlačítko pro nový ostrov. Přehled se průběžně aktualizuje a na mobilu automaticky otevře postranní panel.
+
 - Tažení myší nebo jedním prstem: posun mapy.
 - Kolečko, tlačítka + / − nebo dva prsty: přiblížení.
 - Kliknutí na objekt: jeho popis a souřadnice v deníku vlevo. Na mobilu se deník otevře automaticky.

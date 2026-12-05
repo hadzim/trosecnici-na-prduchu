@@ -77,3 +77,4 @@ Dům stojí 2 dřeva a 1 kámen. Sklad stojí 3 dřeva a 2 kameny a má kapacitu
 
 Levý panel zobrazuje pouze objekt vybraný na mapě: člověka se zdravím a akcemi, zvíře s popisem, skladiště s jeho vlastním obsahem, dům s obyvateli. Ostatní objekty jsou v panelu skryté, přepíná se klikáním na mapu. Seznam postav a plovoucí kartu nahrazuje tento panel bez posouvání.
 Kliknutí na volné políčko ukáže informace o políčku a tlačítka konkrétních staveb, pokud je tam lze označit. Akce postav i stavby se vybírají tlačítky, nikoliv comboboxy. Vybranou postavu lze na políčko poslat tlačítkem Poslat sem.
+Informace o mapě se otevírají kliknutím na název ostrova v horní liště. Přehled v levém panelu ukáže i číslo mapy, kopírování odkazu a možnost vytvořit nový ostrov.
