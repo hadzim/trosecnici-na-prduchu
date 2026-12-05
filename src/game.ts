@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { createArt, createPersonArt, poly } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
+import { Settlement, type Building } from './settlement';
+import type { WorkAction } from './settlers';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
 
 export interface MapHooks {
@@ -15,12 +17,19 @@ export interface MapHooks {
   message: (message: string) => void;
   population: () => void;
   activity: (status: string) => void;
+  site: (x: number, y: number) => void;
+  settlement: (settlement: Settlement) => void;
 }
 
 export class IslandScene extends Phaser.Scene {
   world!: World;
   people: Settler[] = [];
   deathSites: DeathSite[] = [];
+  settlement!: Settlement;
+  private buildingArt = new Map<string, Phaser.GameObjects.Graphics>();
+  private buildingLabels = new Map<string, Phaser.GameObjects.Text>();
+  private dropArt!: Phaser.GameObjects.Graphics;
+  private settlementFrame = -1;
   selectedPerson: Settler | null = null;
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -71,6 +80,7 @@ export class IslandScene extends Phaser.Scene {
     this.grid = this.add.graphics().setDepth(-9999).setVisible(false);
     this.selection = this.add.graphics().setDepth(10000);
     this.healthBars = this.add.graphics().setDepth(9997);
+    this.dropArt = this.add.graphics().setDepth(9996);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
@@ -89,6 +99,9 @@ export class IslandScene extends Phaser.Scene {
   }
 
   loadIsland(seed: number) {
+    for (const art of this.buildingArt.values()) art.destroy();
+    for (const label of this.buildingLabels.values()) label.destroy();
+    this.buildingArt.clear(); this.buildingLabels.clear();
     this.deathSites = [];
     for (const sprite of this.peopleSprites.values()) sprite.destroy();
     for (const label of this.nameLabels.values()) label.destroy();
@@ -112,6 +125,7 @@ export class IslandScene extends Phaser.Scene {
     }
     this.people = createSettlers(this.world, this.blocked);
     this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked);
+    this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
     for (const person of this.people) {
       createPersonArt(this, person);
       const p = toWorld(person.x, person.y);
@@ -233,13 +247,28 @@ export class IslandScene extends Phaser.Scene {
       const pos = this.pointerPosition(event);
       this.pointers.delete(event.pointerId);
       if (event.type === 'pointerup' && !this.dragged && !this.hadPinch) {
+        const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
+        const tile = toTile(point.x, point.y);
+        const building = [...this.settlement.buildings].reverse().find(b => { const p = toWorld(b.x, b.y); return Math.abs(p.x - point.x) < 40 && point.y > p.y - 100 && point.y < p.y + 24; });
         const person = this.pickPerson(pos.x, pos.y);
-        if (person) this.selectPerson(person.id);
+        if (building) {
+          if (this.selectedPerson && building.progress >= 1 && building.kind === 'house') {
+            if (!this.settlement.enter(this.selectedPerson, building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
+          } else if (this.selectedPerson && building.progress < 1) { this.setAction('build'); this.settlement.assign(this.selectedPerson, 'build', building.id, building); }
+          else this.hooks.message(`${building.kind === 'house' ? 'Dům · 2 místa k ukrytí' : 'Sklad · sem se nosí náklad'} · ${Math.round(building.progress * 100)} %`);
+        } else if (person) this.selectPerson(person.id);
         else if (this.selectedPerson) {
-          const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
-          const tile = toTile(point.x, point.y);
-          this.movePerson(tile.x, tile.y);
-        } else this.selectObject(this.pickObject(pos.x, pos.y));
+          const object = this.pickObject(pos.x, pos.y);
+          const dropIndex = this.deathSites.findIndex(d => d.items.length && Math.hypot(d.x - tile.x, d.y - tile.y) < 1);
+          if (dropIndex >= 0) this.settlement.assign(this.selectedPerson, 'loot', String(dropIndex), this.deathSites[dropIndex]);
+          else if (object && this.selectedPerson.action && this.selectedPerson.action !== 'move') {
+            if (!this.settlement.target(this.selectedPerson, object)) this.hooks.message('Tato akce neodpovídá cíli. Šelmy zatím nelze lovit.');
+          } else if (this.selectedPerson.action === 'build' && !object) this.hooks.site(tile.x, tile.y);
+          else this.movePerson(tile.x, tile.y);
+        } else {
+          const object = this.pickObject(pos.x, pos.y);
+          if (object) this.selectObject(object); else this.hooks.site(tile.x, tile.y);
+        }
       }
       if (this.pointers.size === 0) { holder.classList.remove('dragging'); canvas.style.cursor = ''; }
     };
@@ -371,6 +400,7 @@ export class IslandScene extends Phaser.Scene {
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
     const route = findPath(this.world, this.blocked, start, { x, y });
     if (!route) { this.hooks.message('Tudy to nejde. Vyber volné místo na dostupné souši.'); return false; }
+    this.settlement.setAction(person, 'move');
     person.path = moving ? [start, ...route] : route;
     this.notifyPeople(); this.drawSelection(); return true;
   }
@@ -378,12 +408,13 @@ export class IslandScene extends Phaser.Scene {
   stopPerson() {
     const person = this.selectedPerson;
     if (!person) return;
+    this.settlement.setAction(person, 'move');
     person.path = Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
     this.notifyPeople();
   }
 
   private notifyPeople() {
-    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people)])]);
+    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory])]);
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
   }
 
@@ -392,6 +423,7 @@ export class IslandScene extends Phaser.Scene {
       const site = respawnSettler(person);
       if (!site) continue;
       this.deathSites.push(site);
+      this.settlement.jobs.delete(person.id);
       const pos = toWorld(person.x, person.y);
       this.peopleSprites.get(person.id)!.setPosition(pos.x, pos.y + 21).setDepth(pos.y).clearTint().setAlpha(1);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118);
@@ -407,7 +439,7 @@ export class IslandScene extends Phaser.Scene {
     const object = this.pickObject(x, y);
     for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
       const sprite = this.peopleSprites.get(person.id)!;
-      if (person.health <= 0 || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
+      if (person.health <= 0 || person.sheltered || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
       if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, person.id) ?? 0) > 100) return person;
@@ -470,14 +502,20 @@ export class IslandScene extends Phaser.Scene {
     if (!this.world || !this.cursors) return;
     const dt = Math.min(delta, 50) / 1000;
     this.respawnDeadPeople();
+    this.settlement.update(dt);
+    const liveIds = new Set(this.world.objects.map(o => o.id));
+    let removed = false;
+    for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
+    if (removed) { this.wildlife.agents = this.wildlife.agents.filter(a => liveIds.has(a.object.id)); this.drawMinimapBase(); this.hooks.population(); }
     this.healthBars.clear();
     for (const person of this.people) {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
+      sprite.setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
-      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id);
+      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
       else if (person.health < 100 || this.selectedPerson?.id === person.id) {
         this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112, 38, 5);
@@ -530,11 +568,40 @@ export class IslandScene extends Phaser.Scene {
       if (tile !== this.selectedTile) { this.selectedTile = tile; this.hooks.position(Math.round(this.selected.x), Math.round(this.selected.y)); }
     }
     const frame = Math.floor(_time / 80);
+    if (Math.floor(_time / 250) !== this.settlementFrame) { this.settlementFrame = Math.floor(_time / 250); this.drawSettlement(); this.hooks.settlement(this.settlement); }
     if (frame !== this.lastMinimapFrame) {
       this.lastMinimapFrame = frame; this.drawMinimap();
       const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
       this.hooks.activity(agent ? `${({ wandering: 'Prochází se', hunting: 'Na lovu', attacking: 'Útočí', eating: 'Požírá kořist', fleeing: 'Utíká před šelmou' })[agent.state]} · zdraví ${agent.object.health}/100` : '');
     }
+  }
+
+  setAction(action: WorkAction) { if (this.selectedPerson) { this.settlement.setAction(this.selectedPerson, action); this.notifyPeople(); } }
+  placeBuilding(kind: Building['kind'], x: number, y: number) {
+    const building = this.settlement.place(kind, x, y);
+    if (!building) { this.hooks.message('Parcela potřebuje volné políčko mimo cestu panáčků.'); return false; }
+    if (this.selectedPerson?.action === 'build') this.settlement.assign(this.selectedPerson, 'build', building.id, building);
+    this.drawSettlement(); return true;
+  }
+  private drawSettlement() {
+    for (const b of this.settlement.buildings) {
+      const p = toWorld(b.x, b.y);
+      let g = this.buildingArt.get(b.id);
+      if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, this.add.text(p.x, p.y - 105, '', { fontSize: '17px', backgroundColor: '#173a3e', color: '#f0e2b2' }).setOrigin(.5, 1).setDepth(9995)); }
+      g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
+      if (b.progress > 0) {
+        g.fillStyle(b.progress < 1 ? 0xb5a179 : 0xe7d2a3, b.progress < 1 ? .65 : 1); g.fillRect(-28, -55 * Math.max(.15, b.progress), 56, 55 * Math.max(.15, b.progress));
+      }
+      if (b.progress >= 1) {
+        g.fillStyle(b.kind === 'house' ? 0x7d89bc : 0x8e6949); g.fillTriangle(-39,-55,0,-94,39,-55);
+        g.fillStyle(0x66573e); g.fillRect(-8,-28,16,30);
+        if (b.kind === 'house') { g.fillStyle(0x8fc7cc); g.fillRect(-23,-43,12,12); g.fillRect(12,-43,12,12); }
+        else { g.fillStyle(0xc39556); g.fillRect(-27,-22,14,18); g.lineStyle(2,0x80613f); g.strokeRect(-27,-22,14,18); }
+      } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
+      this.buildingLabels.get(b.id)!.setText(`${b.kind === 'house' ? 'Dům' : 'Sklad'} ${b.progress < 1 ? Math.round(b.progress * 100) + ' %' : b.kind === 'house' ? this.people.filter(p=>p.sheltered===b.id).length + '/2' : ''}`);
+    }
+    this.dropArt.clear();
+    for (const drop of this.deathSites) if (drop.items.length) { const p = toWorld(drop.x, drop.y); this.dropArt.fillStyle(0xe4bc67); this.dropArt.fillRect(p.x-10,p.y-15,20,16); this.dropArt.lineStyle(2,0x876439); this.dropArt.strokeRect(p.x-10,p.y-15,20,16); }
   }
 }
 

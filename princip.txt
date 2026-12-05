@@ -66,3 +66,7 @@ Přidat vlka, medvěda, tygra a jaguára. Budou lovit a požírat ostatní zví�
 Na osamocené trosečníky budou útočit. Skupina alespoň dvou živých lidí do vzdálenosti 3 políček je odradí.
 Útoky ubírají zdraví. Při zdraví 0 trosečník zemře.
 Po smrti se trosečník znovu objeví u lodi. Až budou podporované předměty, vše co nesl zůstane na místě úmrtí; u lodi začne s prázdným inventářem.
+
+Pracovní režimy: pokácat strom, vytěžit kámen, zabít zvíře (nikoliv šelmu), vytěžit nerost, stavět a automatika.
+Na volné ploše lze označit parcelu domu nebo skladu. Dělník s akcí stavět musí dojít na místo a postupně stavbu dokončit.
+Dům poskytuje úkryt dvěma lidem. Do dokončeného skladu nosí trosečníci získané předměty.

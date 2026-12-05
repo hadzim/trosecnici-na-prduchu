@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+
+test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společně', async ({ page }) => {
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  const errors = await page.evaluate(async () => {
+    const { Settlement } = await import('/src/settlement.ts' as string);
+    const { advanceSettler } = await import('/src/settlers.ts' as string);
+    const { isProtected } = await import('/src/wildlife.ts' as string);
+    const people = structuredClone((window as any).prduch.people.slice(0, 3));
+    people.forEach((p: any, i: number) => { p.x = 2; p.y = 2 + i; p.path = []; });
+    const objects = [
+      { id: 'tree', kind: 'pine', category: 'trees', x: 5, y: 2, variant: 0 },
+      { id: 'stone', kind: 'stone', category: 'rocks', x: 5, y: 4, variant: 0 },
+      { id: 'iron', kind: 'iron', category: 'minerals', x: 6, y: 4, variant: 0 },
+      { id: 'sheep', kind: 'sheep', category: 'animals', x: 7, y: 4, variant: 0 },
+      { id: 'wolf', kind: 'wolf', category: 'predators', x: 8, y: 4, variant: 0 },
+    ];
+    const tiles = Array.from({ length: 196 }, (_, i) => ({ x: i % 14, y: Math.floor(i / 14), terrain: 'grass', variant: 0 }));
+    const world = { seed: 1, objects, tiles, tileAt: (x: number,y: number) => x >= 0 && y >= 0 && x < 14 && y < 14 ? tiles[y*14+x] : undefined };
+    const blocked = new Set<string>(objects.filter(o=>!['animals','predators'].includes(o.category)).map(o=>`${o.x},${o.y}`));
+    const drops = [{ ownerId: people[0].id, x: 9.25, y: 5, items: [{kind:'gold',quantity:2}] }];
+    const sim = new Settlement(world, people, blocked, drops);
+    const errors: string[] = [];
+    const run = (seconds: number) => { for (let i=0;i<seconds*10;i++) { sim.update(.1); people.forEach((p:any)=>advanceSettler(p,.1)); } };
+    const warehouse = sim.place('warehouse',3,6);
+    if (!warehouse || sim.place('house',3,6) || sim.place('house',5,2)) errors.push('neplatná parcela');
+    run(15); if (warehouse.progress !== 0) errors.push('stavba bez dělníka');
+    sim.setAction(people[0],'auto'); run(50);
+    if (warehouse.progress !== 1 || !Object.values(sim.stock).some((n:any)=>n>0)) errors.push('automatika nepostavila sklad a neuložila náklad');
+    sim.setAction(people[0],'move');
+    for (const [action,id,item] of [['stone','stone','stone'],['mine','iron','iron'],['hunt','sheep','meat']]) {
+      const target = world.objects.find((o:any)=>o.id===id);
+      if (!target) continue; // Automatika již může surovinu získat.
+      sim.setAction(people[0],action);
+      if (!sim.target(people[0],target)) errors.push(`nelze zadat ${action}`);
+      run(40);
+      if ((sim.stock[item]??0) < 3 || world.objects.some((o:any)=>o.id===id)) errors.push(`neuložená surovina ${item}`);
+    }
+    sim.setAction(people[0],'hunt');
+    if (sim.target(people[0],world.objects.find((o:any)=>o.id==='wolf'))) errors.push('lze lovit šelmu');
+    sim.setAction(people[0],'move');
+    if (!sim.assign(people[0],'loot','0',drops[0])) errors.push('nelze vyzvednout předměty');
+    run(20);
+    sim.setAction(people[0],'auto'); run(30);
+    if (drops[0].items.length || sim.stock.gold!==2) errors.push('předměty po smrti se neuložily');
+    people.forEach((p:any)=>sim.setAction(p,'move'));
+    const house = sim.place('house',10,8);
+    sim.setAction(people[0],'build'); run(35);
+    if (house.progress !== 1) errors.push('dům nedokončen');
+    people.forEach((p:any)=>sim.setAction(p,'move'));
+    if (!sim.enter(people[0],house) || !sim.enter(people[1],house) || sim.enter(people[2],house)) errors.push('kapacita domu');
+    run(20);
+    if (!people[0].sheltered || !people[1].sheltered || people[2].sheltered || !isProtected(people[0],people)) errors.push('úkryt nefunguje');
+    sim.setAction(people[0],'move'); if (people[0].sheltered) errors.push('nelze opustit dům');
+    return errors;
+  });
+  expect(errors).toEqual([]);
+  await page.locator('#people-tab').click();
+  await page.locator('.person-row').first().click();
+  await expect(page.locator('#person-action option')).toHaveCount(7);
+  await page.locator('#person-action').selectOption('build');
+  const point = await page.evaluate(() => {
+    const s = (window as any).prduch, p = s.people[0], c = s.cameras.main;
+    const tile = s.world.tiles.find((t:any)=>{
+      const sx=c.width/2+((t.x-t.y)*40-c.scrollX-c.width/2)*c.zoom, sy=c.height/2+((t.x+t.y)*20-1660-c.scrollY-c.height/2)*c.zoom;
+      return Math.hypot(t.x-p.x,t.y-p.y)<5 && Math.hypot(t.x-p.x,t.y-p.y)>2 && !s.blocked.has(`${t.x},${t.y}`) && !s.world.objects.some((o:any)=>o.x===t.x&&o.y===t.y) && ['sand','grass'].includes(t.terrain) && !s.pickPerson(sx,sy) && !s.pickObject(sx,sy);
+    });
+    const rect=s.game.canvas.getBoundingClientRect();
+    return { x:rect.x+c.width/2+((tile.x-tile.y)*40-c.scrollX-c.width/2)*c.zoom, y:rect.y+c.height/2+((tile.x+tile.y)*20-1660-c.scrollY-c.height/2)*c.zoom };
+  });
+  await page.mouse.click(point.x,point.y);
+  await expect(page.locator('#site-dialog')).toBeVisible();
+  await page.locator('#place-warehouse').click();
+  expect(await page.evaluate(()=>(window as any).prduch.settlement.buildings.length)).toBe(1);
+});

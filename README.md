@@ -29,13 +29,23 @@ Moře, mělčiny, písečná pláž, tráva, jezírko, borovice a duby, bobulov�
 
 Ovce, divočáci a jeleni se procházejí po ostrově a prchají před šelmami. Vlk, medvěd, tygr a jaguár loví zvěř; ulovené zvíře zmizí a počty v průzkumnickém deníku se aktualizují. Šelma potom 10 sekund požírá kořist. V každé mapě začínají tři šelmy od každého druhu, dál od přistání. Na přehledové mapce jsou označené červeně. V detailu zvířete je vidět jeho aktuální činnost.
 
-**Ochrana skupinou:** dva živí trosečníci do vzdálenosti 3 políček od sebe jsou chránění. Šelmy na ně neútočí a drží se od nich dál. Samotáře v dosahu mohou napadnout a ubrat mu zdraví; příchod dalšího člověka zastaví další útoky. Mrtvý člověk ochranu neposkytuje. Zdraví začíná na 100, při 0 se trosečník ihned znovu objeví na svém počátečním místě u lodi se zdravím 100 a bez předchozího pokynu. Pro budoucí inventář se zaznamená přesná poloha úmrtí a kopie nesených předmětů; oživený člověk má prázdný inventář. Předměty ani jejich sbírání zatím nejsou dostupné ve hře. Zdraví a ochrana jsou uvedené v panelu. Obnovení stránky zahájí nové dobrodružství. Brnění a šavle jsou zatím vzhled postav; aktivní obrana zbraněmi přijde v další etapě.
+**Ochrana skupinou:** dva živí trosečníci do vzdálenosti 3 políček od sebe jsou chránění. Šelmy na ně neútočí a drží se od nich dál. Samotáře v dosahu mohou napadnout a ubrat mu zdraví; příchod dalšího člověka zastaví další útoky. Mrtvý člověk ochranu neposkytuje. Zdraví začíná na 100, při 0 se trosečník ihned znovu objeví na svém počátečním místě u lodi se zdravím 100 a bez předchozího pokynu. Pro inventář se zaznamená přesná poloha úmrtí a kopie nesených předmětů; oživený člověk má prázdný inventář. Předměty zůstávají v bedýnce, kterou lze vybrat trosečníkem. Zdraví a ochrana jsou uvedené v panelu. Obnovení stránky zahájí nové dobrodružství. Brnění a šavle jsou zatím vzhled postav; aktivní obrana zbraněmi přijde v další etapě.
 
 Na břehu poblíž lodi se objeví Jáchym jako ninja se dvěma šavlemi, Kryštof a Štěpa v brnění, Éďa s krátkými světlými vlasy, kulatou hlavou a fialovým trikem a Anička s dlouhými světlými vlasy a dlouhými modrými šaty. V záložce **Osadníci** vyberte jméno (pohled se k postavě přiblíží), nebo klikněte na postavičku. Potom klikněte na volné místo na souši. Panáček vyhledá cestu kolem stromů, keřů, skal, nerostů a vody. Trasu uvidíte na mapě, stav a políčko se průběžně aktualizují v panelu.
 
 Nové kliknutí změní cíl. Nedostupný cíl ponechá předchozí platnou cestu. Na mobilu zavřete panel tlačítkem **Vybrat cíl na mapě** a klepněte na zem. **Zastavit na nejbližším políčku** dokončí právě probíhající krok. Escape nebo záložka Průzkum zruší výběr panáčka; zadanou cestu dokončí.
 
-Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v pravém panelu zastaví zvířata, šelmy, jejich útoky a moře; panáčci plní pokyny i při pozastaveném okolí. Skrytí vrstvy v deníku mění pouze zobrazení, její zvířata se dál pohybují a loví. Po načtení stránky nebo změně ostrova se panáčci vrátí na začátek. Další potřeby, léčení, sběr surovin, stavění a sklad přijdou v dalších etapách.
+Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v pravém panelu zastaví zvířata, šelmy, jejich útoky a moře; panáčci plní pokyny i při pozastaveném okolí. Skrytí vrstvy v deníku mění pouze zobrazení, její zvířata se dál pohybují a loví. Po načtení stránky nebo změně ostrova se panáčci vrátí na začátek. Další potřeby a léčení přijdou v dalších etapách.
+
+## Práce, stavění a předměty
+
+U vybraného trosečníka nastavte akci: Pohyb, Pokácat strom, Vytěžit kámen, Zabít zvíře, Vytěžit nerost, Stavět nebo Automatika. Pracovní režim vyhledá nejbližší dosažitelný cíl; kliknutím na vhodný objekt zadáte konkrétní cíl. Šelmy lovit nelze. Práce trvá 4 sekundy, těžba nerostu 8 sekund. Po dokončení získá člověk náklad a odnese ho do dokončeného skladu. Bez skladu čeká s nákladem; stavebník a automatika mohou mezitím stavět sklad. Obsah skladu je společný a ukazuje se dole na mapě.
+
+Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného nastavte Stavět. Tlačítko Stavět nahoře přepne vybraného člověka do tohoto režimu. V nabídce vyberte Dům nebo Sklad. Vznikne pouze parcela s 0 %. Stavba vyžaduje 12 sekund práce po příchodu dělníka, více dělníků přispívá současně. První verze staveb zatím nestojí suroviny.
+
+Vybranému člověku klikněte na dokončený dům: dojde k němu a schová se. Dům má dvě místa včetně rezervací pro příchozí. Uvnitř je člověk chráněný před šelmami a nepracuje. V panelu zvolte Vyjít z domu nebo jinou akci, aby vyšel ven.
+
+Automatika přednostně ukládá náklad, pomáhá na parcelách a pak získává blízké suroviny, které jsou ve skladu nejméně zastoupené. Inventář nyní funguje: náklad po smrti zůstane jako bedýnka na místě úmrtí. Vyberte člověka a klikněte na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
 
 ## Vývoj
 
