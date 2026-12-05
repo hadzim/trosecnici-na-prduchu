@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+.game-icon{width:24px;height:24px;flex-shrink:0;vertical-align:middle}.item-label,.cargo-item{display:inline-flex;align-items:center;gap:8px}.cargo-item{gap:4px;white-space:nowrap}.cargo-item .game-icon{width:18px;height:18px}#person-actions button{display:flex;align-items:center;gap:6px}#person-actions .game-icon{width:21px;height:21px}.storage-items>div{align-items:center}
+
 .build-choice{padding:10px 12px!important;gap:4px!important;margin:8px 0!important}.build-choice strong{font-size:15px!important}.build-choice small{font-size:11px!important}
 
 button.brand{background:transparent;text-align:left;padding:0;border-radius:10px}button.brand:focus-visible{outline-offset:6px}.sidebar:not(:has(#map-detail)) .sidebar-bottom{display:none}

@@ -1,3 +1,4 @@
+import { itemIcon, actionIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
 import type { Settler, WorkAction } from './settlers';
@@ -98,7 +99,7 @@ function renderStorage(settlement: Settlement, id: string, title: string) {
   const storage=settlement.storages.find(s=>s.id===id);
   if(!storage) return;
   const used=Object.values(storage.items).reduce((a,b)=>a+b,0);
-  $('#context-content').innerHTML=`<section id="storage-detail"><h2>${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span>${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
+  $('#context-content').innerHTML=`<section id="storage-detail"><h2>${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span class="item-label">${itemIcon(k)}${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
 }
 function renderBuilding(building: Building) {
   const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id)]);
@@ -181,11 +182,11 @@ function renderPeople(people: Settler[], selected: string | null) {
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
     detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
-    $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="Akce trosečníka">${Object.entries(ACTIONS).map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${label}</button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
+    $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="Akce trosečníka">${Object.entries(ACTIONS).map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
 
   }
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) button.setAttribute('aria-pressed',String(button.dataset.action===(person.action??'move')));
-  $('#person-cargo').textContent = 'Náklad: ' + (person.inventory.map(item => `${ITEMS[item.kind] ?? item.kind} ${item.quantity}`).join(', ') || 'prázdný');
+  $('#person-cargo').innerHTML = 'Náklad: ' + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
   $('#leave-house').hidden = !person.sheltered;
   $('#person-state').textContent = person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
   $('#person-health').textContent = `Zdraví ${person.health} / 100`;
