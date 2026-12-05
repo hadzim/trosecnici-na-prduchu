@@ -53,6 +53,8 @@ Vybranému člověku klikněte pravým tlačítkem na dokončený dům: dojde k 
 
 Dům vychází z dětské LEGO předlohy: světlé kostkové stěny, plochá modrozelená střecha s výstupky a velké hnědé dveře s proskleným horním dílem. Zachovává izometrický pohled a při stavění mu postupně rostou stěny.
 
+Vytěžené dřevo a kámen putují přednostně přímo na nejbližší dosažitelnou rozestavěnou budovu, která je potřebuje. Postava na místě předá jen chybějící množství. Zbytek může odnést na další stavbu a potom do skladu. To funguje i při plném skladu; nástroje si postava ponechá. Pokud zásobování mezitím dokončí někdo jiný, nosič si najde jiný cíl.
+
 Stavitel potřebuje kladivo. Ve vraku je od začátku po jednom kladivu, sekeře a krumpáči; kapacita vraku zůstává 5 předmětů. Pro nástroj se chodí do skladu a po smrti zůstane spolu s nákladem na zemi. Kácení, těžba a stavění mají animovaný pohyb nástroje pouze při skutečné práci. Při přepravě získaných surovin postava drží klády nebo podnos s kamením, rudou, uhlím, zlatem či masem; po vyložení náklad zmizí.
 
 Automatika přednostně ukládá náklad a získává chybějící materiál pro parcely, potom pomáhá stavět. Inventář funguje: náklad i nástroj po smrti zůstanou jako bedýnka na místě úmrtí. Vyberte člověka a klikněte pravým tlačítkem na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
