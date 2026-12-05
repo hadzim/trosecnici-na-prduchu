@@ -3,8 +3,9 @@ import type { World } from './world';
 export interface Cell { x: number; y: number }
 export interface InventoryItem { kind: string; quantity: number }
 export interface DeathSite extends Cell { ownerId: string; items: InventoryItem[] }
+export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'mine' | 'build' | 'auto';
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress';
-export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[] }
+export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0x344452, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
   { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
@@ -69,5 +70,6 @@ export function respawnSettler(person: Settler): DeathSite | null {
   person.inventory = [];
   person.x = person.spawn.x; person.y = person.spawn.y;
   person.health = 100; person.path = [];
+  person.action = 'move'; person.sheltered = undefined; person.workStatus = undefined;
   return site;
 }

@@ -3,7 +3,7 @@ import { randomFrom, type PredatorKind, type World, type WorldObject } from './w
 
 export const GROUP_RADIUS = 3;
 export function isProtected(person: Settler, people: Settler[]) {
-  return person.health > 0 && people.some(other => other.id !== person.id && other.health > 0 && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS);
+  return person.health > 0 && (!!person.sheltered || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
 }
 export interface WildlifeAgent {
   object: WorldObject;
@@ -32,7 +32,7 @@ export class WildlifeSimulation {
 
   update(dt: number): WildlifeEvent[] {
     const events: WildlifeEvent[] = [];
-    const protectedPeople = this.people.filter(person => isProtected(person, this.people));
+    const protectedPeople = this.people.filter(person => !person.sheltered && isProtected(person, this.people));
     const dangerousGround = new Set(this.blocked);
     for (const person of protectedPeople) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
       const cell = { x: Math.round(person.x) + dx, y: Math.round(person.y) + dy };
@@ -51,6 +51,14 @@ export class WildlifeSimulation {
         agent.targetId = null; agent.think = 0; agent.state = 'wandering';
         // Finish only the current tile edge before retreating from a newly formed group.
         agent.path = Number.isInteger(object.x) && Number.isInteger(object.y) ? [] : agent.path.slice(0, 1);
+      }
+      if (agent.path.length) {
+        const destination = agent.path[0];
+        if (this.blocked.has(`${destination.x},${destination.y}`)) {
+          const back = { x: destination.x > object.x ? Math.floor(object.x) : Math.ceil(object.x), y: destination.y > object.y ? Math.floor(object.y) : Math.ceil(object.y) };
+          agent.path = Number.isInteger(object.x) && Number.isInteger(object.y) ? [] : [back];
+          agent.think = 0;
+        }
       }
       if (agent.path.length) {
         const next = agent.path[0], dx = next.x - object.x, dy = next.y - object.y, length = Math.hypot(dx, dy);
