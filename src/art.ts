@@ -215,14 +215,23 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
   const dark = Phaser.Display.Color.IntegerToColor(color).darken(18).color;
   const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
   shadow(g, 80, 148, dress ? 48 : 38);
+  if(ninja) {
+    // The second golden sabre is carried diagonally behind the shoulder.
+    poly(g,[109,140,56,81,61,76,114,135],0xb18a2c);
+    poly(g,[109,137,58,80,61,78,114,134],0xd4ad45);
+    g.lineStyle(5,0xbf9734);g.lineBetween(58,78,47,63);
+    g.lineStyle(2,0xf2d780);for(let i=0;i<4;i++)g.lineBetween(48+i*2,64+i*3,52+i*2,62+i*3);
+    g.fillStyle(0xd8b34e);g.fillCircle(46,62,4);
+    g.lineStyle(3,0xe6c165);g.lineBetween(52,82,66,73);
+  }
   // Long hair hangs behind the shoulders and below the head.
   if (dress) {
     g.fillStyle(0xcba65c); g.fillRoundedRect(61, 59, 38, 73, 10);
     g.fillStyle(0xefd387); g.fillRoundedRect(63, 58, 34, 68, 9);
   }
   for (const x of [72, 86]) {
-    brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x344452 : 0x506273, armor ? 0x849eae : 0x384c59, armor ? 0x627d8e : 0x2a414e);
-    brick(g, x + 2, 145, 13, 9, 6, armor ? 0xcbd6d8 : ninja ? 0x344452 : 0x624f3c, armor ? 0x879fac : 0x493f33, armor ? 0x68828f : 0x3e382f);
+    brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x34383b : 0x506273, armor ? 0x849eae : ninja ? 0x24292d : 0x384c59, armor ? 0x627d8e : ninja ? 0x191f24 : 0x2a414e);
+    brick(g, x + 2, 145, 13, 9, 6, armor ? 0xcbd6d8 : ninja ? 0x30363a : 0x624f3c, armor ? 0x879fac : ninja ? 0x23282d : 0x493f33, armor ? 0x68828f : ninja ? 0x161e23 : 0x3e382f);
   }
   if (dress) {
     // A flared floor-length skirt keeps the blue dress readable at map scale.
@@ -239,12 +248,25 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.fillStyle(0xf1df9c); g.fillCircle(75, 120, 1.5); g.fillCircle(85, 120, 1.5);
   }
   if (ninja) {
-    poly(g, [65, 123, 80, 130, 95, 123, 95, 129, 80, 136, 65, 129], 0xba5753);
-    poly(g, [79, 131, 84, 132, 87, 145, 81, 141], 0xce6b5c);
+    // Printed pockets, leather shoulder strap, and a black belt with a brass buckle.
+    g.lineStyle(1.2,0x514b3c);
+    poly(g,[68,112,76,116,76,125,68,121],0xd0c39e);
+    poly(g,[84,115,92,111,92,121,84,125],0xe9ddbd);
+    g.strokePoints([{x:68,y:112},{x:76,y:116},{x:76,y:125},{x:68,y:121}],true);
+    g.strokePoints([{x:84,y:115},{x:92,y:111},{x:92,y:121},{x:84,y:125}],true);
+    g.lineBetween(68,115,76,119);g.lineBetween(84,118,92,114);
+    poly(g,[89,101,96,105,73,133,66,130],0x554539);
+    g.lineStyle(1,0x9a8060);g.lineBetween(92,105,70,130);
+    poly(g,[65,125,80,132,95,125,95,132,80,139,65,132],0x292d2d);
+    poly(g,[79,131,87,128,87,134,79,137],0xc6a855);
+    poly(g,[81,132,85,131,85,133,81,135],0x343735);
   }
   for (const x of [61, 99]) {
     brick(g, x, 104, armor ? 16 : 9, armor ? 12 : 8, 19, armor ? 0xd4e0e0 : color, armor ? 0x9db5c0 : dark, armor ? 0x7d99a8 : darker);
-    brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : ninja ? 0x344452 : 0xffd64b, armor ? 0x8ca5b2 : ninja ? 0x253642 : 0xe1ad29, armor ? 0x6a8796 : ninja ? 0x1d2c37 : 0xc99522);
+    if(ninja) {
+      g.lineStyle(4.5,0xf5c834);g.beginPath();g.arc(x+1,126,5,.25,Math.PI*1.85,false);g.strokePath();
+      g.lineStyle(1,0xffe57a);g.beginPath();g.arc(x,125,5,Math.PI,Math.PI*1.7,false);g.strokePath();
+    } else brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : 0xffd64b, armor ? 0x8ca5b2 : 0xe1ad29, armor ? 0x6a8796 : 0xc99522);
   }
   if (armor) {
     brick(g, 80, 73, 31, 23, 28, 0xe0e9e7, 0xa8bec7, 0x7f9caa, true);
@@ -255,21 +277,26 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     brick(g, 80, 65, 7, 20, 7, 0xeaf0e9, 0xb7c9cb, 0x8ca6b2);
     poly(g, [78, 64, 77, 48, 85, 45, 88, 62], color);
   } else if (ninja) {
-    g.fillStyle(0x202e3a); g.fillRoundedRect(64, 65, 33, 38, 12);
-    g.fillStyle(0x344452); g.fillRoundedRect(66, 66, 26, 30, 10);
-    g.fillStyle(0xc55d56); g.fillRect(64, 77, 33, 5);
-    poly(g, [65, 79, 50, 76, 43, 82, 62, 84], 0xc55d56);
-    g.fillStyle(0xf5ca3c); g.fillRoundedRect(71, 83, 23, 8, 3);
-    g.fillStyle(0x182b36); g.fillRect(77, 85, 3, 3); g.fillRect(88, 85, 3, 3);
-    // Two separate curved sabres, one held in each gloved hand.
-    for (const side of [-1, 1]) {
-      const handX = 80 + side * 19;
-      const blade = [handX + side * 4, 115, handX + side * 22, 84, handX + side * 28, 65, handX + side * 29, 82, handX + side * 11, 117];
-      poly(g, blade, 0xdce9e8);
-      g.lineStyle(1.5, 0xffffff, .9); g.lineBetween(handX + side * 7, 113, handX + side * 25, 78);
-      g.lineStyle(5, 0x816343); g.lineBetween(handX, 126, handX + side * 5, 115);
-      g.lineStyle(3, 0xd9bf78); g.lineBetween(handX - side * 1, 112, handX + side * 13, 120);
-    }
+    // White moulded hood, yellow eye opening, and layered folded neck wrap.
+    g.fillStyle(0xc7d1d1);g.fillRoundedRect(62,63,37,40,13);
+    g.fillStyle(0xf1f4ef);g.fillRoundedRect(63,61,34,37,13);
+    poly(g,[65,72,70,63,83,60,95,68,98,79,88,84,77,80],0xffffff);
+    poly(g,[70,80,94,79,94,94,71,94],0xf3cb37);
+    g.fillStyle(0x202f31);g.fillCircle(77,87,1.8);g.fillCircle(89,86,1.8);
+    g.lineStyle(2,0x303a33);g.lineBetween(73,82,80,85);g.lineBetween(86,84,93,81);
+    poly(g,[62,77,70,81,70,94,64,100],0xe1e7e2);
+    poly(g,[94,78,99,75,99,99,92,96],0xd2dcda);
+    poly(g,[61,91,77,95,98,89,105,101,95,112,80,118,57,104],0xd2dbd8);
+    poly(g,[62,91,78,96,97,90,102,98,81,106,58,100],0xf8faf4);
+    poly(g,[60,102,81,109,102,99,99,107,80,117,64,111],0xf0f4ee);
+    g.lineStyle(1.4,0xb7c5c2);g.lineBetween(62,100,81,105);g.lineBetween(81,105,98,98);g.lineBetween(67,109,80,113);g.lineBetween(80,113,96,106);
+    // Golden curved sabre in the right hand, matching the one on the back.
+    poly(g,[104,116,124,75,127,59,132,70,116,119],0xd2ab43);
+    poly(g,[109,115,127,60,132,70,116,119],0xe1bf5a);
+    g.lineStyle(1.5,0xffe599);g.lineBetween(106,114,126,65);
+    g.lineStyle(5,0xb58a29);g.lineBetween(100,130,110,115);
+    g.lineStyle(3,0xe6c46c);g.lineBetween(101,112,121,121);
+    g.fillStyle(0xe4c064);g.fillCircle(99,131,3);
   } else {
     const lift = dress ? 10 : 0;
     if (dress) {
