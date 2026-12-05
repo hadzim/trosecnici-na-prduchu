@@ -1,4 +1,5 @@
-export const MAP_SIZE = 42;
+export const MAP_SCALE = 2;
+export const MAP_SIZE = 42 * MAP_SCALE;
 export const TILE_W = 80;
 export const TILE_H = 40;
 export const MAP_CENTER_Y = (MAP_SIZE - 1) * TILE_H / 2;
@@ -59,26 +60,32 @@ export function generateWorld(seed: number): World {
   const tileAt = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE ? tiles[y * MAP_SIZE + x] : undefined;
   for (let y = 0; y < MAP_SIZE; y++) {
     for (let x = 0; x < MAP_SIZE; x++) {
-      const u = (x - 20.5) / 17.4;
-      const v = (y - 20.5) / 16.4;
+      const nx = (x + .5) / MAP_SCALE - .5, ny = (y + .5) / MAP_SCALE - .5;
+      const u = (nx - 20.5) / 17.4;
+      const v = (ny - 20.5) / 16.4;
       const angle = Math.atan2(v, u);
       const radius = Math.hypot(u, v);
       const coast = 1 + .065 * Math.sin(3 * angle + phase) + .05 * Math.cos(5 * angle - phase) + .025 * Math.sin(9 * angle + phase);
       let terrain: Terrain = radius > coast ? 'sea' : radius > coast - .12 ? 'sand' : 'grass';
-      if (terrain === 'grass' && Math.hypot((x - 15) / 2.4, (y - 15) / 1.8) < 1) terrain = 'pond';
+      if (terrain === 'grass' && Math.hypot((nx - 15) / 2.4, (ny - 15) / 1.8) < 1) terrain = 'pond';
       tiles.push({ x, y, terrain, variant: Math.floor(random() * 4) });
     }
   }
   for (const tile of tiles) {
     if (tile.terrain !== 'sea') continue;
-    const adjacent = tiles.some(other => (other.terrain === 'sand' || other.terrain === 'grass') && Math.abs(other.x - tile.x) + Math.abs(other.y - tile.y) <= 2);
+    let adjacent = false;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) > 2) continue;
+      const terrain = tileAt(tile.x + dx, tile.y + dy)?.terrain;
+      if (terrain === 'sand' || terrain === 'grass') adjacent = true;
+    }
     if (adjacent) tile.terrain = 'shallows';
   }
 
   const add = (tile: Tile, kind: Species, category: Category) => objects.push({ id: `${kind}-${tile.x}-${tile.y}`, kind, category, x: tile.x, y: tile.y, variant: Math.floor(random() * 3) });
   const grasses = tiles.filter(tile => tile.terrain === 'grass');
   for (const tile of grasses) {
-    const { x, y } = tile;
+    const x = (tile.x + .5) / MAP_SCALE - .5, y = (tile.y + .5) / MAP_SCALE - .5;
     // Two denser groves leave room in the centre for the future settlement.
     const forest = Math.exp(-((x - 12) ** 2 + (y - 24) ** 2) / 55) + Math.exp(-((x - 28) ** 2 + (y - 15) ** 2) / 65);
     const chance = random();
@@ -102,7 +109,7 @@ export function generateWorld(seed: number): World {
       count++;
     }
   }
-  const beach = tiles.filter(tile => tile.terrain === 'sand' && tile.y > 26 && tile.x < 21).sort((a, b) => (a.x - 12) ** 2 + (a.y - 33) ** 2 - ((b.x - 12) ** 2 + (b.y - 33) ** 2))[0];
+  const beach = tiles.filter(tile => tile.terrain === 'sand' && tile.y > 26 * MAP_SCALE && tile.x < 21 * MAP_SCALE).sort((a, b) => (a.x - 12 * MAP_SCALE) ** 2 + (a.y - 33 * MAP_SCALE) ** 2 - ((b.x - 12 * MAP_SCALE) ** 2 + (b.y - 33 * MAP_SCALE) ** 2))[0];
   if (beach) add(beach, 'wreck', 'landmarks');
   return { seed, tiles, objects, tileAt };
 }

@@ -180,7 +180,7 @@ test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo'
       const path = findPath(scene.world, scene.blocked, person, tile);
       const c = scene.cameras.main;
       const sx = c.width / 2 + ((tile.x - tile.y) * 40 - c.scrollX - c.width / 2) * c.zoom;
-      const sy = c.height / 2 + ((tile.x + tile.y) * 20 - 820 - c.scrollY - c.height / 2) * c.zoom;
+      const sy = c.height / 2 + ((tile.x + tile.y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom;
       return path?.length === 2 && !scene.people.some((p: any) => p.x === tile.x && p.y === tile.y) && !scene.pickPerson(sx, sy);
     });
     return { x: cell.x, y: cell.y };
@@ -190,7 +190,7 @@ test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo'
   const point = await page.evaluate(({ x, y }) => {
     const scene = (window as any).prduch, c = scene.cameras.main;
     const rect = scene.game.canvas.getBoundingClientRect();
-    return { x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom, y: rect.y + c.height / 2 + ((x + y) * 20 - 820 - c.scrollY - c.height / 2) * c.zoom };
+    return { x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom, y: rect.y + c.height / 2 + ((x + y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom };
   }, target);
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#person-state')).toContainText('Na cestě');

@@ -32,7 +32,7 @@ export class IslandScene extends Phaser.Scene {
   private hooks: MapHooks;
   private initialSeed: number;
   private terrain!: Phaser.GameObjects.Graphics;
-  private terrainImage?: Phaser.GameObjects.RenderTexture;
+  private terrainImages: Phaser.GameObjects.RenderTexture[] = [];
   private grid!: Phaser.GameObjects.Graphics;
   private selection!: Phaser.GameObjects.Graphics;
   private water!: Phaser.GameObjects.Graphics;
@@ -122,8 +122,8 @@ export class IslandScene extends Phaser.Scene {
     }
     this.peopleSignature = ''; this.notifyPeople();
     for (let i = 0; i < 120; i++) {
-      const x = (random() - .5) * 4500;
-      const y = (random() - .5) * 2600;
+      const x = (random() - .5) * 9000;
+      const y = (random() - .5) * 5200;
       const tile = toTile(x, y);
       const terrain = this.world.tileAt(tile.x, tile.y)?.terrain;
       if (!terrain || terrain === 'sea' || terrain === 'shallows' || terrain === 'pond') this.waves.push({ x, y, length: 10 + random() * 22, phase: random() * Math.PI * 2 });
@@ -136,7 +136,8 @@ export class IslandScene extends Phaser.Scene {
   }
 
   private drawTerrain() {
-    this.terrainImage?.destroy();
+    for (const image of this.terrainImages) image.destroy();
+    this.terrainImages = [];
     this.terrain.setVisible(true);
     this.terrain.clear();
     this.grid.clear();
@@ -177,8 +178,12 @@ export class IslandScene extends Phaser.Scene {
     }
     // Bake the static island once rather than replaying thousands of drawing commands each frame.
     const left = Math.floor(this.bounds.minX - 100), top = Math.floor(this.bounds.minY - 30);
-    this.terrainImage = this.add.renderTexture(left, top, Math.ceil(this.bounds.maxX - left + 100), Math.ceil(this.bounds.maxY - top + 60)).setOrigin(0, 0).setDepth(-10000);
-    this.terrainImage.draw(this.terrain, -left, -top);
+    const width = Math.ceil(this.bounds.maxX - left + 100), height = Math.ceil(this.bounds.maxY - top + 60);
+    for (let y = 0; y < height; y += 2048) for (let x = 0; x < width; x += 2048) {
+      const image = this.add.renderTexture(left + x, top + y, Math.min(2048, width - x), Math.min(2048, height - y)).setOrigin(0, 0).setDepth(-10000);
+      image.draw(this.terrain, -left - x, -top - y);
+      this.terrainImages.push(image);
+    }
     this.terrain.setVisible(false);
   }
 
