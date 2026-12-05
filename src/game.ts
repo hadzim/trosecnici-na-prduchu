@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createArt, createPersonArt, poly, brick, personTexture, drawHouse, drawTower } from './art';
+import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
 import { Settlement, BUILDING_NAMES, type Building } from './settlement';
@@ -128,9 +128,7 @@ export class IslandScene extends Phaser.Scene {
     this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked);
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
     for (const person of this.people) {
-      createPersonArt(this, person);
-      createPersonArt(this, person, 'axe');
-      createPersonArt(this, person, 'pickaxe');
+      createPersonTextures(this, person);
       const p = toWorld(person.x, person.y);
       this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
       this.nameLabels.set(person.id, this.add.text(p.x, p.y - 118, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
@@ -313,7 +311,7 @@ export class IslandScene extends Phaser.Scene {
       const building=this.pickBuilding(x,y);
       const dropIndex=this.deathSites.findIndex(d=>d.items.length && Math.hypot(d.x-tile.x,d.y-tile.y)<1);
       if(building && building.progress<1) {
-        this.setAction('build');this.settlement.assign(person,'build',building.id,building);
+        this.setAction('build');this.settlement.targetBuilding(person,building);
       } else if(building?.kind==='house') {
         if(!this.settlement.enter(person,building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
       } else if(dropIndex>=0) {
@@ -552,7 +550,7 @@ export class IslandScene extends Phaser.Scene {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
-      sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
+      sprite.setTexture(personTexture(person,!!this.settlement.jobs.get(person.id)?.working&&!person.path.length&&person.health>0,_time)).setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
@@ -620,7 +618,7 @@ export class IslandScene extends Phaser.Scene {
   placeBuilding(kind: Building['kind'], x: number, y: number) {
     const building = this.settlement.place(kind, x, y);
     if (!building) { this.hooks.message('Parcela potřebuje volné políčko mimo cestu panáčků.'); return false; }
-    if (this.selectedPerson?.action === 'build') this.settlement.assign(this.selectedPerson, 'build', building.id, building);
+    if (this.selectedPerson?.action === 'build') this.settlement.targetBuilding(this.selectedPerson, building);
     this.drawSettlement(); this.inspectBuilding(building); return true;
   }
   private drawSettlement() {

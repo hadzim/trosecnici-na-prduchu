@@ -24,7 +24,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const drops = [{ ownerId: people[0].id, x: 9.25, y: 5, items: [{kind:'gold',quantity:2}] }];
     const sim = new Settlement(world, people, blocked, drops);
     sim.storages[0].capacity=100;
-    sim.storages[0].items={axe:1,pickaxe:1,wood:3,stone:2};
+    sim.storages[0].items={axe:1,pickaxe:1,hammer:1,wood:3,stone:2};
     const errors: string[] = [];
     const run = (seconds: number) => { for (let i=0;i<seconds*10;i++) { sim.update(.1); people.forEach((p:any)=>advanceSettler(p,.1)); } };
     const warehouse = sim.place('warehouse',3,6);

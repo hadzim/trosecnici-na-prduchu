@@ -262,13 +262,30 @@ export function drawTower(g:G, progress:number) {
   }
 }
 
-export function personTexture(person:Settler) {
-  const tool=person.action==='chop'?'axe':person.action==='stone'||person.action==='mine'?'pickaxe':person.action==='auto'?person.inventory.find(i=>['axe','pickaxe'].includes(i.kind)&&i.quantity>0)?.kind:undefined;
-  return tool && person.inventory.some(i=>i.kind===tool&&i.quantity>0) ? `${person.id}-${tool}` : person.id;
+export const TOOLS = ['axe','pickaxe','hammer'] as const;
+export const CARGO = ['wood','stone','iron','coal','gold','meat'];
+type Tool = typeof TOOLS[number];
+const swingAngles=[-.65,-.25,.25,.85];
+export function personTexture(person:Settler, working=false, time=0) {
+  const cargo=person.inventory.find(i=>i.quantity>0&&!TOOLS.includes(i.kind as Tool));
+  if(cargo)return `${person.id}-carry-${CARGO.includes(cargo.kind)?cargo.kind:'wood'}`;
+  const desired=person.action==='chop'?'axe':person.action==='stone'||person.action==='mine'?'pickaxe':person.action==='build'?'hammer':undefined;
+  const tool=(person.inventory.find(i=>i.quantity>0&&i.kind===desired)??person.inventory.find(i=>i.quantity>0&&TOOLS.includes(i.kind as Tool)))?.kind;
+  return tool ? `${person.id}-${tool}${working?'-'+Math.floor(time/150)%4:''}` : person.id;
 }
 
-export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler, tool?:'axe'|'pickaxe') {
-  id=tool?`${id}-${tool}`:id;
+export function createPersonTextures(scene:Phaser.Scene,person:Settler) {
+  createPersonArt(scene,person);
+  for(const tool of TOOLS) {
+    createPersonArt(scene,person,{tool});
+    for(let frame=0;frame<4;frame++)createPersonArt(scene,person,{tool,frame});
+  }
+  for(const cargo of CARGO)createPersonArt(scene,person,{cargo});
+}
+
+export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler, options:{tool?:Tool;frame?:number;cargo?:string}={}) {
+  const {tool,frame,cargo}=options;
+  id=cargo?`${id}-carry-${cargo}`:tool?`${id}-${tool}${frame===undefined?'':'-'+frame}`:id;
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
   const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = appearance === 'blue-dress';
@@ -378,7 +395,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.fillStyle(0x293d39); g.fillCircle(80, 86 - lift, 1.6); g.fillCircle(89, 85 - lift, 1.6);
     g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93 - lift, 88, 92 - lift);
   }
-  if (armor) {
+  if (armor && !cargo) {
     // Both knights carry a metal-rimmed shield in their own heraldic colour.
     poly(g, [44, 110, 60, 103, 77, 110, 74, 134, 61, 148, 47, 134], 0xd5e1e3);
     poly(g, [48, 113, 60, 107, 73, 113, 71, 132, 61, 143, 51, 132], color);
@@ -396,6 +413,9 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     }
   }
   if(tool) {
+    if(frame!==undefined) {
+      g.save();g.translateCanvas(101,126);g.rotateCanvas(swingAngles[frame]);g.scaleCanvas(.82,.82);g.translateCanvas(-101,-126);
+    }
     // A long wooden handle meets the right hand; metal head stays above the grip.
     g.lineStyle(6,0x705238);g.lineBetween(101,137,118,86);
     g.lineStyle(3,0xbe965e);g.lineBetween(100,136,117,86);
@@ -404,12 +424,36 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
       poly(g,[119,80,140,83,137,99,124,94],0xc6dad9);
       g.lineStyle(2,0xf0f4e3);g.lineBetween(140,83,137,99);
       poly(g,[112,84,119,86,117,94,110,92],0x9caead);
-    } else {
+    } else if(tool==='pickaxe') {
       poly(g,[94,88,103,79,119,75,135,81,146,94,128,85,113,84],0x809fa8);
       poly(g,[94,88,104,77,120,73,137,80,146,94,134,83,119,79,104,82],0xc7dcd9);
       g.lineStyle(1.5,0xf1f4e7);g.lineBetween(104,77,120,73);g.lineBetween(120,73,137,80);
     }
+    if(tool==='hammer') {
+      brick(g,119,79,31,17,14,0xd4e0de,0x899fa6,0x597781);
+      g.lineStyle(2,0xf5edce);g.lineBetween(105,79,118,86);
+    }
+    if(frame!==undefined)g.restore();
     g.lineStyle(4,ninja?0xf5c834:armor?0xbbcdd4:0xffd64b);g.lineBetween(98,126,104,128);
+  }
+  if(cargo) {
+    if(cargo==='wood') {
+      // A bundle of logs across both arms, with bark and light cut ends.
+      for(const [x,y] of [[53,122],[58,130],[58,115]]) {
+        poly(g,[x,y-6,x+43,y+10,x+43,y+20,x,y+5],0x825a35);
+        g.lineStyle(2,0xb0834d);g.lineBetween(x+4,y-2,x+40,y+11);
+        g.fillStyle(0xdaba7d);g.fillEllipse(x+43,y+15,13,16);
+        g.lineStyle(1.3,0x9c7145);g.strokeEllipse(x+43,y+15,7,10);
+      }
+      g.lineStyle(3,0xcdbb85);g.lineBetween(77,122,77,141);
+    } else {
+      // Small open carrying tray; the material remains visible above its rim.
+      brick(g,82,123,53,28,12,0xb99057,0x795b3b,0x916b40);
+      const colors:Record<string,number[]>={stone:[0xc3cbbd,0x889a92,0xa0b0a7],iron:[0xd2a17a,0x95684c,0xb77f56],coal:[0x657679,0x33474b,0x455b61],gold:[0xf6d26a,0xb78d35,0xd8ae45],meat:[0xe4a18c,0x9e5750,0xc77567]};
+      const c=colors[cargo]??colors.stone;
+      for(const [x,y] of [[68,119],[86,125],[91,113]])brick(g,x,y,20,13,12,c[0],c[1],c[2]);
+    }
+    g.lineStyle(5,armor?0xbbcdd4:0xf5c834);g.lineBetween(60,127,66,130);g.lineBetween(99,131,105,129);
   }
   g.generateTexture(id, 160, 172); g.destroy();
 }

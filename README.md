@@ -53,9 +53,11 @@ Vybranému člověku klikněte pravým tlačítkem na dokončený dům: dojde k 
 
 Dům vychází z dětské LEGO předlohy: světlé kostkové stěny, plochá modrozelená střecha s výstupky a velké hnědé dveře s proskleným horním dílem. Zachovává izometrický pohled a při stavění mu postupně rostou stěny.
 
+Stavitel potřebuje kladivo. Ve vraku je od začátku po jednom kladivu, sekeře a krumpáči; kapacita vraku zůstává 5 předmětů. Pro nástroj se chodí do skladu a po smrti zůstane spolu s nákladem na zemi. Kácení, těžba a stavění mají animovaný pohyb nástroje pouze při skutečné práci. Při přepravě získaných surovin postava drží klády nebo podnos s kamením, rudou, uhlím, zlatem či masem; po vyložení náklad zmizí.
+
 Automatika přednostně ukládá náklad a získává chybějící materiál pro parcely, potom pomáhá stavět. Inventář funguje: náklad i nástroj po smrti zůstanou jako bedýnka na místě úmrtí. Vyberte člověka a klikněte pravým tlačítkem na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
 
-Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna sekera a jeden krumpáč. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.
+Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna sekera, jeden krumpáč a jedno kladivo. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč a stavitel pro kladivo. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.
 
 Levý panel zobrazuje vždy jen objekt vybraný kliknutím na mapu. U člověka ukazuje zdraví, příběh, náklad, akce a ochranu; u zvířete popis a činnost; u skladu jeho obsah a kapacitu; u domu obyvatele a tlačítka pro jejich odchod. Seznam postav, vrstvy ani plovoucí karta se nezobrazují. Křížek zruší výběr. Objekty se přepínají na mapě, panel nemá posuvník.
 

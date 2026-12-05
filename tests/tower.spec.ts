@@ -33,7 +33,7 @@ test('strážní věž stojí dvě dřeva a dva kameny a staví se dělníkem',a
     const b=s.settlement.buildings[0];
     for(let i=0;i<100;i++){s.settlement.update(.1);advanceSettler(s.people[0],.1);}
     const unfunded=b.progress;
-    s.settlement.storages[0].items={wood:2,stone:2};
+    s.settlement.storages[0].items.wood=2;s.settlement.storages[0].items.stone=2;
     for(let i=0;i<600;i++){s.settlement.update(.1);advanceSettler(s.people[0],.1);}
     return{unfunded,kind:b.kind,progress:b.progress,materials:b.materials,stock:s.settlement.stock,capacity:s.settlement.storages.reduce((n:number,t:any)=>n+t.capacity,0)};
   });
