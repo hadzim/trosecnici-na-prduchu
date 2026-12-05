@@ -51,9 +51,9 @@ function saveSeed(push = false) {
 }
 saveSeed();
 
-function setSidebar(open: boolean) {
+function setSidebar(open: boolean, nonModal = false) {
   $('#sidebar').classList.toggle('open', open);
-  $('#sidebar-scrim').hidden = !open;
+  $('#sidebar-scrim').hidden = !open || nonModal;
   $('#menu-toggle').setAttribute('aria-expanded', String(open));
   $('#menu-toggle').setAttribute('aria-label', open ? 'Zavřít průzkumnický deník' : 'Otevřít průzkumnický deník');
 }
@@ -140,7 +140,7 @@ const { scene } = createGame(seed, {
   message: message => toast(message),
   population: () => renderLayers(),
   activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
-  site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true); },
+  site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
     if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
