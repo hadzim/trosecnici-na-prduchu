@@ -1,0 +1,60 @@
+PC / Mobilní hra
+-----------------
+
+Vizualizace
+------------
+Udělej to jako lego svět
+Je to ve fantasy světě (rytíři, draci, kouzelníci, ...)
+
+svět
+-----
+se skládá z kamení, stromů, keřů s bobulema, zvířat, trávy a vzácných nerostů (železo, uhlí, zlato)
+Trochu na způsob settlers a minecraft
+
+Příběh
+------
+Na začátku jede parta 5ti panáčků na lodi.
+Ztroskotají na ostrově Prduch.
+Tam mají za úkol postavit funkční osadu ve které si musí zajistit základní potřeby
+ - jídlo, vodu a nocleh
+
+Každý panaáček má tyto atributy
+- Zdraví 0 - 100
+- Hlad 0 - 100
+- Žízeň 0 - 100
+- Únava - 0 - 100
+- Nálada 0-100
+- Potřeba záchodu
+
+Pokud panáček klesne na 0 ve zdraví, je mrtvý.
+U ostatních atributů se zpomalí a začne ubližovat ostatním
+
+Panáček může dělat jednu z těchto akcí
+- Těžit suroviny
+- Stavět
+- Jíst
+- Pít
+- Lovit
+- Sbírat
+- Pokud je najedený a napitý a má kde spát, tak se mu zvyšuje zdraví
+
+Byl by nějaký sklad, který by udával co mají panáčci už vyrobené / nasbírané / ulovené.
+
+Stavby:
+- Dům na spaní
+- Jídelna s kuchyní
+- Strážní věž
+- Kadibudka
+- Kasárny pro výcvik vojáků
+- Dům řemesel, kde se dají z minerálů vyrábět zbraně a nástroje
+
+- Každý panáček se může změnit na řemeslníka (horník / dřevorubec / řemeslník) nebo vojáka
+
+Svět by byl 2D pohled šikmo zezhora, podobně jako settlers 2.
+
+V další části přidáme nejaké nepřátele a systém bojování a kouzlení.
+
+Zkus začít nějakou základní vizualizací mapy ostrova. Kde jsou stromy, zvířata keře a skály. Terén bude zatím pro jednoduchost placatý.
+Potřebujeme iterovat se zpětnou vazbou, abychom si mohli prohlédnout a komentovat co už máš.
+
+Ve hře bude panel vlevo s panáčky, kde si budeš moct vybrat panáčka a vidět jeho atributy a dávat mu úkoly (těžit dřevo / kámen / stavět / atd)
