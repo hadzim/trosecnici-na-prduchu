@@ -120,7 +120,7 @@ export function generateWorld(seed: number): World {
   // Keep the landing site calm; all four species live deeper in the island.
   for (const kind of ['wolf', 'bear', 'tiger', 'jaguar'] as const) {
     let count = 0;
-    for (let attempt = 0; count < 3 && attempt < grasses.length * 2; attempt++) {
+    for (let attempt = 0; count < 1 && attempt < grasses.length * 2; attempt++) {
       const tile = grasses[Math.floor(random() * grasses.length)];
       const key = `${tile.x},${tile.y}`;
       if (occupied.has(key) || (beach && Math.hypot(tile.x - beach.x, tile.y - beach.y) < 14)) continue;
