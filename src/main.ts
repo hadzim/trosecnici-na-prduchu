@@ -92,6 +92,7 @@ function renderSelection(object: WorldObject | null) {
   if (window.innerWidth <= 760) setSidebar(true);
 }
 
+let personCardClosed=false;
 const { scene } = createGame(seed, {
   ready: loaded => {
     world = loaded;
@@ -104,8 +105,9 @@ const { scene } = createGame(seed, {
   position: (x, y) => { $('#selection-coordinate').textContent = `[${x + 1}, ${y + 1}]`; },
   people: renderPeople,
   personSelected: () => {
+    personCardClosed=false;
     setTab('people');
-    if (window.innerWidth <= 760) { setSidebar(true); requestAnimationFrame(() => $('#person-detail').scrollIntoView({ block: 'nearest' })); }
+    if (window.innerWidth <= 760) setSidebar(false);
   },
   message: message => toast(message),
   population: () => renderLayers(),
@@ -117,7 +119,7 @@ const { scene } = createGame(seed, {
     $<HTMLDialogElement>('#site-dialog').showModal();
   },
   settlement: settlement => {
-    $('#stock-content').textContent = Object.entries(settlement.stock).map(([kind, n]) => `${ITEMS[kind] ?? kind}: ${n}`).join(' · ') || (settlement.buildings.some(b => b.kind === 'warehouse' && b.progress >= 1) ? 'Sklad je zatím prázdný.' : 'Postav sklad pro ukládání nákladu.');
+    $('#stock-content').textContent = settlement.storages.map(s=>`${s.id==='wreck-store'?'Vrak':'Sklad'} ${Object.values(s.items).reduce((a,b)=>a+b,0)}/${s.capacity}: `+Object.entries(s.items).filter(([,n])=>n>0).map(([k,n])=>`${ITEMS[k]??k} ${n}`).join(', ')).join(' · ');
   },
   zoom: percent => { $('#zoom-label').textContent = `${percent} %`; },
   hover: (name, x = 0, y = 0) => {
@@ -133,7 +135,7 @@ const { scene } = createGame(seed, {
 
 let plannedCell = { x: 0, y: 0 };
 document.querySelector('.topbar-right')!.insertAdjacentHTML('afterbegin', '<button id="plan-button" class="quiet-button">Stavět</button>');
-document.body.insertAdjacentHTML('beforeend', '<dialog id="site-dialog"><h2>Co zde postavit?</h2><p id="site-location"></p><p>Nejdřív vznikne parcela. Trosečník s akcí Stavět musí dojít na místo a pracovat. Stavba trvá 12 sekund práce, zatím bez nákladů na suroviny.</p><button id="place-house" class="new-island-button">Dům · úkryt pro 2 lidi</button><button id="place-warehouse" class="new-island-button">Sklad · ukládání předmětů</button><button id="cancel-site" class="person-stop">Zrušit</button></dialog>');
+document.body.insertAdjacentHTML('beforeend', '<dialog id="site-dialog"><h2>Co zde postavit?</h2><p id="site-location"></p><p>Nejdřív vznikne parcela. Trosečník s akcí Stavět musí dojít na místo a pracovat. Dům stojí 2 dřeva a 1 kámen. Sklad stojí 3 dřeva a 2 kameny. Materiál z uložených zásob se rezervuje pro parcelu; potom je potřeba 12 sekund práce.</p><button id="place-house" class="new-island-button">Dům · 2 dřeva + 1 kámen</button><button id="place-warehouse" class="new-island-button">Sklad · 3 dřeva + 2 kameny · kapacita 50</button><button id="cancel-site" class="person-stop">Zrušit</button></dialog>');
 $('#map-area').insertAdjacentHTML('beforeend', '<section id="stock-panel"><strong>Zásoby ve skladech</strong><p id="stock-content"></p></section>');
 $('#plan-button').addEventListener('click', () => { if (scene.selectedPerson) scene.setAction('build'); else scene.selectObject(null); toast('Klikni na volnou zem. S vybraným člověkem nejdřív zvol akci Stavět.'); setSidebar(false); });
 for (const kind of ['house', 'warehouse'] as const) $(`#place-${kind}`).addEventListener('click', () => {
@@ -144,20 +146,24 @@ $('#cancel-site').addEventListener('click', () => $<HTMLDialogElement>('#site-di
 function renderPeople(people: Settler[], selected: string | null) {
   const panel = $('#people-panel');
   if (!panel.querySelector('#people-list')) panel.innerHTML = '<div class="section-heading"><h3>Naši trosečníci</h3><span id="people-alive"></span></div><p class="section-hint">Drž je ve dvojicích do 3 políček. Šelmy si na skupinku netroufnou.</p><div id="people-list"></div><section id="person-detail" class="discovery"></section>';
+  if ($('#person-detail').parentElement===panel) document.body.append($('#person-detail'));
   $('#people-alive').textContent = `${people.filter(person => person.health > 0).length} ŽIVÝCH`;
   const list = $('#people-list');
-  if (!list.children.length) list.innerHTML = people.map(person => `<button class="person-row" data-person="${person.id}" aria-pressed="false"><span class="person-avatar" style="--shirt:#${person.color.toString(16)}">${person.name[0]}</span><span><strong>${person.name}</strong><small></small></span><span class="person-marker">○</span></button>`).join('');
+  if (!list.children.length) list.innerHTML = people.map(person => `<div class="person-row" data-person="${person.id}"><button class="person-select" aria-label="Informace o postavě ${person.name}"><span class="person-avatar" style="--shirt:#${person.color.toString(16)}">${person.name[0]}</span><span><strong>${person.name}</strong><small></small></span></button><select class="row-action" aria-label="Akce ${person.name}">${Object.entries(ACTIONS).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></div>`).join('');
   for (const person of people) {
     const row = list.querySelector<HTMLButtonElement>(`[data-person="${person.id}"]`)!;
     row.setAttribute('aria-pressed', String(person.id === selected));
+    row.querySelector<HTMLSelectElement>('.row-action')!.value=person.action??'move';
     row.querySelector('small')!.textContent = person.health <= 0 ? 'Vrací se k lodi' : `${person.path.length ? 'Na cestě' : 'Čeká na úkol'} · ♥ ${person.health}`;
   }
   const detail = $('#person-detail'), person = people.find(p => p.id === selected);
-  if (!person) { detail.dataset.person = ''; detail.innerHTML = '<p class="selection-empty">Pět dobrodruhů čeká na tvoje pokyny. Kliknutím na jméno se přesuneš k panáčkovi.</p>'; return; }
+  detail.hidden=!person || personCardClosed;
+  if (!person) { detail.dataset.person = ''; detail.innerHTML = ''; return; }
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
     detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button><p class="selection-empty">Dva živí lidé do 3 políček od sebe jsou chránění. Osamoceného člověka šelmy napadnou. Po smrti se trosečník znovu objeví u lodi se zdravím 100. Náklad po smrti zůstane v bedýnce na místě úmrtí. Kliknutím ji může jiný trosečník vyzvednout.</p>`;
     $('#person-state').insertAdjacentHTML('afterend', `<label class="action-label" for="person-action">Akce trosečníka</label><select id="person-action">${Object.entries(ACTIONS).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select><p id="person-cargo" class="section-hint"></p><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
+    detail.insertAdjacentHTML('afterbegin','<button id="close-person" aria-label="Zavřít kartu">×</button>');
   }
   $<HTMLSelectElement>('#person-action').value = person.action ?? 'move';
   $('#person-cargo').textContent = 'Náklad: ' + (person.inventory.map(item => `${ITEMS[item.kind] ?? item.kind} ${item.quantity}`).join(', ') || 'prázdný');
@@ -170,15 +176,20 @@ function renderPeople(people: Settler[], selected: string | null) {
   $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
   $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;
 }
-$('#people-panel').addEventListener('click', event => {
+document.addEventListener('click', event => {
   const target = event.target as HTMLElement;
   const row = target.closest<HTMLElement>('[data-person]');
-  if (row) scene.selectPerson(row.dataset.person!, true);
-  if (target.closest('#give-move')) { setSidebar(false); toast('Klikni na volnou zem, kam má panáček dojít.'); }
+  if (row && !target.closest('select')) scene.selectPerson(row.dataset.person!, true);
+  if (target.closest('#close-person')) { personCardClosed=true; $('#person-detail').hidden=true; }
+  if (target.closest('#give-move')) { setSidebar(false); personCardClosed=true; $('#person-detail').hidden=true; toast('Klikni na volnou zem, kam má panáček dojít.'); }
   if (target.closest('#stop-person')) scene.stopPerson();
   if (target.closest('#leave-house')) scene.setAction('move');
 });
-$('#people-panel').addEventListener('change', event => { if ((event.target as HTMLElement).id === 'person-action') { scene.setAction((event.target as HTMLSelectElement).value as WorkAction); setSidebar(false); toast('Akce nastavena. Trosečník hledá práci; konkrétní cíl lze vybrat na mapě.'); } });
+document.addEventListener('change', event => {
+  const target=event.target as HTMLSelectElement;
+  if(target.classList.contains('row-action')) { const action=target.value as WorkAction; const row=target.closest<HTMLElement>('[data-person]')!; scene.selectPerson(row.dataset.person!); scene.setAction(action); }
+  if (target.id === 'person-action') { scene.setAction(target.value as WorkAction); setSidebar(false); toast('Akce nastavena. Trosečník hledá práci; konkrétní cíl lze vybrat na mapě.'); }
+});
 
 $('#layers').addEventListener('click', event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-layer]');

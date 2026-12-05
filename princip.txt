@@ -70,3 +70,7 @@ Po smrti se trosečník znovu objeví u lodi. Až budou podporované předměty,
 Pracovní režimy: pokácat strom, vytěžit kámen, zabít zvíře (nikoliv šelmu), vytěžit nerost, stavět a automatika.
 Na volné ploše lze označit parcelu domu nebo skladu. Dělník s akcí stavět musí dojít na místo a postupně stavbu dokončit.
 Dům poskytuje úkryt dvěma lidem. Do dokončeného skladu nosí trosečníci získané předměty.
+
+Detail člověka se otevírá v plovoucí kartě vedle menu. V seznamu zůstává zdraví a výběr akce.
+Vrak slouží od začátku jako sklad s kapacitou 5, obsahuje 1 sekeru a 1 krumpáč. Dřevorubec i horník si nejdřív dojdou pro nástroj.
+Dům stojí 2 dřeva a 1 kámen. Sklad stojí 3 dřeva a 2 kameny a má kapacitu 50 předmětů. Budovy jsou izometrické.

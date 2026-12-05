@@ -41,11 +41,15 @@ Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v prav�
 
 U vybraného trosečníka nastavte akci: Pohyb, Pokácat strom, Vytěžit kámen, Zabít zvíře, Vytěžit nerost, Stavět nebo Automatika. Pracovní režim vyhledá nejbližší dosažitelný cíl; kliknutím na vhodný objekt zadáte konkrétní cíl. Šelmy lovit nelze. Práce trvá 4 sekundy, těžba nerostu 8 sekund. Po dokončení získá člověk náklad a odnese ho do dokončeného skladu. Bez skladu čeká s nákladem; stavebník a automatika mohou mezitím stavět sklad. Obsah skladu je společný a ukazuje se dole na mapě.
 
-Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného nastavte Stavět. Tlačítko Stavět nahoře přepne vybraného člověka do tohoto režimu. V nabídce vyberte Dům nebo Sklad. Vznikne pouze parcela s 0 %. Stavba vyžaduje 12 sekund práce po příchodu dělníka, více dělníků přispívá současně. První verze staveb zatím nestojí suroviny.
+Pro parcelu klikněte na volnou souš bez vybraného člověka nebo u vybraného nastavte Stavět. Tlačítko Stavět nahoře přepne vybraného člověka do tohoto režimu. V nabídce vyberte Dům nebo Sklad. Vznikne pouze parcela s 0 %. Dům stojí 2 dřeva a 1 kámen, sklad 3 dřeva a 2 kameny. Materiál se postupně rezervuje ze skladovaných zásob, takže nezabírá malý vrak. Po zajištění materiálu stavba vyžaduje 12 sekund práce po příchodu dělníka, více dělníků přispívá současně.
 
 Vybranému člověku klikněte na dokončený dům: dojde k němu a schová se. Dům má dvě místa včetně rezervací pro příchozí. Uvnitř je člověk chráněný před šelmami a nepracuje. V panelu zvolte Vyjít z domu nebo jinou akci, aby vyšel ven.
 
-Automatika přednostně ukládá náklad, pomáhá na parcelách a pak získává blízké suroviny, které jsou ve skladu nejméně zastoupené. Inventář nyní funguje: náklad po smrti zůstane jako bedýnka na místě úmrtí. Vyberte člověka a klikněte na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
+Automatika přednostně ukládá náklad a získává chybějící materiál pro parcely, potom pomáhá stavět. Inventář funguje: náklad i nástroj po smrti zůstanou jako bedýnka na místě úmrtí. Vyberte člověka a klikněte na bedýnku, aby věci vyzvedl; pracovní režim je pak odnese do skladu. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
+
+Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna sekera a jeden krumpáč. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.
+
+V levém seznamu má každý člověk zdraví a vlastní výběr akce. Kliknutím na jeho jméno se otevře plovoucí karta vedle menu. Křížek kartu zavře, výběr člověka zůstává aktivní. Karta zobrazuje příběh, zdraví, náklad, činnost a ochranu. Na úzké obrazovce se otevírá nad mapou.
 
 ## Vývoj
 

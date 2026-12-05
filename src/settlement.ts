@@ -2,19 +2,27 @@ import { findPath, walkable, type Cell, type Settler, type WorkAction, type Deat
 import type { World, WorldObject } from './world';
 
 export const ACTIONS: Record<WorkAction, string> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', hunt: 'Zabít zvíře', mine: 'Vytěžit nerost', build: 'Stavět', auto: 'Automatika' };
-export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato' };
-export interface Building extends Cell { id: string; kind: 'house' | 'warehouse'; progress: number }
-interface Job { kind: 'resource' | 'build' | 'deposit' | 'shelter' | 'loot'; target: string; progress: number }
+export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč' };
+export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 } };
+export interface Building extends Cell { id: string; kind: 'house' | 'warehouse'; progress: number; materials: Record<string, number> }
+export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number> }
+interface Job { kind: 'resource' | 'build' | 'deposit' | 'shelter' | 'loot' | 'tool'; target: string; progress: number; tool?: string }
+const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : undefined;
+const count = (items: Record<string,number>) => Object.values(items).reduce((a,b)=>a+b,0);
 const dist = (a: Cell, b: Cell) => Math.hypot(a.x - b.x, a.y - b.y);
 const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? object.category === 'animals' : action === 'mine' ? object.category === 'minerals' : false;
 
 export class Settlement {
   buildings: Building[] = [];
-  stock: Record<string, number> = {};
+  storages: Storage[] = [];
+  get stock() { const stock: Record<string,number> = {}; for (const s of this.storages) for (const [k,n] of Object.entries(s.items)) stock[k]=(stock[k]??0)+n; return stock; }
   jobs = new Map<string, Job>();
   private clock = 0;
   private nextScan = new Map<string, number>();
-  constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {}
+  constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
+    const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
+    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:5,items:{axe:1,pickaxe:1}});
+  }
 
   setAction(person: Settler, action: WorkAction) {
     this.jobs.delete(person.id); person.action = action; person.sheltered = undefined; person.workStatus = undefined;
@@ -24,7 +32,7 @@ export class Settlement {
   }
   place(kind: Building['kind'], x: number, y: number): Building | null {
     if (!walkable(this.world, this.blocked, { x, y }) || this.world.objects.some(o => Math.round(o.x) === x && Math.round(o.y) === y) || this.people.some(p => (Math.round(p.x) === x && Math.round(p.y) === y) || p.path.some(c => c.x === x && c.y === y))) return null;
-    const building = { id: `building-${this.buildings.length}`, kind, x, y, progress: 0 };
+    const building = { id: `building-${this.buildings.length}`, kind, x, y, progress: 0, materials: {} };
     this.buildings.push(building); this.blocked.add(`${x},${y}`); return building;
   }
   private approach(person: Settler, target: Cell) {
@@ -53,10 +61,15 @@ export class Settlement {
   }
   target(person: Settler, object: WorldObject) {
     const action = person.action ?? 'move';
+    const required = toolFor(action);
+    if (required && !person.inventory.some(i=>i.kind===required&&i.quantity>0)) { this.choose(person); return false; }
     return matches(action, object) && this.assign(person, 'resource', object.id, object);
   }
   update(dt: number) {
     this.clock += dt;
+    for (const b of this.buildings.filter(b=>b.progress<1)) for (const [kind,needed] of Object.entries(COSTS[b.kind])) {
+      for (const s of this.storages) { const take=Math.min(needed-(b.materials[kind]??0),s.items[kind]??0); s.items[kind]=(s.items[kind]??0)-take;b.materials[kind]=(b.materials[kind]??0)+take; }
+    }
     for (const person of this.people) {
       if (person.health <= 0) { this.jobs.delete(person.id); continue; }
       if (person.sheltered) { person.workStatus = 'Schovaný v domě'; continue; }
@@ -65,27 +78,34 @@ export class Settlement {
         if (person.path.length || this.clock < (this.nextScan.get(person.id) ?? 0)) continue;
         this.nextScan.set(person.id, this.clock + 2);
         this.choose(person); job = this.jobs.get(person.id);
-        if (!job) { person.workStatus = person.inventory.length ? 'Nese náklad · potřebuje dostupný sklad' : person.action && person.action !== 'move' ? 'Čeká na dostupnou práci' : undefined; continue; }
+        if (!job) { person.workStatus ??= person.inventory.length ? 'Nese náklad · potřebuje dostupný sklad' : person.action && person.action !== 'move' ? 'Čeká na dostupnou práci' : undefined; continue; }
       }
       const building = this.buildings.find(b => b.id === job!.target);
+      const storage = this.storages.find(s=>s.id===job!.target);
       const object = this.world.objects.find(o => o.id === job!.target);
       const drop = job.kind === 'loot' ? this.drops[Number(job.target)] : undefined;
-      const target = building ?? object ?? drop;
+      const target = building ?? storage ?? object ?? drop;
       if (!target || (job.kind === 'resource' && object?.category === 'predators')) { this.jobs.delete(person.id); continue; }
-      if (person.path.length) { person.workStatus = job.kind === 'deposit' ? 'Nese náklad do skladu' : 'Jde k úkolu'; continue; }
+      if (person.path.length) { person.workStatus = job.kind === 'deposit' ? 'Nese náklad do skladu' : job.kind === 'tool' ? `Jde pro ${job.tool==='axe'?'sekeru':'krumpáč'}` : 'Jde k úkolu'; continue; }
       if (dist(person, target) > 1.15) { if (!this.approach(person, target)) this.jobs.delete(person.id); continue; }
       if (job.kind === 'deposit') {
-        for (const item of person.inventory) this.stock[item.kind] = (this.stock[item.kind] ?? 0) + item.quantity;
-        person.inventory = []; this.jobs.delete(person.id); person.workStatus = 'Uložil náklad';
+        const keep = toolFor(person.action ?? 'move');
+        for (const item of person.inventory) { if(item.kind===keep) continue; const amount=Math.min(item.quantity,storage!.capacity-count(storage!.items)); storage!.items[item.kind]=(storage!.items[item.kind]??0)+amount; item.quantity-=amount; }
+        person.inventory=person.inventory.filter(i=>i.quantity>0); this.jobs.delete(person.id); person.workStatus = 'Uložil náklad';
+      } else if (job.kind === 'tool') {
+        if ((storage!.items[job.tool!]??0)>0) { storage!.items[job.tool!]--; person.inventory.push({kind:job.tool!,quantity:1}); }
+        this.jobs.delete(person.id);
       } else if (job.kind === 'shelter') {
         if (this.people.filter(p => p.sheltered === building!.id).length < 2) { person.sheltered = building!.id; person.action = 'move'; }
         this.jobs.delete(person.id);
       } else if (job.kind === 'loot') {
         person.inventory.push(...drop!.items); drop!.items = []; this.jobs.delete(person.id);
       } else if (job.kind === 'build') {
+        if (building!.progress >= 1) { this.jobs.delete(person.id);continue; }
+        if (!Object.entries(COSTS[building!.kind]).every(([k,n])=>(building!.materials[k]??0)>=n)) { person.workStatus='Čeká na stavební materiál'; this.jobs.delete(person.id);continue; }
         building!.progress = Math.min(1, building!.progress + dt / 12);
         person.workStatus = `Staví · ${Math.round(building!.progress * 100)} %`;
-        if (building!.progress >= 1) this.jobs.delete(person.id);
+        if (building!.progress >= 1) { this.jobs.delete(person.id); if(building!.kind==='warehouse') this.storages.push({id:building!.id,x:building!.x,y:building!.y,capacity:50,items:{}}); }
       } else {
         job.progress += dt / (object!.category === 'minerals' ? 8 : 4);
         person.workStatus = `${ACTIONS[person.action === 'auto' ? object!.category === 'trees' ? 'chop' : object!.category === 'rocks' ? 'stone' : object!.category === 'animals' ? 'hunt' : 'mine' : person.action ?? 'move']} · ${Math.min(100, Math.round(job.progress * 100))} %`;
@@ -99,19 +119,37 @@ export class Settlement {
     }
   }
   private choose(person: Settler) {
+    person.workStatus=undefined;
     const action = person.action ?? 'move';
-    if (action === 'move') return;
     const byDistance = <T extends Cell>(items: T[]) => items.sort((a, b) => dist(person, a) - dist(person, b));
-    if (person.inventory.length) {
-      for (const b of byDistance(this.buildings.filter(b => b.kind === 'warehouse' && b.progress >= 1))) if (this.assign(person, 'deposit', b.id, b)) return;
-      if (action !== 'build' && action !== 'auto') return;
+    let effective = action;
+    if(action==='auto') {
+      const unfinished=this.buildings.find(b=>b.progress<1);
+      effective=unfinished ? (unfinished.materials.wood??0)<COSTS[unfinished.kind].wood?'chop':(unfinished.materials.stone??0)<COSTS[unfinished.kind].stone?'stone':'build' : 'chop';
+      if(!unfinished) {
+        const stock=this.stock;
+        const choices: [WorkAction,number][]=[['chop',stock.wood??0],['stone',stock.stone??0],['hunt',stock.meat??0],['mine',((stock.iron??0)+(stock.coal??0)+(stock.gold??0))/3]];
+        effective=choices.filter(([a])=>this.world.objects.some(o=>matches(a,o))).sort((a,b)=>a[1]-b[1])[0]?.[0]??'move';
+      }
     }
-    if (action === 'build' || action === 'auto') {
+    const required=toolFor(effective);
+    const cargo=person.inventory.filter(i=>i.kind!==required);
+    if (cargo.length) {
+      for (const b of byDistance(this.storages.filter(s=>count(s.items)<s.capacity))) if (this.assign(person, 'deposit', b.id, b)) return;
+      // Builders can finish a funded parcel even when the stores are full.
+      if (effective !== 'build') { person.workStatus='Sklady jsou plné'; return; }
+    }
+    if(required && !person.inventory.some(i=>i.kind===required&&i.quantity>0)) {
+      for(const s of byDistance(this.storages.filter(s=>(s.items[required]??0)>0))) if(this.assign(person,'tool',s.id,s)){this.jobs.get(person.id)!.tool=required; person.workStatus=`Jde pro ${required==='axe'?'sekeru':'krumpáč'}`;return;}
+      person.workStatus=`Čeká na ${required==='axe'?'sekeru':'krumpáč'}`; return;
+    }
+    if (effective === 'move') return;
+    if (effective === 'build') {
       for (const b of byDistance(this.buildings.filter(b => b.progress < 1))) if (this.assign(person, 'build', b.id, b)) return;
-      if (action === 'build') return;
+      return;
     }
-    if (person.inventory.length) return;
-    let candidates = this.world.objects.filter(o => action === 'auto' ? ['trees', 'rocks', 'animals', 'minerals'].includes(o.category) : matches(action, o));
+    if (person.inventory.some(i=>i.kind!==required)) return;
+    let candidates = this.world.objects.filter(o => matches(effective, o));
     if (action === 'auto') {
       const amount = (o: WorldObject) => this.stock[o.category === 'trees' ? 'wood' : o.category === 'rocks' ? 'stone' : o.category === 'animals' ? 'meat' : o.kind] ?? 0;
       candidates.sort((a, b) => amount(a) - amount(b) || dist(person, a) - dist(person, b));

@@ -10,6 +10,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const people = structuredClone((window as any).prduch.people.slice(0, 3));
     people.forEach((p: any, i: number) => { p.x = 2; p.y = 2 + i; p.path = []; });
     const objects = [
+      { id: 'wreck', kind: 'wreck', category: 'landmarks', x: 2, y: 1, variant: 0 },
       { id: 'tree', kind: 'pine', category: 'trees', x: 5, y: 2, variant: 0 },
       { id: 'stone', kind: 'stone', category: 'rocks', x: 5, y: 4, variant: 0 },
       { id: 'iron', kind: 'iron', category: 'minerals', x: 6, y: 4, variant: 0 },
@@ -21,6 +22,8 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const blocked = new Set<string>(objects.filter(o=>!['animals','predators'].includes(o.category)).map(o=>`${o.x},${o.y}`));
     const drops = [{ ownerId: people[0].id, x: 9.25, y: 5, items: [{kind:'gold',quantity:2}] }];
     const sim = new Settlement(world, people, blocked, drops);
+    sim.storages[0].capacity=100;
+    sim.storages[0].items={axe:1,pickaxe:1,wood:3,stone:2};
     const errors: string[] = [];
     const run = (seconds: number) => { for (let i=0;i<seconds*10;i++) { sim.update(.1); people.forEach((p:any)=>advanceSettler(p,.1)); } };
     const warehouse = sim.place('warehouse',3,6);
@@ -33,9 +36,9 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
       const target = world.objects.find((o:any)=>o.id===id);
       if (!target) continue; // Automatika již může surovinu získat.
       sim.setAction(people[0],action);
-      if (!sim.target(people[0],target)) errors.push(`nelze zadat ${action}`);
+      sim.target(people[0],target); // Worker first visits storage for the required tool.
       run(40);
-      if ((sim.stock[item]??0) < 3 || world.objects.some((o:any)=>o.id===id)) errors.push(`neuložená surovina ${item}`);
+      if ((sim.stock[item]??0) < 3 || world.objects.some((o:any)=>o.id===id)) errors.push(`neuložená surovina ${item}: ${JSON.stringify({stock:sim.stock,person:people[0],job:sim.jobs.get(people[0].id)})}`);
     }
     sim.setAction(people[0],'hunt');
     if (sim.target(people[0],world.objects.find((o:any)=>o.id==='wolf'))) errors.push('lze lovit šelmu');
@@ -46,6 +49,8 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     if (drops[0].items.length || sim.stock.gold!==2) errors.push('předměty po smrti se neuložily');
     people.forEach((p:any)=>sim.setAction(p,'move'));
     const house = sim.place('house',10,8);
+    sim.storages[0].items.wood=(sim.storages[0].items.wood??0)+2;
+    sim.storages[0].items.stone=(sim.storages[0].items.stone??0)+1;
     sim.setAction(people[0],'build'); run(35);
     if (house.progress !== 1) errors.push('dům nedokončen');
     people.forEach((p:any)=>sim.setAction(p,'move'));
@@ -57,7 +62,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   });
   expect(errors).toEqual([]);
   await page.locator('#people-tab').click();
-  await page.locator('.person-row').first().click();
+  await page.locator('.person-select').first().click();
   await expect(page.locator('#person-action option')).toHaveCount(7);
   await page.locator('#person-action').selectOption('build');
   const point = await page.evaluate(() => {
