@@ -1,0 +1,515 @@
+import Phaser from 'phaser';
+import { createArt, createPersonArt, poly } from './art';
+import { createSettlers, findPath, advanceSettler, type Settler } from './settlers';
+import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
+
+export interface MapHooks {
+  ready: (world: World) => void;
+  select: (object: WorldObject | null) => void;
+  zoom: (percent: number) => void;
+  hover: (name: string | null, x?: number, y?: number) => void;
+  position: (x: number, y: number) => void;
+  people: (people: Settler[], selected: string | null) => void;
+  personSelected: () => void;
+  message: (message: string) => void;
+}
+interface Animal {
+  object: WorldObject;
+  sprite: Phaser.GameObjects.Image;
+  homeX: number; homeY: number;
+  targetX: number; targetY: number;
+  wait: number;
+  random: () => number;
+}
+
+export class IslandScene extends Phaser.Scene {
+  world!: World;
+  people: Settler[] = [];
+  selectedPerson: Settler | null = null;
+  private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
+  private nameLabels = new Map<string, Phaser.GameObjects.Text>();
+  private peopleSignature = '';
+  private hooks: MapHooks;
+  private initialSeed: number;
+  private terrain!: Phaser.GameObjects.Graphics;
+  private terrainImage?: Phaser.GameObjects.RenderTexture;
+  private grid!: Phaser.GameObjects.Graphics;
+  private selection!: Phaser.GameObjects.Graphics;
+  private water!: Phaser.GameObjects.Graphics;
+  private sprites = new Map<string, Phaser.GameObjects.Image>();
+  private animals: Animal[] = [];
+  private blocked = new Set<string>();
+  private waves: { x: number; y: number; length: number; phase: number }[] = [];
+  private hidden = new Set<Category>();
+  private selected: WorldObject | null = null;
+  private selectedTile = '';
+  private fitZoom = 1;
+  private bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pointerStart = { x: 0, y: 0 };
+  private dragged = false;
+  private hadPinch = false;
+  private pinchDistance = 0;
+  private motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private simulationTime = 0;
+  private lastWaterFrame = -1;
+  private lastMinimapFrame = -1;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
+  private minimap = document.querySelector<HTMLCanvasElement>('#minimap')!;
+  private minimapBase = document.createElement('canvas');
+
+  constructor(seed: number, hooks: MapHooks) {
+    super('island');
+    this.initialSeed = seed;
+    this.hooks = hooks;
+  }
+
+  create() {
+    createArt(this);
+    this.cameras.main.setBackgroundColor('#398c96');
+    this.water = this.add.graphics().setDepth(-10001);
+    this.terrain = this.add.graphics().setDepth(-10000);
+    this.grid = this.add.graphics().setDepth(-9999).setVisible(false);
+    this.selection = this.add.graphics().setDepth(10000);
+    this.setupInput();
+    this.loadIsland(this.initialSeed);
+    this.scale.on('resize', () => this.fit());
+    this.cursors = this.input.keyboard!.createCursorKeys();
+    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,PLUS,MINUS,HOME') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard!.on('keydown-HOME', () => { if (!document.querySelector('dialog[open]')) this.fit(); });
+    this.input.keyboard!.on('keydown-PLUS', () => { if (!document.querySelector('dialog[open]')) this.zoomBy(1.2); });
+    this.input.keyboard!.on('keydown-MINUS', () => { if (!document.querySelector('dialog[open]')) this.zoomBy(1 / 1.2); });
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => { if (event.key === '=' && !document.querySelector('dialog[open]')) this.zoomBy(1.2); });
+    this.minimap.addEventListener('pointerdown', event => {
+      const rect = this.minimap.getBoundingClientRect();
+      this.panFromMinimap((event.clientX - rect.left) / rect.width * this.minimap.width, (event.clientY - rect.top) / rect.height * this.minimap.height);
+    });
+    this.minimap.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.fit(); } });
+    document.addEventListener('visibilitychange', () => this.pointers.clear());
+  }
+
+  loadIsland(seed: number) {
+    for (const sprite of this.peopleSprites.values()) sprite.destroy();
+    for (const label of this.nameLabels.values()) label.destroy();
+    this.peopleSprites.clear(); this.nameLabels.clear(); this.selectedPerson = null;
+    for (const sprite of this.sprites.values()) sprite.destroy();
+    this.sprites.clear();
+    this.animals = [];
+    this.blocked.clear();
+    this.waves = [];
+    this.selected = null;
+    this.selection.clear();
+    this.hooks.hover(null);
+    this.world = generateWorld(seed);
+    this.drawTerrain();
+    const random = randomFrom(seed ^ 0xabcd);
+    for (const object of this.world.objects) {
+      const pos = toWorld(object.x, object.y);
+      const sprite = this.add.image(pos.x, pos.y + 21, `${object.kind}-${object.variant}`).setOrigin(.5, 1).setDepth(pos.y);
+      sprite.setVisible(!this.hidden.has(object.category));
+      this.sprites.set(object.id, sprite);
+      if (object.category === 'animals') {
+        this.animals.push({ object, sprite, homeX: object.x, homeY: object.y, targetX: object.x, targetY: object.y, wait: random() * 6 + 1, random: randomFrom(seed + object.x * 17 + object.y * 73) });
+      } else this.blocked.add(`${object.x},${object.y}`);
+    }
+    this.people = createSettlers(this.world, this.blocked);
+    for (const [index, person] of this.people.entries()) {
+      createPersonArt(this, person.id, person.color, index);
+      const p = toWorld(person.x, person.y);
+      this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
+      this.nameLabels.set(person.id, this.add.text(p.x, p.y - 88, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
+    }
+    this.peopleSignature = ''; this.notifyPeople();
+    for (let i = 0; i < 120; i++) {
+      const x = (random() - .5) * 4500;
+      const y = (random() - .5) * 2600;
+      const tile = toTile(x, y);
+      const terrain = this.world.tileAt(tile.x, tile.y)?.terrain;
+      if (!terrain || terrain === 'sea' || terrain === 'shallows' || terrain === 'pond') this.waves.push({ x, y, length: 10 + random() * 22, phase: random() * Math.PI * 2 });
+    }
+    this.lastWaterFrame = -1;
+    this.drawMinimapBase();
+    this.fit();
+    this.hooks.ready(this.world);
+    this.hooks.select(null);
+  }
+
+  private drawTerrain() {
+    this.terrainImage?.destroy();
+    this.terrain.setVisible(true);
+    this.terrain.clear();
+    this.grid.clear();
+    const land = this.world.tiles.filter(tile => tile.terrain === 'grass' || tile.terrain === 'sand');
+    const positions = land.map(tile => toWorld(tile.x, tile.y));
+    this.bounds = { minX: Math.min(...positions.map(p => p.x)) - 40, maxX: Math.max(...positions.map(p => p.x)) + 40, minY: Math.min(...positions.map(p => p.y)) - 85, maxY: Math.max(...positions.map(p => p.y)) + 50 };
+    const sandColors = [0xe3cd8c, 0xdec887, 0xe7d294, 0xe0ca8c];
+    const grassColors = [0x9aba6d, 0x9dbd70, 0xa2bf74, 0x96b66a];
+    const random = randomFrom(this.world.seed ^ 0x11223);
+    for (const tile of [...this.world.tiles].sort((a, b) => a.x + a.y - b.x - b.y)) {
+      const { x, y } = toWorld(tile.x, tile.y);
+      if (tile.terrain === 'sea') continue;
+      const points = [x, y - 20, x + 40, y, x, y + 20, x - 40, y];
+      if (tile.terrain === 'shallows' || tile.terrain === 'pond') {
+        poly(this.terrain, points, tile.terrain === 'pond' ? 0x64aaa0 : [0x55a7a5, 0x59aba7, 0x5caeaa, 0x57a9a7][tile.variant]);
+        this.terrain.lineStyle(1, 0x8bc3b2, .15); this.terrain.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
+        continue;
+      }
+      const sand = tile.terrain === 'sand';
+      // All land has the same height. Its shallow brick edge is purely visual.
+      poly(this.terrain, [x - 40, y, x, y + 20, x, y + 28, x - 40, y + 8], sand ? 0xc3ac73 : 0x789354);
+      poly(this.terrain, [x, y + 20, x + 40, y, x + 40, y + 8, x, y + 28], sand ? 0xb49f6b : 0x6d894f);
+      poly(this.terrain, points, (sand ? sandColors : grassColors)[tile.variant]);
+      this.terrain.lineStyle(.7, sand ? 0xf1dfae : 0xbfce91, .21);
+      this.terrain.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
+      // Softly raised round studs make the surface read as a construction toy.
+      for (const dx of [-17, 17]) {
+        this.terrain.fillStyle(sand ? 0xcbb77e : 0x819f5e, .35); this.terrain.fillEllipse(x + dx, y + 2, 13, 7);
+        this.terrain.fillStyle(sand ? 0xecda9e : 0xb1cc83, .4); this.terrain.fillEllipse(x + dx, y, 13, 7);
+      }
+      if (!sand && random() < .12) {
+        const px = x + (random() - .5) * 34, py = y + (random() - .5) * 10;
+        this.terrain.lineStyle(1.3, 0x5b8b4c, .6); this.terrain.lineBetween(px, py, px - 2, py - 5); this.terrain.lineBetween(px, py, px + 3, py - 4);
+        if (random() < .4) { this.terrain.fillStyle(0xefe3aa); this.terrain.fillCircle(px + 2, py - 5, 1.8); }
+      }
+      this.grid.lineStyle(1.1, 0xf3edc0, .6);
+      this.grid.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
+    }
+    // Bake the static island once rather than replaying thousands of drawing commands each frame.
+    const left = Math.floor(this.bounds.minX - 100), top = Math.floor(this.bounds.minY - 30);
+    this.terrainImage = this.add.renderTexture(left, top, Math.ceil(this.bounds.maxX - left + 100), Math.ceil(this.bounds.maxY - top + 60)).setOrigin(0, 0).setDepth(-10000);
+    this.terrainImage.draw(this.terrain, -left, -top);
+    this.terrain.setVisible(false);
+  }
+
+  private setupInput() {
+    const canvas = this.game.canvas;
+    const holder = document.querySelector('#game')!;
+    this.input.addPointer(2);
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('pointerdown', event => {
+      if (event.button !== 0 && event.button !== 1) return;
+      canvas.setPointerCapture(event.pointerId);
+      holder.classList.add('dragging');
+      canvas.style.cursor = 'grabbing';
+      (holder as HTMLElement).focus({ preventScroll: true });
+      const pos = this.pointerPosition(event);
+      this.pointers.set(event.pointerId, pos);
+      if (this.pointers.size === 1) { this.pointerStart = pos; this.dragged = false; this.hadPinch = false; }
+      if (this.pointers.size === 2) { this.hadPinch = true; this.dragged = true; this.pinchDistance = this.pointerDistance(); }
+      this.hooks.hover(null);
+    });
+    canvas.addEventListener('pointermove', event => {
+      const pos = this.pointerPosition(event);
+      const previous = this.pointers.get(event.pointerId);
+      if (previous) {
+        this.pointers.set(event.pointerId, pos);
+        if (this.pointers.size > 1) {
+          const distance = this.pointerDistance();
+          const points = [...this.pointers.values()];
+          if (this.pinchDistance > 0) this.zoomBy(distance / this.pinchDistance, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
+          this.pinchDistance = distance;
+        } else {
+          if (Math.hypot(pos.x - this.pointerStart.x, pos.y - this.pointerStart.y) > 5) this.dragged = true;
+          if (this.dragged) {
+            this.cameras.main.scrollX -= (pos.x - previous.x) / this.cameras.main.zoom;
+            this.cameras.main.scrollY -= (pos.y - previous.y) / this.cameras.main.zoom;
+            this.clampCamera();
+          }
+        }
+      } else if (event.pointerType === 'mouse') {
+        const person = this.pickPerson(pos.x, pos.y);
+        const object = this.pickObject(pos.x, pos.y);
+        this.hooks.hover(person?.name ?? (object ? SPECIES[object.kind].name : null), pos.x, pos.y);
+        canvas.style.cursor = person || object ? 'pointer' : this.selectedPerson ? 'crosshair' : '';
+      }
+    });
+    const release = (event: PointerEvent) => {
+      if (!this.pointers.has(event.pointerId)) return;
+      const pos = this.pointerPosition(event);
+      this.pointers.delete(event.pointerId);
+      if (event.type === 'pointerup' && !this.dragged && !this.hadPinch) {
+        const person = this.pickPerson(pos.x, pos.y);
+        if (person) this.selectPerson(person.id);
+        else if (this.selectedPerson) {
+          const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
+          const tile = toTile(point.x, point.y);
+          this.movePerson(tile.x, tile.y);
+        } else this.selectObject(this.pickObject(pos.x, pos.y));
+      }
+      if (this.pointers.size === 0) { holder.classList.remove('dragging'); canvas.style.cursor = ''; }
+    };
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('pointerleave', () => this.hooks.hover(null));
+    canvas.addEventListener('wheel', event => {
+      event.preventDefault();
+      const pos = this.pointerPosition(event);
+      this.zoomBy(Math.exp(-event.deltaY * .0012), pos.x, pos.y);
+      this.hooks.hover(null);
+    }, { passive: false });
+  }
+
+  private pointerPosition(event: MouseEvent) { const rect = this.game.canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * this.scale.width / rect.width, y: (event.clientY - rect.top) * this.scale.height / rect.height }; }
+  private pointerDistance() { const p = [...this.pointers.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+
+  private pickObject(screenX: number, screenY: number): WorldObject | null {
+    const pos = this.cameras.main.getWorldPoint(screenX, screenY);
+    const objects = [...this.world.objects].sort((a, b) => this.sprites.get(b.id)!.depth - this.sprites.get(a.id)!.depth);
+    for (const object of objects) {
+      const sprite = this.sprites.get(object.id)!;
+      if (!sprite.visible || !sprite.getBounds().contains(pos.x, pos.y)) continue;
+      const localX = Math.floor(pos.x - sprite.x + sprite.width / 2);
+      const textureX = sprite.flipX ? sprite.width - 1 - localX : localX;
+      const textureY = Math.floor(pos.y - sprite.y + sprite.height);
+      if ((this.textures.getPixelAlpha(textureX, textureY, sprite.texture.key) ?? 0) > 100) return object;
+    }
+    return null;
+  }
+
+  selectObject(object: WorldObject | null) {
+    if (object) this.selectPerson(null);
+    this.selected = object;
+    this.selectedTile = object ? `${Math.round(object.x)},${Math.round(object.y)}` : '';
+    this.hooks.select(object);
+    this.drawSelection();
+  }
+
+  private drawSelection() {
+    this.selection.clear();
+    if (this.selectedPerson) {
+      const person = this.selectedPerson, pos = toWorld(person.x, person.y);
+      this.selection.lineStyle(2 / this.cameras.main.zoom, 0xfff0a6, .95);
+      this.selection.strokeEllipse(pos.x, pos.y, 48, 25);
+      if (person.path.length) {
+        const points = [pos, ...person.path.map(cell => toWorld(cell.x, cell.y))];
+        this.selection.lineStyle(2 / this.cameras.main.zoom, 0xfff0a6, .65);
+        this.selection.strokePoints(points, false);
+        const end = points[points.length - 1];
+        this.selection.strokeCircle(end.x, end.y, 10);
+      }
+      return;
+    }
+    if (!this.selected || this.hidden.has(this.selected.category)) return;
+    const pos = toWorld(this.selected.x, this.selected.y);
+    this.selection.lineStyle(2.5 / this.cameras.main.zoom, 0xf5ecb4, .9);
+    this.selection.strokePoints([{ x: pos.x, y: pos.y - 20 }, { x: pos.x + 39, y: pos.y }, { x: pos.x, y: pos.y + 20 }, { x: pos.x - 39, y: pos.y }], true);
+    const sprite = this.sprites.get(this.selected.id)!;
+    const tip = sprite.y - (this.selected.kind === 'wreck' ? 127 : this.selected.category === 'trees' ? 132 : this.selected.category === 'animals' ? 76 : 72);
+    this.selection.fillStyle(0xf5ecb4);
+    this.selection.fillTriangle(pos.x - 5, tip - 9, pos.x + 5, tip - 9, pos.x, tip - 3);
+  }
+
+  fit() {
+    if (!this.world) return;
+    const camera = this.cameras.main;
+    const width = this.bounds.maxX - this.bounds.minX;
+    const height = this.bounds.maxY - this.bounds.minY;
+    this.fitZoom = Math.max(.1, Math.min((this.scale.width - 100) / width, (this.scale.height - 230) / height));
+    camera.setZoom(this.fitZoom);
+    camera.centerOn((this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minY + this.bounds.maxY) / 2 - 12 / this.fitZoom);
+    this.hooks.zoom(100);
+    this.drawSelection();
+    this.drawMinimap();
+  }
+
+  zoomBy(factor: number, screenX = this.scale.width / 2, screenY = this.scale.height / 2) {
+    const camera = this.cameras.main;
+    const previous = camera.zoom;
+    const next = Phaser.Math.Clamp(previous * factor, this.fitZoom * .7, Math.max(1.8, this.fitZoom * 4));
+    // Keep the same world location beneath the pointer without relying on a stale camera matrix.
+    camera.scrollX += (screenX - camera.width / 2) * (1 / previous - 1 / next);
+    camera.scrollY += (screenY - camera.height / 2) * (1 / previous - 1 / next);
+    camera.setZoom(next);
+    this.clampCamera();
+    this.hooks.zoom(Math.round(next / this.fitZoom * 100));
+    this.drawSelection();
+  }
+
+  private clampCamera() {
+    const camera = this.cameras.main;
+    camera.scrollX = Phaser.Math.Clamp(camera.scrollX, this.bounds.minX - camera.width / 2, this.bounds.maxX - camera.width / 2);
+    camera.scrollY = Phaser.Math.Clamp(camera.scrollY, this.bounds.minY - camera.height / 2, this.bounds.maxY - camera.height / 2);
+  }
+
+  setLayer(category: Category, visible: boolean) {
+    if (visible) this.hidden.delete(category); else this.hidden.add(category);
+    for (const object of this.world.objects) if (object.category === category) this.sprites.get(object.id)!.setVisible(visible);
+    if (!visible && this.selected?.category === category) this.selectObject(null);
+    this.hooks.hover(null);
+    this.drawMinimapBase();
+    this.drawMinimap();
+  }
+
+  setGrid(visible: boolean) { this.grid.setVisible(visible); }
+  setMotion(paused: boolean) { this.motionPaused = paused; }
+
+  selectPerson(id: string | null, focus = false) {
+    this.selectedPerson = this.people.find(person => person.id === id) ?? null;
+    if (this.selectedPerson) {
+      this.selected = null;
+      if (focus) {
+        if (this.cameras.main.zoom < .9) this.zoomBy(.9 / this.cameras.main.zoom);
+        const p = toWorld(this.selectedPerson.x, this.selectedPerson.y); this.cameras.main.centerOn(p.x, p.y); this.clampCamera();
+      }
+      this.hooks.personSelected();
+    }
+    this.notifyPeople(); this.drawSelection();
+  }
+
+  movePerson(x: number, y: number) {
+    const person = this.selectedPerson;
+    if (!person) return false;
+    // Finish the current edge when redirecting, so a new order never cuts a corner.
+    const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
+    const start = moving ? person.path[0] : { x: person.x, y: person.y };
+    const route = findPath(this.world, this.blocked, start, { x, y });
+    if (!route) { this.hooks.message('Tudy to nejde. Vyber volné místo na dostupné souši.'); return false; }
+    person.path = moving ? [start, ...route] : route;
+    this.notifyPeople(); this.drawSelection(); return true;
+  }
+
+  stopPerson() {
+    const person = this.selectedPerson;
+    if (!person) return;
+    person.path = Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
+    this.notifyPeople();
+  }
+
+  private notifyPeople() {
+    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length])]);
+    if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
+  }
+
+  private pickPerson(x: number, y: number) {
+    const pos = this.cameras.main.getWorldPoint(x, y);
+    const object = this.pickObject(x, y);
+    for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
+      const sprite = this.peopleSprites.get(person.id)!;
+      if (object && this.sprites.get(object.id)!.depth > sprite.depth) continue;
+      const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
+      if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
+      if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, person.id) ?? 0) > 100) return person;
+    }
+    return null;
+  }
+
+  private drawMinimapBase() {
+    const width = this.minimap.width, height = this.minimap.height;
+    this.minimapBase.width = width; this.minimapBase.height = height;
+    const ctx = this.minimapBase.getContext('2d')!;
+    const scale = this.minimapScale();
+    const cx = (this.bounds.minX + this.bounds.maxX) / 2, cy = (this.bounds.minY + this.bounds.maxY) / 2;
+    for (const tile of this.world.tiles) {
+      if (tile.terrain === 'sea') continue;
+      const p = toWorld(tile.x, tile.y), x = (p.x - cx) * scale + width / 2, y = (p.y - cy) * scale + height / 2;
+      ctx.fillStyle = { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[tile.terrain];
+      ctx.beginPath(); ctx.moveTo(x, y - TILE_H / 2 * scale); ctx.lineTo(x + TILE_W / 2 * scale, y); ctx.lineTo(x, y + TILE_H / 2 * scale); ctx.lineTo(x - TILE_W / 2 * scale, y); ctx.closePath(); ctx.fill();
+    }
+    for (const object of this.world.objects) {
+      if (this.hidden.has(object.category) || object.category === 'animals') continue;
+      const p = toWorld(object.x, object.y);
+      ctx.fillStyle = object.category === 'trees' ? '#3d7750' : object.category === 'minerals' ? '#ece3a0' : object.kind === 'wreck' ? '#f1e4bb' : '#7b8a64';
+      ctx.fillRect((p.x - cx) * scale + width / 2 - 1, (p.y - cy) * scale + height / 2 - 1, 2, 2);
+    }
+  }
+
+  private minimapScale() { return Math.min((this.minimap.width - 8) / (this.bounds.maxX - this.bounds.minX), (this.minimap.height - 10) / (this.bounds.maxY - this.bounds.minY)); }
+
+  private drawMinimap() {
+    if (!this.world) return;
+    const ctx = this.minimap.getContext('2d')!;
+    const width = this.minimap.width, height = this.minimap.height;
+    ctx.clearRect(0, 0, width, height); ctx.drawImage(this.minimapBase, 0, 0);
+    const scale = this.minimapScale(), camera = this.cameras.main;
+    const cx = (this.bounds.minX + this.bounds.maxX) / 2, cy = (this.bounds.minY + this.bounds.maxY) / 2;
+    const viewWidth = camera.width / camera.zoom, viewHeight = camera.height / camera.zoom;
+    const centerX = camera.scrollX + camera.width / 2, centerY = camera.scrollY + camera.height / 2;
+    ctx.strokeStyle = '#f3edc5'; ctx.lineWidth = 1;
+    ctx.strokeRect((centerX - viewWidth / 2 - cx) * scale + width / 2, (centerY - viewHeight / 2 - cy) * scale + height / 2, viewWidth * scale, viewHeight * scale);
+    ctx.fillStyle = '#f3edc5'; ctx.beginPath(); ctx.arc((centerX - cx) * scale + width / 2, (centerY - cy) * scale + height / 2, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  private panFromMinimap(x: number, y: number) {
+    const scale = this.minimapScale();
+    this.cameras.main.centerOn((x - this.minimap.width / 2) / scale + (this.bounds.minX + this.bounds.maxX) / 2, (y - this.minimap.height / 2) / scale + (this.bounds.minY + this.bounds.maxY) / 2);
+    this.clampCamera(); this.drawMinimap();
+  }
+
+  update(_time: number, delta: number) {
+    if (!this.world || !this.cursors) return;
+    const dt = Math.min(delta, 50) / 1000;
+    for (const person of this.people) {
+      const previousX = person.x, previousY = person.y;
+      advanceSettler(person, dt);
+      const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
+      sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
+      if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
+      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 88).setVisible(this.selectedPerson?.id === person.id);
+    }
+    this.notifyPeople();
+    if (this.selectedPerson) this.drawSelection();
+    const camera = this.cameras.main;
+    if (!document.querySelector('dialog[open]')) {
+      const horizontal = Number(this.cursors.right.isDown || this.wasd.D.isDown) - Number(this.cursors.left.isDown || this.wasd.A.isDown);
+      const vertical = Number(this.cursors.down.isDown || this.wasd.S.isDown) - Number(this.cursors.up.isDown || this.wasd.W.isDown);
+      if (horizontal || vertical) { camera.scrollX += horizontal * 520 * dt / camera.zoom; camera.scrollY += vertical * 520 * dt / camera.zoom; this.clampCamera(); this.hooks.hover(null); }
+    }
+    if (!this.motionPaused) {
+      this.simulationTime += dt;
+      for (const animal of this.animals) {
+        if (animal.wait > 0) { animal.wait -= dt; continue; }
+        const object = animal.object;
+        const dx = animal.targetX - object.x, dy = animal.targetY - object.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < .02) {
+          object.x = animal.targetX; object.y = animal.targetY;
+          const x = Math.round(object.x) + Math.floor(animal.random() * 3) - 1;
+          const y = Math.round(object.y) + Math.floor(animal.random() * 3) - 1;
+          if (this.world.tileAt(x, y)?.terrain === 'grass' && !this.blocked.has(`${x},${y}`) && Math.hypot(x - animal.homeX, y - animal.homeY) < 3) { animal.targetX = x; animal.targetY = y; }
+          animal.wait = 1.5 + animal.random() * 5;
+        } else {
+          const speed = Math.min(distance, dt * .34);
+          object.x += dx / distance * speed; object.y += dy / distance * speed;
+          const p = toWorld(object.x, object.y);
+          animal.sprite.setPosition(p.x, p.y + 21 + Math.sin(this.simulationTime * 10) * .8).setDepth(p.y).setFlipX(dx - dy < 0);
+        }
+      }
+    }
+    const waterFrame = Math.floor(this.simulationTime * 12);
+    if (waterFrame !== this.lastWaterFrame) {
+      this.lastWaterFrame = waterFrame; this.water.clear();
+      for (const wave of this.waves) {
+        const offset = Math.sin(this.simulationTime * .4 + wave.phase) * 6;
+        const alpha = .10 + (Math.sin(this.simulationTime * .7 + wave.phase) + 1) * .06;
+        this.water.lineStyle(2, 0xc4e3cd, alpha); this.water.lineBetween(wave.x + offset, wave.y, wave.x + wave.length + offset, wave.y - wave.length * .12);
+      }
+    }
+    if (this.selected) {
+      this.drawSelection();
+      const tile = `${Math.round(this.selected.x)},${Math.round(this.selected.y)}`;
+      if (tile !== this.selectedTile) { this.selectedTile = tile; this.hooks.position(Math.round(this.selected.x), Math.round(this.selected.y)); }
+    }
+    const frame = Math.floor(_time / 80);
+    if (frame !== this.lastMinimapFrame) { this.lastMinimapFrame = frame; this.drawMinimap(); }
+  }
+}
+
+export function createGame(seed: number, hooks: MapHooks) {
+  const scene = new IslandScene(seed, hooks);
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    backgroundColor: '#398c96',
+    antialias: true,
+    scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
+    input: { activePointers: 3, touch: { capture: false } },
+    scene,
+    render: { roundPixels: false },
+    audio: { noAudio: true },
+    fps: { target: 60, min: 20 },
+    banner: false,
+  });
+  return { game, scene };
+}

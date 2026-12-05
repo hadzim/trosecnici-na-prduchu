@@ -1,0 +1,108 @@
+export const MAP_SIZE = 42;
+export const TILE_W = 80;
+export const TILE_H = 40;
+export const MAP_CENTER_Y = (MAP_SIZE - 1) * TILE_H / 2;
+
+export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
+export type Category = 'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'landmarks';
+export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'wreck';
+export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
+export interface WorldObject { id: string; kind: Species; category: Category; x: number; y: number; variant: number }
+export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
+
+export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
+  { id: 'trees', name: 'Stromy', icon: '🌲' },
+  { id: 'berries', name: 'Keře s bobulemi', icon: '🫐' },
+  { id: 'rocks', name: 'Kámen', icon: '🪨' },
+  { id: 'minerals', name: 'Vzácné nerosty', icon: '💎' },
+  { id: 'animals', name: 'Zvířata', icon: '🐑' },
+];
+
+export const SPECIES: Record<Species, { name: string; icon: string; description: string; resource: string }> = {
+  pine: { name: 'Borovice', icon: '🌲', description: 'Vysoký jehličnan, který se zabydlel na ostrově. Jednou z něj bude dřevo na první domečky.', resource: 'Budoucí surovina · dřevo' },
+  oak: { name: 'Dub', icon: '🌳', description: 'Košatý strom s pořádně pevným kmenem. V jeho stínu si trosečníci rádi odpočinou.', resource: 'Budoucí surovina · dřevo' },
+  berries: { name: 'Bobulový keř', icon: '🫐', description: 'Mezi lístky vykukují červené bobule. Našim dobrodruhům se budou hodit jako první jídlo.', resource: 'Budoucí surovina · jídlo' },
+  stone: { name: 'Kamenný výchoz', icon: '🪨', description: 'Kus pevné skály. Až budou mít osadníci nástroje, získají z něj kámen na stavění.', resource: 'Budoucí surovina · kámen' },
+  iron: { name: 'Železná ruda', icon: '⛏️', description: 'V šedém kameni se lesknou rezavé žilky železa. Řemeslník z něj jednou vyrobí nástroje a zbraně.', resource: 'Vzácný nerost · železo' },
+  coal: { name: 'Uhlí', icon: '⚫', description: 'Tmavé kousky uhlí čekají ve skále. Budou se hodit do výhně v domě řemesel.', resource: 'Vzácný nerost · uhlí' },
+  gold: { name: 'Zlatá žíla', icon: '🪙', description: 'Podívej, zlato! Třpytivé valounky jsou na ostrově opravdu vzácné. Co z nich jednou vyrobíme?', resource: 'Vzácný nerost · zlato' },
+  sheep: { name: 'Ovečka', icon: '🐑', description: 'Chundelatá obyvatelka ostrova. Zatím se jen klidně prochází a hledá tu nejšťavnatější trávu.', resource: 'Obyvatel ostrova · zvíře' },
+  boar: { name: 'Divočák', icon: '🐗', description: 'Malý lesní průzkumník. Čmuchá kolem stromů a rád se schovává v zeleném podrostu.', resource: 'Obyvatel ostrova · zvíře' },
+  deer: { name: 'Jelen', icon: '🦌', description: 'Opatrný jelen s větveným parožím. Nejlépe je mu mezi stromy a na otevřených pasekách.', resource: 'Obyvatel ostrova · zvíře' },
+  wreck: { name: 'Ztroskotaná loď', icon: '⛵', description: 'Moře vyplavilo loď na písečný břeh. Tady začíná příběh pěti trosečníků a jejich nové osady.', resource: 'Místo příběhu · první přistání' },
+};
+
+export function randomFrom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6d2b79f5;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function toWorld(x: number, y: number): { x: number; y: number } {
+  return { x: (x - y) * TILE_W / 2, y: (x + y) * TILE_H / 2 - MAP_CENTER_Y };
+}
+
+export function toTile(x: number, y: number): { x: number; y: number } {
+  return { x: Math.round(x / TILE_W + (y + MAP_CENTER_Y) / TILE_H), y: Math.round((y + MAP_CENTER_Y) / TILE_H - x / TILE_W) };
+}
+
+export function generateWorld(seed: number): World {
+  const random = randomFrom(seed);
+  const phase = random() * Math.PI * 2;
+  const tiles: Tile[] = [];
+  const objects: WorldObject[] = [];
+  const tileAt = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE ? tiles[y * MAP_SIZE + x] : undefined;
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const u = (x - 20.5) / 17.4;
+      const v = (y - 20.5) / 16.4;
+      const angle = Math.atan2(v, u);
+      const radius = Math.hypot(u, v);
+      const coast = 1 + .065 * Math.sin(3 * angle + phase) + .05 * Math.cos(5 * angle - phase) + .025 * Math.sin(9 * angle + phase);
+      let terrain: Terrain = radius > coast ? 'sea' : radius > coast - .12 ? 'sand' : 'grass';
+      if (terrain === 'grass' && Math.hypot((x - 15) / 2.4, (y - 15) / 1.8) < 1) terrain = 'pond';
+      tiles.push({ x, y, terrain, variant: Math.floor(random() * 4) });
+    }
+  }
+  for (const tile of tiles) {
+    if (tile.terrain !== 'sea') continue;
+    const adjacent = tiles.some(other => (other.terrain === 'sand' || other.terrain === 'grass') && Math.abs(other.x - tile.x) + Math.abs(other.y - tile.y) <= 2);
+    if (adjacent) tile.terrain = 'shallows';
+  }
+
+  const add = (tile: Tile, kind: Species, category: Category) => objects.push({ id: `${kind}-${tile.x}-${tile.y}`, kind, category, x: tile.x, y: tile.y, variant: Math.floor(random() * 3) });
+  const grasses = tiles.filter(tile => tile.terrain === 'grass');
+  for (const tile of grasses) {
+    const { x, y } = tile;
+    // Two denser groves leave room in the centre for the future settlement.
+    const forest = Math.exp(-((x - 12) ** 2 + (y - 24) ** 2) / 55) + Math.exp(-((x - 28) ** 2 + (y - 15) ** 2) / 65);
+    const chance = random();
+    if (chance < .10 + forest * .32) add(tile, random() < .62 ? 'pine' : 'oak', 'trees');
+    else if (chance < .145 + forest * .32) add(tile, 'berries', 'berries');
+    else if (chance < .177 + forest * .32) add(tile, 'stone', 'rocks');
+    else if (chance < .19 + forest * .32) add(tile, (['iron', 'coal', 'gold'] as const)[Math.floor(random() * 3)], 'minerals');
+    else if (chance > .98) add(tile, (['sheep', 'boar', 'deer'] as const)[Math.floor(random() * 3)], 'animals');
+  }
+  // Every map contains all resources and animals, including unlucky random seeds.
+  const required: [Species, Category, number][] = [['pine', 'trees', 5], ['oak', 'trees', 5], ['berries', 'berries', 8], ['stone', 'rocks', 8], ['iron', 'minerals', 3], ['coal', 'minerals', 3], ['gold', 'minerals', 2], ['sheep', 'animals', 4], ['boar', 'animals', 3], ['deer', 'animals', 3]];
+  const occupied = new Set(objects.map(object => `${object.x},${object.y}`));
+  for (const [kind, category, minimum] of required) {
+    let count = objects.filter(object => object.kind === kind).length;
+    for (let attempt = 0; count < minimum && attempt < grasses.length * 2; attempt++) {
+      const tile = grasses[Math.floor(random() * grasses.length)];
+      const key = `${tile.x},${tile.y}`;
+      if (occupied.has(key)) continue;
+      add(tile, kind, category);
+      occupied.add(key);
+      count++;
+    }
+  }
+  const beach = tiles.filter(tile => tile.terrain === 'sand' && tile.y > 26 && tile.x < 21).sort((a, b) => (a.x - 12) ** 2 + (a.y - 33) ** 2 - ((b.x - 12) ** 2 + (b.y - 33) ** 2))[0];
+  if (beach) add(beach, 'wreck', 'landmarks');
+  return { seed, tiles, objects, tileAt };
+}

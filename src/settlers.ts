@@ -1,0 +1,52 @@
+import type { World } from './world';
+
+export interface Cell { x: number; y: number }
+export interface Settler extends Cell { id: string; name: string; color: number; path: Cell[] }
+export const key = (cell: Cell) => `${cell.x},${cell.y}`;
+export function walkable(world: World, blocked: Set<string>, cell: Cell) {
+  const terrain = world.tileAt(cell.x, cell.y)?.terrain;
+  return (terrain === 'grass' || terrain === 'sand') && !blocked.has(key(cell));
+}
+/** Four neighbours prevent cutting diagonally through trees or across water. */
+export function findPath(world: World, blocked: Set<string>, start: Cell, goal: Cell): Cell[] | null {
+  if (!walkable(world, blocked, goal)) return null;
+  const queue = [start];
+  const parents = new Map<string, Cell | null>([[key(start), null]]);
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i];
+    if (key(current) === key(goal)) {
+      const path: Cell[] = [];
+      let step: Cell = current;
+      while (parents.get(key(step))) { path.push(step); step = parents.get(key(step))!; }
+      return path.reverse();
+    }
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const next = { x: current.x + dx, y: current.y + dy };
+      if (!parents.has(key(next)) && walkable(world, blocked, next)) { parents.set(key(next), current); queue.push(next); }
+    }
+  }
+  return null;
+}
+export function createSettlers(world: World, blocked: Set<string>): Settler[] {
+  const wreck = world.objects.find(object => object.kind === 'wreck') ?? { x: 12, y: 33 };
+  const candidates = world.tiles.filter(tile => walkable(world, blocked, tile)).sort((a, b) => Math.hypot(a.x - wreck.x, a.y - wreck.y) - Math.hypot(b.x - wreck.x, b.y - wreck.y));
+  for (const first of candidates) {
+    const cells: Cell[] = [];
+    for (const cell of candidates) {
+      if (findPath(world, blocked, first, cell) !== null) cells.push(cell);
+      if (cells.length === 5) break;
+    }
+    if (cells.length < 5) continue;
+    return ['Adam', 'Bára', 'Cyril', 'Dora', 'Eda'].map((name, i) => ({ id: `settler-${i}`, name, color: [0xd76d50, 0x5ca8d0, 0xd5b34e, 0xa184c9, 0x55ab8d][i], x: cells[i].x, y: cells[i].y, path: [] }));
+  }
+  throw new Error('Na ostrově chybí místo pro pět trosečníků.');
+}
+export function advanceSettler(person: Settler, delta: number) {
+  let distance = delta * 1.65;
+  while (person.path.length && distance > 0) {
+    const next = person.path[0], dx = next.x - person.x, dy = next.y - person.y;
+    const length = Math.hypot(dx, dy);
+    if (distance >= length) { person.x = next.x; person.y = next.y; person.path.shift(); distance -= length; }
+    else { person.x += dx / length * distance; person.y += dy / length * distance; distance = 0; }
+  }
+}

@@ -1,0 +1,51 @@
+# Ostrov Prduch
+
+Prototyp podle `princip.txt`: rovný izometrický ostrov z barevných stavebnicových dílků a pět ovladatelných trosečníků.
+
+## Jak si zahrát
+
+Ve Windows dvakrát klikněte na **spustit.bat**. Hra se připraví a otevře v prohlížeči. Okno spouštěče ponechte otevřené. Po ukončení hraní jej zavřete.
+
+Je potřeba Node.js 20.12 nebo novější. Při prvním spuštění se stáhnou knihovny; další spuštění fungují i bez internetu. Všechny herní objekty se kreslí přímo v programu.
+
+Pro mobil použijte adresu vypsanou ve spouštěči jako „Mobil na stejne Wi-Fi“. Počítač i mobil musí být ve stejné místní síti a počítač musí běžet. Pokud se Windows zeptá na přístup do sítě, povolte jej pro vaši soukromou síť. Číslo mapy je uložené v adrese, například `http://localhost:4173/?mapa=2406`.
+
+## Ovládání
+
+- Tažení myší nebo jedním prstem: posun mapy.
+- Kolečko, tlačítka + / − nebo dva prsty: přiblížení.
+- Kliknutí na objekt: jeho popis a souřadnice v deníku vlevo. Na mobilu se deník otevře automaticky.
+- Šipky nebo WASD: posun. Home nebo domeček: celý ostrov. + / −: přiblížení.
+- Přehledová mapka: kliknutím přesunete pohled.
+- Zaškrtávátka v deníku: skrytí a zobrazení skupin objektů.
+- Mřížka: zobrazení políček. Pauza: zastavení zvířat a vln.
+- „Objevit jiný ostrov“: jiná mapa. Tlačítko Zpět v prohlížeči vrátí předchozí mapu.
+
+Pro připomínku stačí napsat číslo mapy, název objektu a jeho políčko, například „mapa 2406, borovice [12, 18] je moc malá“. Číslo mapy určuje terén a počáteční rozmístění objektů. Zvířata se během prohlížení procházejí, proto se jejich poloha mění.
+
+## Co je hotové
+
+Moře, mělčiny, písečná pláž, tráva, jezírko, borovice a duby, bobulové keře, kámen, železo, uhlí a zlato. Na ostrově se procházejí ovce, divočáci a jeleni. Na pobřeží leží ztroskotaná loď. Terén je rovný, výška stavebnicových dílků je pouze výtvarný efekt.
+
+Na břehu poblíž lodi se objeví Adam, Bára, Cyril, Dora a Eda, každý v jiné barvě. V záložce **Osadníci** vyberte jméno (pohled se k postavě přiblíží), nebo klikněte na postavičku. Potom klikněte na volné místo na souši. Panáček vyhledá cestu kolem stromů, keřů, skal, nerostů a vody. Trasu uvidíte na mapě, stav a políčko se průběžně aktualizují v panelu.
+
+Nové kliknutí změní cíl. Nedostupný cíl ponechá předchozí platnou cestu. Na mobilu zavřete panel tlačítkem **Vybrat cíl na mapě** a klepněte na zem. **Zastavit na nejbližším políčku** dokončí právě probíhající krok. Escape nebo záložka Průzkum zruší výběr panáčka; zadanou cestu dokončí.
+
+Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v pravém panelu ovládá zvířata a moře; panáčci plní pokyny i při pozastaveném okolí. Po načtení stránky nebo změně ostrova se panáčci vrátí na začátek. Potřeby, sběr surovin, stavění, sklad a boje přijdou v dalších etapách.
+
+## Vývoj
+
+```sh
+npm ci
+npm run dev
+```
+
+Vývojový server má automatické obnovení po úpravách a běží na portu 5173. Spouštěč používá sestavenou verzi na portu 4173 (případně následujícím volném portu).
+
+```sh
+npm run build
+npx playwright install chromium --only-shell
+npm test
+```
+
+Použité technologie: TypeScript, Phaser 3, Vite. Mapa je deterministická podle čísla 1–999999 v parametru `mapa`. Kód je rozdělen na generování světa (`src/world.ts`), kreslení dílků (`src/art.ts`), mapu a ovládání (`src/game.ts`) a rozhraní (`src/main.ts`, `src/style.css`).
