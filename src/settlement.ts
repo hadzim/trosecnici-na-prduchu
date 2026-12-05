@@ -20,12 +20,14 @@ export class Settlement {
   jobs = new Map<string, Job>();
   private clock = 0;
   private nextScan = new Map<string, number>();
+  private resourceTargets = new Map<string, string>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
     this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:5,items:{axe:1,pickaxe:1}});
   }
 
   setAction(person: Settler, action: WorkAction) {
+    this.resourceTargets.delete(person.id);
     this.jobs.delete(person.id); person.action = action; person.sheltered = undefined; person.workStatus = undefined;
     // Finish the current edge when changing jobs.
     person.path = Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
@@ -65,9 +67,11 @@ export class Settlement {
   }
   target(person: Settler, object: WorldObject) {
     const action = person.action ?? 'move';
-    const required = toolFor(action);
-    if (required && !person.inventory.some(i=>i.kind===required&&i.quantity>0)) { this.choose(person); return false; }
-    return matches(action, object) && this.assign(person, 'resource', object.id, object);
+    if (!matches(action, object)) return false;
+    this.setAction(person,action);
+    this.resourceTargets.set(person.id,object.id);
+    this.choose(person);
+    return true;
   }
   update(dt: number) {
     this.clock += dt;
@@ -75,7 +79,7 @@ export class Settlement {
       for (const s of this.storages) { const take=Math.min(needed-(b.materials[kind]??0),s.items[kind]??0); s.items[kind]=(s.items[kind]??0)-take;b.materials[kind]=(b.materials[kind]??0)+take; }
     }
     for (const person of this.people) {
-      if (person.health <= 0) { this.jobs.delete(person.id); continue; }
+      if (person.health <= 0) { this.jobs.delete(person.id); this.resourceTargets.delete(person.id); continue; }
       if (person.sheltered) { person.workStatus = 'Schovaný v domě'; continue; }
       let job = this.jobs.get(person.id);
       if (!job) {
@@ -153,6 +157,13 @@ export class Settlement {
       return;
     }
     if (person.inventory.some(i=>i.kind!==required)) return;
+    const targetId=this.resourceTargets.get(person.id);
+    const target=this.world.objects.find(o=>o.id===targetId);
+    if(target && matches(effective,target)) {
+      if(!this.assign(person,'resource',target.id,target)) person.workStatus='K cíli není cesta';
+      return;
+    }
+    this.resourceTargets.delete(person.id);
     let candidates = this.world.objects.filter(o => matches(effective, o));
     if (action === 'auto') {
       const amount = (o: WorldObject) => this.stock[o.category === 'trees' ? 'wood' : o.category === 'rocks' ? 'stone' : o.category === 'animals' ? 'meat' : o.kind] ?? 0;

@@ -205,8 +205,16 @@ export class IslandScene extends Phaser.Scene {
     const canvas = this.game.canvas;
     const holder = document.querySelector('#game')!;
     this.input.addPointer(2);
+    let rightPress: { id:number; x:number; y:number } | null = null;
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
+      if(event.button===2) {
+        if(this.pointers.size) return;
+        const pos=this.pointerPosition(event);
+        rightPress={id:event.pointerId,...pos};
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
       if (event.button !== 0 && event.button !== 1) return;
       canvas.setPointerCapture(event.pointerId);
       holder.classList.add('dragging');
@@ -244,32 +252,24 @@ export class IslandScene extends Phaser.Scene {
       }
     });
     const release = (event: PointerEvent) => {
+      if(rightPress?.id===event.pointerId) {
+        const pos=this.pointerPosition(event),start=rightPress;
+        rightPress=null;
+        if(event.type==='pointerup' && Math.hypot(pos.x-start.x,pos.y-start.y)<5) this.commandAt(pos.x,pos.y);
+        return;
+      }
       if (!this.pointers.has(event.pointerId)) return;
       const pos = this.pointerPosition(event);
       this.pointers.delete(event.pointerId);
-      if (event.type === 'pointerup' && !this.dragged && !this.hadPinch) {
+      if (event.type === 'pointerup' && event.button===0 && !this.dragged && !this.hadPinch) {
         const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
         const tile = toTile(point.x, point.y);
-        const building = [...this.settlement.buildings].sort((a,b)=>b.x+b.y-a.x-a.y).find(b => { const p = toWorld(b.x, b.y); return Math.abs(p.x - point.x) < (b.kind==='tower'?80:44) && point.y > p.y - (b.kind==='tower'?245:100) && point.y < p.y + 24; });
+        const building = this.pickBuilding(pos.x,pos.y);
         const person = this.pickPerson(pos.x, pos.y);
-        // People remain selectable even inside the footprint of a tall building.
+        // Left click only inspects; commands use the right button.
         if (person) this.selectPerson(person.id);
-        else if (building) {
-          if (this.selectedPerson && building.progress >= 1 && building.kind === 'house') {
-            if (!this.settlement.enter(this.selectedPerson, building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
-          } else if (this.selectedPerson && building.progress < 1) { this.setAction('build'); this.settlement.assign(this.selectedPerson, 'build', building.id, building); }
-          else this.hooks.message(`${BUILDING_NAMES[building.kind]} · ${Math.round(building.progress * 100)} %`);
-          this.inspectBuilding(building);
-        } else if (this.selectedPerson) {
-          const object = this.pickObject(pos.x, pos.y);
-          const dropIndex = this.deathSites.findIndex(d => d.items.length && Math.hypot(d.x - tile.x, d.y - tile.y) < 1);
-          if (dropIndex >= 0) this.settlement.assign(this.selectedPerson, 'loot', String(dropIndex), this.deathSites[dropIndex]);
-          else if (object && this.selectedPerson.action && this.selectedPerson.action !== 'move') {
-            if (!this.settlement.target(this.selectedPerson, object)) this.hooks.message('Tato akce neodpovídá cíli. Šelmy zatím nelze lovit.');
-            this.selectObject(object);
-          } else if(object) this.selectObject(object);
-          else this.hooks.site(tile.x, tile.y);
-        } else {
+        else if (building) this.inspectBuilding(building);
+        else {
           const object = this.pickObject(pos.x, pos.y);
           if (object) this.selectObject(object); else this.hooks.site(tile.x, tile.y);
         }
@@ -289,6 +289,37 @@ export class IslandScene extends Phaser.Scene {
   }
 
   private pointerPosition(event: MouseEvent) { const rect = this.game.canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * this.scale.width / rect.width, y: (event.clientY - rect.top) * this.scale.height / rect.height }; }
+  private pickBuilding(x:number,y:number) {
+    const point=this.cameras.main.getWorldPoint(x,y);
+    return [...this.settlement.buildings].sort((a,b)=>b.x+b.y-a.x-a.y).find(b=>{
+      const p=toWorld(b.x,b.y);
+      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44) && point.y>p.y-(b.kind==='tower'?245:100) && point.y<p.y+24;
+    });
+  }
+  private commandAt(x:number,y:number) {
+    const person=this.selectedPerson;
+    if(!person) return;
+    const object=this.pickObject(x,y);
+    const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
+    const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':object?.category==='animals'?'hunt':undefined;
+    if(action && object) {
+      this.setAction(action);
+      this.settlement.target(person,object);
+    } else if(object?.category==='predators') {
+      this.hooks.message('Šelmy zatím nelze lovit.');
+    } else {
+      const building=this.pickBuilding(x,y);
+      const dropIndex=this.deathSites.findIndex(d=>d.items.length && Math.hypot(d.x-tile.x,d.y-tile.y)<1);
+      if(building && building.progress<1) {
+        this.setAction('build');this.settlement.assign(person,'build',building.id,building);
+      } else if(building?.kind==='house') {
+        if(!this.settlement.enter(person,building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
+      } else if(dropIndex>=0) {
+        this.setAction('move');this.settlement.assign(person,'loot',String(dropIndex),this.deathSites[dropIndex]);
+      } else this.movePerson(tile.x,tile.y);
+    }
+    this.notifyPeople();
+  }
   private pointerDistance() { const p = [...this.pointers.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
 
   private pickObject(screenX: number, screenY: number): WorldObject | null {
