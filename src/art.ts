@@ -167,8 +167,8 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
   shadow(g, 80, 148, dress ? 48 : 38);
   // Long hair hangs behind the shoulders and below the head.
   if (dress) {
-    g.fillStyle(0xcba65c); g.fillRoundedRect(61, 69, 38, 63, 10);
-    g.fillStyle(0xefd387); g.fillRoundedRect(63, 68, 34, 58, 9);
+    g.fillStyle(0xcba65c); g.fillRoundedRect(61, 59, 38, 73, 10);
+    g.fillStyle(0xefd387); g.fillRoundedRect(63, 58, 34, 68, 9);
   }
   for (const x of [72, 86]) {
     brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x344452 : 0x506273, armor ? 0x849eae : 0x384c59, armor ? 0x627d8e : 0x2a414e);
@@ -221,23 +221,43 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
       g.lineStyle(3, 0xd9bf78); g.lineBetween(handX - side * 1, 112, handX + side * 13, 120);
     }
   } else {
-    if (dress) brick(g, 80, 78, 23, 18, 22, 0xf3d39d, 0xdbb87f, 0xc89e6b);
+    const lift = dress ? 10 : 0;
+    if (dress) {
+      // Separate the head from the dress with a visible skin-coloured neck.
+      brick(g, 80, 94, 11, 8, 13, 0xf3d39d, 0xdbb87f, 0xc89e6b);
+      brick(g, 80, 68, 23, 18, 22, 0xf3d39d, 0xdbb87f, 0xc89e6b);
+    }
     else {
       // Éďa has a round head instead of the usual construction-brick head.
       g.fillStyle(0xc99d69); g.fillEllipse(80, 87, 30, 32);
       g.fillStyle(0xf1ce94); g.fillEllipse(81, 84, 28, 30);
       g.fillStyle(0xf8dba5); g.fillEllipse(83, 81, 21, 21);
     }
-    g.fillStyle(0xf2da94); g.fillEllipse(80, 74, 31, 17);
-    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81], 0xe8c578);
-    g.lineStyle(2, 0xffe6a3); g.lineBetween(72, 70, 81, 68); g.lineBetween(85, 70, 90, 73);
+    g.fillStyle(0xf2da94); g.fillEllipse(80, 74 - lift, 31, 17);
+    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81].map((value, i) => i % 2 ? value - lift : value), 0xe8c578);
+    g.lineStyle(2, 0xffe6a3); g.lineBetween(72, 70 - lift, 81, 68 - lift); g.lineBetween(85, 70 - lift, 90, 73 - lift);
     if (dress) {
-      poly(g, [65, 76, 70, 79, 69, 121, 61, 126, 62, 91], 0xf2d88e);
-      poly(g, [93, 76, 98, 81, 101, 120, 93, 125, 92, 96], 0xdabb73);
-      g.lineStyle(1.5, 0xffe6a3); g.lineBetween(65, 89, 65, 117); g.lineBetween(96, 87, 97, 116);
+      poly(g, [65, 66, 70, 69, 69, 121, 61, 126, 62, 81], 0xf2d88e);
+      poly(g, [93, 66, 98, 71, 101, 120, 93, 125, 92, 86], 0xdabb73);
+      g.lineStyle(1.5, 0xffe6a3); g.lineBetween(65, 79, 65, 117); g.lineBetween(96, 77, 97, 116);
     }
-    g.fillStyle(0x293d39); g.fillCircle(80, 86, 1.6); g.fillCircle(89, 85, 1.6);
-    g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93, 88, 92);
+    g.fillStyle(0x293d39); g.fillCircle(80, 86 - lift, 1.6); g.fillCircle(89, 85 - lift, 1.6);
+    g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93 - lift, 88, 92 - lift);
+  }
+  if (armor) {
+    // Both knights carry a metal-rimmed shield in their own heraldic colour.
+    poly(g, [44, 110, 60, 103, 77, 110, 74, 134, 61, 148, 47, 134], 0xd5e1e3);
+    poly(g, [48, 113, 60, 107, 73, 113, 71, 132, 61, 143, 51, 132], color);
+    poly(g, [60, 107, 73, 113, 71, 132, 61, 143], dark);
+    g.lineStyle(3, 0xf0dda0); g.lineBetween(60, 113, 61, 134); g.lineBetween(52, 121, 69, 121);
+    g.fillStyle(0xf3eee1); for (const [x, y] of [[47, 112], [74, 112], [50, 133], [72, 133]]) g.fillCircle(x, y, 1.2);
+    // Straight double-edged sword with a bright blade and gold crossguard.
+    poly(g, [108, 109, 126, 57, 131, 70, 117, 113], 0xe9f0e9);
+    poly(g, [113, 111, 126, 57, 131, 70, 117, 113], 0xa9c0cc);
+    g.lineStyle(1.4, 0xffffff); g.lineBetween(109, 108, 126, 59);
+    g.lineStyle(5, 0x795b3e); g.lineBetween(102, 126, 111, 110);
+    g.lineStyle(3.5, 0xe1c37c); g.lineBetween(102, 108, 121, 118);
+    g.fillStyle(0xe1c37c); g.fillCircle(101, 128, 3);
   }
   g.generateTexture(id, 160, 172); g.destroy();
 }
