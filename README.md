@@ -51,6 +51,8 @@ Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna se
 
 Levý panel zobrazuje vždy jen objekt vybraný kliknutím na mapu. U člověka ukazuje zdraví, příběh, náklad, akce a ochranu; u zvířete popis a činnost; u skladu jeho obsah a kapacitu; u domu obyvatele a tlačítka pro jejich odchod. Seznam postav, vrstvy ani plovoucí karta se nezobrazují. Křížek zruší výběr. Objekty se přepínají na mapě, panel nemá posuvník.
 
+Volné políčko má také vlastní panel: ukazuje souřadnice, druh terénu a možnosti stavby. Dům a Skladiště jsou samostatná tlačítka s cenou a vlastnostmi. Na vodě, pod překážkou nebo na obsazeném políčku se stavební tlačítka nezobrazují. Nedostatek materiálu nebrání označení parcely, dělník počká na její zásobování. Při výběru člověka lze v panelu políčka stisknout **Poslat sem**. Kliknutí na zem tedy nejprve zobrazí informace, pohyb potvrdíte tlačítkem. Také všechny akce postavy jsou přímo tlačítka se zvýrazněnou aktivní akcí, bez rozbalovacích seznamů.
+
 ## Vývoj
 
 ```sh

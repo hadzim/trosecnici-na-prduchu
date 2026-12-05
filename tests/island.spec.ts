@@ -185,7 +185,8 @@ test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo'
     return { x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom, y: rect.y + c.height / 2 + ((x + y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom };
   }, target);
   await page.mouse.click(point.x, point.y);
-  await expect(page.locator('#person-state')).toContainText('Na cestě');
+  await expect(page.locator('#tile-detail')).toBeVisible();
+  await page.locator('#move-to-tile').click();
   await expect.poll(async () => page.evaluate(() => (window as any).prduch.people[0].path.length), { timeout: 15000 }).toBe(0);
   expect(await page.evaluate(() => ({ x: (window as any).prduch.people[0].x, y: (window as any).prduch.people[0].y }))).toEqual(target);
   // Rejected destinations keep the person on dry land.

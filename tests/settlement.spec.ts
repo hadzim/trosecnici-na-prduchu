@@ -63,8 +63,8 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   });
   expect(errors).toEqual([]);
   await selectOnMap(page);
-  await expect(page.locator('#person-action option')).toHaveCount(7);
-  await page.locator('#person-action').selectOption('build');
+  await expect(page.locator('[data-action]')).toHaveCount(7);
+  await page.locator('[data-action=build]').click();
   const point = await page.evaluate(() => {
     const s = (window as any).prduch, p = s.people[0], c = s.cameras.main;
     const tile = s.world.tiles.find((t:any)=>{
@@ -75,7 +75,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     return { x:rect.x+c.width/2+((tile.x-tile.y)*40-c.scrollX-c.width/2)*c.zoom, y:rect.y+c.height/2+((tile.x+tile.y)*20-1660-c.scrollY-c.height/2)*c.zoom };
   });
   await page.mouse.click(point.x,point.y);
-  await expect(page.locator('#site-dialog')).toBeVisible();
+  await expect(page.locator('#tile-detail')).toBeVisible();
   await page.locator('#place-warehouse').click();
   expect(await page.evaluate(()=>(window as any).prduch.settlement.buildings.length)).toBe(1);
 });

@@ -267,8 +267,7 @@ export class IslandScene extends Phaser.Scene {
             if (!this.settlement.target(this.selectedPerson, object)) this.hooks.message('Tato akce neodpovídá cíli. Šelmy zatím nelze lovit.');
             this.selectObject(object);
           } else if(object) this.selectObject(object);
-          else if (this.selectedPerson.action === 'build') this.hooks.site(tile.x, tile.y);
-          else this.movePerson(tile.x, tile.y);
+          else this.hooks.site(tile.x, tile.y);
         } else {
           const object = this.pickObject(pos.x, pos.y);
           if (object) this.selectObject(object); else this.hooks.site(tile.x, tile.y);

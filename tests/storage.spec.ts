@@ -33,7 +33,7 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
   expect(errors).toEqual([]);
   await selectOnMap(page);
   await expect(page.locator('.row-action')).toHaveCount(0);
-  await page.locator('#person-action').selectOption('chop');
+  await page.locator('[data-action=chop]').click();
   expect(await page.evaluate(()=>(window as any).prduch.people[0].action)).toBe('chop');
   const side=(await page.locator('#sidebar').boundingBox())!,card=(await page.locator('#person-detail').boundingBox())!;
   expect(card.x).toBeGreaterThanOrEqual(side.x);

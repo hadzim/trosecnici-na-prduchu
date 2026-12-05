@@ -23,7 +23,7 @@ test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizuj
   await selectOnMap(page);
   await expect(page.locator('#person-detail')).toBeVisible();
   await expect(page.locator('#storage-detail')).toHaveCount(0);
-  await expect(page.locator('#person-action')).toBeVisible();
+  await expect(page.locator('#person-actions')).toBeVisible();
   await page.evaluate(()=>{const s=(window as any).prduch;s.selectObject(s.world.objects.find((o:any)=>o.kind==='sheep'));});
   await expect(page.locator('#object-detail')).toBeVisible();
   await expect(page.locator('#person-detail')).toHaveCount(0);
@@ -32,4 +32,25 @@ test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizuj
   await page.locator('[data-leave-id=settler-0]').click();
   await expect(page.locator('#person-detail')).toBeVisible();
   expect(await page.evaluate(()=>(window as any).prduch.people[0].sheltered)).toBeUndefined();
+});
+
+test('panel políčka nabízí jen přípustné stavby a nepoužívá comboboxy',async({page})=>{
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:15000});
+  await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.hooks.site(0,0);});
+  await expect(page.locator('#tile-detail')).toBeVisible();
+  await expect(page.locator('#place-house')).toHaveCount(0);
+  await expect(page.locator('#place-warehouse')).toHaveCount(0);
+  await page.evaluate(()=>{const s=(window as any).prduch;const tile=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y));s.hooks.site(tile.x,tile.y);});
+  await expect(page.locator('#place-house')).toBeVisible();
+  await expect(page.locator('#place-warehouse')).toBeVisible();
+  await expect(page.locator('#site-dialog')).toHaveCount(0);
+  await page.locator('#place-house').click();
+  await expect(page.locator('#building-detail')).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).prduch.settlement.buildings[0].progress)).toBe(0);
+  await selectOnMap(page);
+  await expect(page.locator('[data-action]')).toHaveCount(7);
+  await page.locator('[data-action=build]').click();
+  await expect(page.locator('[data-action=build]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('select')).toHaveCount(0);
 });

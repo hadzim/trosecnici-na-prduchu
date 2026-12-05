@@ -31,9 +31,12 @@ export class Settlement {
     this.nextScan.set(person.id, 0);
   }
   place(kind: Building['kind'], x: number, y: number): Building | null {
-    if (!walkable(this.world, this.blocked, { x, y }) || this.world.objects.some(o => Math.round(o.x) === x && Math.round(o.y) === y) || this.people.some(p => (Math.round(p.x) === x && Math.round(p.y) === y) || p.path.some(c => c.x === x && c.y === y))) return null;
+    if (!this.canPlace(x,y)) return null;
     const building = { id: `building-${this.buildings.length}`, kind, x, y, progress: 0, materials: {} };
     this.buildings.push(building); this.blocked.add(`${x},${y}`); return building;
+  }
+  canPlace(x:number,y:number) {
+    return walkable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));
   }
   private approach(person: Settler, target: Cell) {
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
