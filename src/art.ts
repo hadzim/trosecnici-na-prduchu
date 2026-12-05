@@ -262,7 +262,13 @@ export function drawTower(g:G, progress:number) {
   }
 }
 
-export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler) {
+export function personTexture(person:Settler) {
+  const tool=person.action==='chop'?'axe':person.action==='stone'||person.action==='mine'?'pickaxe':person.action==='auto'?person.inventory.find(i=>['axe','pickaxe'].includes(i.kind)&&i.quantity>0)?.kind:undefined;
+  return tool && person.inventory.some(i=>i.kind===tool&&i.quantity>0) ? `${person.id}-${tool}` : person.id;
+}
+
+export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler, tool?:'axe'|'pickaxe') {
+  id=tool?`${id}-${tool}`:id;
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
   const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = appearance === 'blue-dress';
@@ -270,13 +276,16 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
   const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
   shadow(g, 80, 148, dress ? 48 : 38);
   if(ninja) {
-    // The second golden sabre is carried diagonally behind the shoulder.
-    poly(g,[109,140,56,81,61,76,114,135],0xb18a2c);
-    poly(g,[109,137,58,80,61,78,114,134],0xd4ad45);
-    g.lineStyle(5,0xbf9734);g.lineBetween(58,78,47,63);
-    g.lineStyle(2,0xf2d780);for(let i=0;i<4;i++)g.lineBetween(48+i*2,64+i*3,52+i*2,62+i*3);
-    g.fillStyle(0xd8b34e);g.fillCircle(46,62,4);
-    g.lineStyle(3,0xe6c165);g.lineBetween(52,82,66,73);
+    // Two dark scabbards cross on the back; only the gold hilts are exposed.
+    for(const side of [-1,1]) {
+      const x=(value:number)=>80+side*(value-80);
+      poly(g,[x(109),140,x(55),82,x(61),76,x(115),134],0x38474a);
+      g.lineStyle(2,0x697778);g.lineBetween(x(111),135,x(59),81);
+      g.lineStyle(5,0xbf9734);g.lineBetween(x(58),78,x(47),63);
+      g.lineStyle(2,0xf2d780);for(let i=0;i<4;i++)g.lineBetween(x(48+i*2),64+i*3,x(52+i*2),62+i*3);
+      g.fillStyle(0xd8b34e);g.fillCircle(x(46),62,4);
+      g.lineStyle(3,0xe6c165);g.lineBetween(x(52),82,x(66),73);
+    }
   }
   // Long hair hangs behind the shoulders and below the head.
   if (dress) {
@@ -344,13 +353,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     poly(g,[62,91,78,96,97,90,102,98,81,106,58,100],0xf8faf4);
     poly(g,[60,102,81,109,102,99,99,107,80,117,64,111],0xf0f4ee);
     g.lineStyle(1.4,0xb7c5c2);g.lineBetween(62,100,81,105);g.lineBetween(81,105,98,98);g.lineBetween(67,109,80,113);g.lineBetween(80,113,96,106);
-    // Golden curved sabre in the right hand, matching the one on the back.
-    poly(g,[104,116,124,75,127,59,132,70,116,119],0xd2ab43);
-    poly(g,[109,115,127,60,132,70,116,119],0xe1bf5a);
-    g.lineStyle(1.5,0xffe599);g.lineBetween(106,114,126,65);
-    g.lineStyle(5,0xb58a29);g.lineBetween(100,130,110,115);
-    g.lineStyle(3,0xe6c46c);g.lineBetween(101,112,121,121);
-    g.fillStyle(0xe4c064);g.fillCircle(99,131,3);
+
   } else {
     const lift = dress ? 10 : 0;
     if (dress) {
@@ -382,6 +385,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     poly(g, [60, 107, 73, 113, 71, 132, 61, 143], dark);
     g.lineStyle(3, 0xf0dda0); g.lineBetween(60, 113, 61, 134); g.lineBetween(52, 121, 69, 121);
     g.fillStyle(0xf3eee1); for (const [x, y] of [[47, 112], [74, 112], [50, 133], [72, 133]]) g.fillCircle(x, y, 1.2);
+    if(!tool) {
     // Straight double-edged sword with a bright blade and gold crossguard.
     poly(g, [108, 109, 126, 57, 131, 70, 117, 113], 0xe9f0e9);
     poly(g, [113, 111, 126, 57, 131, 70, 117, 113], 0xa9c0cc);
@@ -389,6 +393,23 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.lineStyle(5, 0x795b3e); g.lineBetween(102, 126, 111, 110);
     g.lineStyle(3.5, 0xe1c37c); g.lineBetween(102, 108, 121, 118);
     g.fillStyle(0xe1c37c); g.fillCircle(101, 128, 3);
+    }
+  }
+  if(tool) {
+    // A long wooden handle meets the right hand; metal head stays above the grip.
+    g.lineStyle(6,0x705238);g.lineBetween(101,137,118,86);
+    g.lineStyle(3,0xbe965e);g.lineBetween(100,136,117,86);
+    if(tool==='axe') {
+      poly(g,[114,85,119,78,140,83,137,102,119,96],0x75939d);
+      poly(g,[119,80,140,83,137,99,124,94],0xc6dad9);
+      g.lineStyle(2,0xf0f4e3);g.lineBetween(140,83,137,99);
+      poly(g,[112,84,119,86,117,94,110,92],0x9caead);
+    } else {
+      poly(g,[94,88,103,79,119,75,135,81,146,94,128,85,113,84],0x809fa8);
+      poly(g,[94,88,104,77,120,73,137,80,146,94,134,83,119,79,104,82],0xc7dcd9);
+      g.lineStyle(1.5,0xf1f4e7);g.lineBetween(104,77,120,73);g.lineBetween(120,73,137,80);
+    }
+    g.lineStyle(4,ninja?0xf5c834:armor?0xbbcdd4:0xffd64b);g.lineBetween(98,126,104,128);
   }
   g.generateTexture(id, 160, 172); g.destroy();
 }

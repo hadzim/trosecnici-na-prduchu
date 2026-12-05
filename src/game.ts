@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createArt, createPersonArt, poly, brick, drawHouse, drawTower } from './art';
+import { createArt, createPersonArt, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
 import { Settlement, BUILDING_NAMES, type Building } from './settlement';
@@ -129,6 +129,8 @@ export class IslandScene extends Phaser.Scene {
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
     for (const person of this.people) {
       createPersonArt(this, person);
+      createPersonArt(this, person, 'axe');
+      createPersonArt(this, person, 'pickaxe');
       const p = toWorld(person.x, person.y);
       this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
       this.nameLabels.set(person.id, this.add.text(p.x, p.y - 118, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
@@ -480,7 +482,7 @@ export class IslandScene extends Phaser.Scene {
       if (person.health <= 0 || person.sheltered || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
-      if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, person.id) ?? 0) > 100) return person;
+      if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, sprite.texture.key) ?? 0) > 100) return person;
     }
     return null;
   }
@@ -550,7 +552,7 @@ export class IslandScene extends Phaser.Scene {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
-      sprite.setVisible(!person.sheltered);
+      sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
