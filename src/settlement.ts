@@ -5,13 +5,25 @@ export const ACTIONS: Record<WorkAction, string> = { move: 'Pohyb', chop: 'Poká
 export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo' };
 export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 } };
 export const BUILDING_NAMES = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž' };
+export const FOOTPRINTS = {house:2,warehouse:3,tower:1};
+export function footprint(kind:Building['kind'],x:number,y:number) {
+  const size=FOOTPRINTS[kind];
+  return Array.from({length:size*size},(_,i)=>({x:x+i%size,y:y+Math.floor(i/size)}));
+}
+function targetSize(target:Cell) {
+  const shaped=target as Cell & {kind?:Building['kind'];size?:number};
+  return shaped.size??(shaped.kind?FOOTPRINTS[shaped.kind]:undefined)??1;
+}
 export interface Building extends Cell { id: string; kind: 'house' | 'warehouse' | 'tower'; progress: number; materials: Record<string, number> }
-export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number> }
+export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; size?:number }
 interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'tool'; target: string; progress: number; tool?: string; working?:boolean }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : action === 'build' ? 'hammer' : undefined;
 const toolName = (tool:string) => tool==='axe'?'sekeru':tool==='hammer'?'kladivo':'krumpáč';
 const count = (items: Record<string,number>) => Object.values(items).reduce((a,b)=>a+b,0);
-const dist = (a: Cell, b: Cell) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: Cell, b: Cell) => {
+  const size=targetSize(b);
+  return Math.hypot(a.x-Math.max(b.x,Math.min(a.x,b.x+size-1)),a.y-Math.max(b.y,Math.min(a.y,b.y+size-1)));
+};
 const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? object.category === 'animals' : action === 'mine' ? object.category === 'minerals' : false;
 
 export class Settlement {
@@ -37,11 +49,17 @@ export class Settlement {
     this.nextScan.set(person.id, 0);
   }
   place(kind: Building['kind'], x: number, y: number): Building | null {
-    if (!this.canPlace(x,y)) return null;
+    if (!this.canPlace(x,y,kind)) return null;
     const building = { id: `building-${this.buildings.length}`, kind, x, y, progress: 0, materials: {} };
-    this.buildings.push(building); this.blocked.add(`${x},${y}`); return building;
+    this.buildings.push(building);for(const cell of footprint(kind,x,y))this.blocked.add(`${cell.x},${cell.y}`);return building;
   }
-  canPlace(x:number,y:number) {
+  placementCells(kind:Building['kind'],x:number,y:number) {
+    return footprint(kind,x,y).map(cell=>({...cell,valid:this.cellFree(cell.x,cell.y)}));
+  }
+  canPlace(x:number,y:number,kind:Building['kind']='tower') {
+    return this.placementCells(kind,x,y).every(cell=>cell.valid);
+  }
+  private cellFree(x:number,y:number) {
     return walkable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));
   }
   private approach(person: Settler, target: Cell) {
@@ -50,7 +68,9 @@ export class Settlement {
     if (!start) return false;
     if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) return false;
     let best: Cell[] | null = null;
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [0, 0]]) {
+    const size=targetSize(target);
+    for(let dx=-1;dx<=size;dx++)for(let dy=-1;dy<=size;dy++) {
+      if(dx>=0&&dx<size&&dy>=0&&dy<size&&size>1)continue;
       const cell = { x: Math.round(target.x) + dx, y: Math.round(target.y) + dy };
       if (dist(cell, target) > 1.15) continue;
       const path = findPath(this.world, this.blocked, start, cell);
@@ -145,7 +165,7 @@ export class Settlement {
         building!.progress = Math.min(1, building!.progress + dt / 12);
         job.working=true;
         person.workStatus = `Staví · ${Math.round(building!.progress * 100)} %`;
-        if (building!.progress >= 1) { this.jobs.delete(person.id); if(building!.kind==='warehouse') this.storages.push({id:building!.id,x:building!.x,y:building!.y,capacity:50,items:{}}); }
+        if (building!.progress >= 1) { this.jobs.delete(person.id); if(building!.kind==='warehouse') this.storages.push({id:building!.id,x:building!.x,y:building!.y,capacity:50,items:{},size:FOOTPRINTS.warehouse}); }
       } else {
         job.working=true;
         job.progress += dt / (object!.category === 'minerals' ? 8 : 4);

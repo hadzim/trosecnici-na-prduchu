@@ -65,17 +65,16 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   await selectOnMap(page);
   await expect(page.locator('[data-action]')).toHaveCount(7);
   await page.locator('[data-action=build]').click();
-  const point = await page.evaluate(() => {
-    const s = (window as any).prduch, p = s.people[0], c = s.cameras.main;
-    const tile = s.world.tiles.find((t:any)=>{
-      const sx=c.width/2+((t.x-t.y)*40-c.scrollX-c.width/2)*c.zoom, sy=c.height/2+((t.x+t.y)*20-1660-c.scrollY-c.height/2)*c.zoom;
-      return Math.hypot(t.x-p.x,t.y-p.y)<5 && Math.hypot(t.x-p.x,t.y-p.y)>2 && !s.blocked.has(`${t.x},${t.y}`) && !s.world.objects.some((o:any)=>o.x===t.x&&o.y===t.y) && ['sand','grass'].includes(t.terrain) && !s.pickPerson(sx,sy) && !s.pickObject(sx,sy);
-    });
-    const rect=s.game.canvas.getBoundingClientRect();
-    return { x:rect.x+c.width/2+((tile.x-tile.y)*40-c.scrollX-c.width/2)*c.zoom, y:rect.y+c.height/2+((tile.x+tile.y)*20-1660-c.scrollY-c.height/2)*c.zoom };
+  await page.locator('#build-menu-button').click();
+  await page.locator('[data-build-kind=warehouse]').click();
+  await page.evaluate(()=>{
+    const s=(window as any).prduch,tile=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y,'warehouse'));
+    s.cameras.main.setZoom(1).centerOn((tile.x-tile.y)*40,(tile.x+tile.y)*20-1660);
+    return {x:tile.x,y:tile.y};
   });
-  await page.mouse.click(point.x,point.y);
-  await expect(page.locator('#tile-detail')).toBeVisible();
-  await page.locator('#place-warehouse').click();
+  await page.waitForTimeout(100);
+  const screen=await page.evaluate(()=>{const s=(window as any).prduch,c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();return{x:r.x+c.width/2,y:r.y+c.height/2};});
+  await page.mouse.click(screen.x,screen.y);
+  await expect(page.locator('#building-detail')).toBeVisible();
   expect(await page.evaluate(()=>(window as any).prduch.settlement.buildings.length)).toBe(1);
 });

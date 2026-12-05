@@ -2,7 +2,7 @@ import { itemIcon, actionIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
 import type { Settler, WorkAction } from './settlers';
-import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, type Building, type Settlement } from './settlement';
+import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, type Building, type Settlement } from './settlement';
 import { isProtected } from './wildlife';
 import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
 
@@ -27,6 +27,8 @@ const icons = {
 
 $('#brand-icon').innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="m5 25 14-8 16 8-16 9z" fill="#718d50"/><path d="m5 25 14 9v4L5 29z" fill="#547747"/><path d="m19 34 16-9v4l-16 9z" fill="#365f42"/><path d="M18 25V10h4v15" fill="#7d6340"/><path d="m11 18 9-14 10 14z" fill="#426f47"/><path d="m13 12 7-11 8 11z" fill="#5a8550"/></svg>';
 $('#menu-toggle').innerHTML = icons.menu;
+$('#sidebar-map-button').innerHTML=icons.grid;
+$('#build-menu-button').innerHTML=actionIcon('build');
 $('#help-button').innerHTML = `${icons.help}<span>Jak hrát</span>`;
 $('#zoom-in').innerHTML = icons.plus;
 $('#zoom-out').innerHTML = icons.minus;
@@ -61,7 +63,7 @@ function setSidebar(open: boolean, nonModal = false) {
 $('#menu-toggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
 $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
-type View = { kind: 'none' } | {kind:'map'} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
+type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
 let view: View = { kind: 'none' };
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
@@ -115,11 +117,19 @@ function renderBuilding(building: Building) {
 }
 
 function renderTile(x:number,y:number) {
-  const tile=world.tileAt(x,y), available=scene.settlement.canPlace(x,y);
-  const stamp=JSON.stringify([x,y,tile?.terrain,available,scene.selectedPerson?.id]);
-  if(view.kind==='tile' && $('#context-content').dataset.tileStamp===stamp) return;
-  view={kind:'tile',x,y}; $('#context-content').dataset.tileStamp=stamp;
-  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><p class="section-hint">${available?'Volné místo pro stavbu.':'Tady nyní nelze stavět: voda, překážka, postava nebo její cesta.'}</p>${available?'<h3>Označit parcelu</h3><button id="place-house" class="build-choice"><strong>🏠 Dům</strong><span>2 dřeva + 1 kámen</span><small>Úkryt pro 2 trosečníky</small></button><button id="place-warehouse" class="build-choice"><strong>📦 Skladiště</strong><span>3 dřeva + 2 kameny</span><small>Kapacita 50 předmětů</small></button><button id="place-tower" class="build-choice"><strong>🚩 Strážní věž</strong><span>2 dřeva + 2 kameny</span><small>Dřevěný ochoz se žlutou vlajkou</small></button><p class="section-hint">Vznikne parcela. Stavitel přijde a stavbu dokončí po dodání materiálu.</p>':''}${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
+  const tile=world.tileAt(x,y);
+  const stamp=JSON.stringify([x,y,tile?.terrain,scene.selectedPerson?.id]);
+  if(view.kind==='tile'&&document.querySelector<HTMLElement>('#tile-detail')?.dataset.stamp===stamp)return;
+  view={kind:'tile',x,y};
+  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><p class="section-hint">Stavby vybereš ikonou kladiva nad levým menu.</p>${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
+  $('#tile-detail').dataset.stamp=stamp;
+}
+function renderBuildMenu() {
+  const stamp=JSON.stringify(scene.settlement.buildings.map(b=>[b.kind,b.progress>=1]));
+  if(view.kind==='build-menu'&&document.querySelector<HTMLElement>('#build-menu')?.dataset.stamp===stamp)return;
+  view={kind:'build-menu'};
+  $('#context-content').innerHTML=`<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom klikni na místo na mapě. Zelená políčka jsou volná, červená blokují stavbu.</p>${(Object.keys(BUILDING_NAMES) as Building['kind'][]).map(kind=>`<button class="build-choice" data-build-kind="${kind}" aria-pressed="${scene.placementKind===kind}"><strong>${BUILDING_NAMES[kind]}</strong><span>${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]} políček · ${COSTS[kind].wood} dřeva + ${COSTS[kind].stone} ${COSTS[kind].stone===1?'kámen':'kameny'}</span><small>${kind==='house'?'Úkryt pro 2 trosečníky':kind==='warehouse'?'Kapacita 50 předmětů':'Strážní ochoz se žlutou vlajkou'} · postaveno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress>=1).length} / rozestavěno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress<1).length}</small></button>`).join('')}<p class="section-hint">Umístění zrušíš pravým tlačítkem nebo Escape.</p><button id="cancel-placement" class="person-stop">Zrušit umisťování</button></section>`;
+  $('#build-menu').dataset.stamp=stamp;
 }
 
 const { scene } = createGame(seed, {
@@ -138,11 +148,13 @@ const { scene } = createGame(seed, {
     if(window.innerWidth<=760) setSidebar(true);
   },
   building: building => { renderBuilding(building); if(window.innerWidth<=760) setSidebar(true); },
+  placement:kind=>{for(const button of document.querySelectorAll<HTMLElement>('[data-build-kind]'))button.setAttribute('aria-pressed',String(button.dataset.buildKind===kind));},
   message: message => toast(message),
   population: () => renderLayers(),
   activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
+    if(view.kind==='build-menu')renderBuildMenu();
     if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
     if(view.kind==='building') { const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id); if(b) renderBuilding(b); }
@@ -160,17 +172,16 @@ const { scene } = createGame(seed, {
   },
 });
 
-$('#map-info-button').addEventListener('click',()=>{
-  if(!world) return;
-  scene.selectPerson(null);scene.selectObject(null);renderMapInfo();
-  if(window.innerWidth<=760) setSidebar(true);
+function openMapInfo() {
+  if(!world)return;
+  scene.startPlacement(null);scene.selectPerson(null);scene.selectObject(null);renderMapInfo();
+  if(window.innerWidth<=760)setSidebar(true);
+}
+$('#map-info-button').addEventListener('click',openMapInfo);
+$('#sidebar-map-button').addEventListener('click',openMapInfo);
+$('#build-menu-button').addEventListener('click',()=>{
+  scene.startPlacement(null);renderBuildMenu();if(window.innerWidth<=760)setSidebar(true,true);
 });
-
-
-document.querySelector('.topbar-right')!.insertAdjacentHTML('afterbegin', '<button id="plan-button" class="quiet-button">Stavět</button>');
-
-
-$('#plan-button').addEventListener('click', () => { if (scene.selectedPerson) scene.setAction('build'); else scene.selectObject(null); toast('Klikni na volnou zem. S vybraným člověkem nejdřív zvol akci Stavět.'); setSidebar(false); });
 
 function renderPeople(people: Settler[], selected: string | null) {
   if(view.kind!=='person') return;
@@ -200,12 +211,10 @@ document.addEventListener('click', event => {
   const target = event.target as HTMLElement;
   const action=target.closest<HTMLElement>('[data-action]');
   if(action) scene.setAction(action.dataset.action as WorkAction);
-  if(view.kind==='tile') {
-    if(target.closest('#place-house')) scene.placeBuilding('house',view.x,view.y);
-    else if(target.closest('#place-warehouse')) scene.placeBuilding('warehouse',view.x,view.y);
-    else if(target.closest('#place-tower')) scene.placeBuilding('tower',view.x,view.y);
-    else if(target.closest('#move-to-tile')) { scene.movePerson(view.x,view.y); setSidebar(false); }
-  }
+  const build=target.closest<HTMLElement>('[data-build-kind]');
+  if(build) {scene.startPlacement(build.dataset.buildKind as Building['kind']);setSidebar(false);}
+  if(target.closest('#cancel-placement'))scene.startPlacement(null);
+  if(view.kind==='tile'&&target.closest('#move-to-tile')){scene.movePerson(view.x,view.y);setSidebar(false);}
   const leave=target.closest<HTMLElement>('[data-leave-id]');
   if(leave) { const person=scene.people.find(p=>p.id===leave.dataset.leaveId); if(person){scene.settlement.setAction(person,'move');scene.selectPerson(person.id);} }
 
@@ -258,8 +267,8 @@ $('#help-button').addEventListener('click', () => dialog.showModal());
 $('#close-help').addEventListener('click', () => dialog.close());
 $('#start-exploring').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
-$('#clear-selection').addEventListener('click',()=>{scene.selectPerson(null);scene.selectObject(null);emptyPanel();});
-document.addEventListener('keydown', event => { if(event.key==='Escape'){setSidebar(false);scene.selectPerson(null);scene.selectObject(null);emptyPanel();} });
+$('#clear-selection').addEventListener('click',()=>{scene.startPlacement(null);scene.selectPerson(null);scene.selectObject(null);emptyPanel();});
+document.addEventListener('keydown', event => { if(event.key==='Escape'){scene.startPlacement(null);setSidebar(false);scene.selectPerson(null);scene.selectObject(null);emptyPanel();} });
 
 // Available only in the development server for testing real map interactions.
 if (import.meta.env.DEV) Object.assign(window, { prduch: scene });

@@ -21,7 +21,7 @@ for(const mobile of [false,true]) test(`dlaždice používá pouze levé menu ($
   await page.evaluate(()=>{(window as any).prduch.setMotion(true);(window as any).modalCalls=0;const original=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){(window as any).modalCalls++;return original.call(this);};});
   await clickFreeTile(page);
   await expect(page.locator('#sidebar #tile-detail')).toBeVisible();
-  await expect(page.locator('#sidebar #place-house')).toBeVisible();
+  await expect(page.locator('#sidebar [data-build-kind], #place-house')).toHaveCount(0);
   await expect(page.locator('dialog[open], [aria-modal=true]')).toHaveCount(0);
   await expect(page.locator('#sidebar-scrim')).toBeHidden();
   const firstTile=await page.locator('#tile-detail h2').textContent();

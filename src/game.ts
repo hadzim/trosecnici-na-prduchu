@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
-import { Settlement, BUILDING_NAMES, type Building } from './settlement';
+import { Settlement, BUILDING_NAMES, FOOTPRINTS, type Building } from './settlement';
 import type { WorkAction } from './settlers';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
 
@@ -20,6 +20,7 @@ export interface MapHooks {
   site: (x: number, y: number) => void;
   settlement: (settlement: Settlement) => void;
   building: (building: Building) => void;
+  placement?: (kind:Building['kind']|null) => void;
 }
 
 export class IslandScene extends Phaser.Scene {
@@ -30,6 +31,9 @@ export class IslandScene extends Phaser.Scene {
   private buildingArt = new Map<string, Phaser.GameObjects.Graphics>();
   private buildingLabels = new Map<string, Phaser.GameObjects.Text>();
   private dropArt!: Phaser.GameObjects.Graphics;
+  private placementPreview!: Phaser.GameObjects.Graphics;
+  placementKind:Building['kind']|null=null;
+  private placementPointer:{x:number;y:number}|null=null;
   private settlementFrame = -1;
   selectedPerson: Settler | null = null;
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
@@ -82,6 +86,7 @@ export class IslandScene extends Phaser.Scene {
     this.selection = this.add.graphics().setDepth(10000);
     this.healthBars = this.add.graphics().setDepth(9997);
     this.dropArt = this.add.graphics().setDepth(9996);
+    this.placementPreview=this.add.graphics().setDepth(9994);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
@@ -100,6 +105,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   loadIsland(seed: number) {
+    this.startPlacement(null);
     for (const art of this.buildingArt.values()) art.destroy();
     for (const label of this.buildingLabels.values()) label.destroy();
     this.buildingArt.clear(); this.buildingLabels.clear();
@@ -209,6 +215,7 @@ export class IslandScene extends Phaser.Scene {
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
       if(event.button===2) {
+        if(this.placementKind) {this.startPlacement(null);return;}
         if(this.pointers.size) return;
         const pos=this.pointerPosition(event);
         rightPress={id:event.pointerId,...pos};
@@ -222,13 +229,16 @@ export class IslandScene extends Phaser.Scene {
       (holder as HTMLElement).focus({ preventScroll: true });
       const pos = this.pointerPosition(event);
       this.pointers.set(event.pointerId, pos);
+      this.placementPointer=pos;
       if (this.pointers.size === 1) { this.pointerStart = pos; this.dragged = false; this.hadPinch = false; }
       if (this.pointers.size === 2) { this.hadPinch = true; this.dragged = true; this.pinchDistance = this.pointerDistance(); }
       this.hooks.hover(null);
     });
     canvas.addEventListener('pointermove', event => {
       const pos = this.pointerPosition(event);
+      this.placementPointer=pos;
       const previous = this.pointers.get(event.pointerId);
+      if(this.placementKind&&!previous)canvas.style.cursor='crosshair';
       if (previous) {
         this.pointers.set(event.pointerId, pos);
         if (this.pointers.size > 1) {
@@ -244,7 +254,7 @@ export class IslandScene extends Phaser.Scene {
             this.clampCamera();
           }
         }
-      } else if (event.pointerType === 'mouse') {
+      } else if (event.pointerType === 'mouse' && !this.placementKind) {
         const person = this.pickPerson(pos.x, pos.y);
         const object = this.pickObject(pos.x, pos.y);
         this.hooks.hover(person?.name ?? (object ? SPECIES[object.kind].name : null), pos.x, pos.y);
@@ -264,6 +274,9 @@ export class IslandScene extends Phaser.Scene {
       if (event.type === 'pointerup' && event.button===0 && !this.dragged && !this.hadPinch) {
         const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
         const tile = toTile(point.x, point.y);
+        if(this.placementKind) {
+          if(this.placeBuilding(this.placementKind,tile.x,tile.y))this.startPlacement(null);
+        } else {
         const building = this.pickBuilding(pos.x,pos.y);
         const person = this.pickPerson(pos.x, pos.y);
         // Left click only inspects; commands use the right button.
@@ -273,13 +286,14 @@ export class IslandScene extends Phaser.Scene {
           const object = this.pickObject(pos.x, pos.y);
           if (object) this.selectObject(object); else this.hooks.site(tile.x, tile.y);
         }
+        }
       }
-      if (this.pointers.size === 0) { holder.classList.remove('dragging'); canvas.style.cursor = ''; }
+      if (this.pointers.size === 0) { holder.classList.remove('dragging'); canvas.style.cursor = this.placementKind?'crosshair':''; }
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('lostpointercapture', release);
-    canvas.addEventListener('pointerleave', () => this.hooks.hover(null));
+    canvas.addEventListener('pointerleave', () => {this.hooks.hover(null);this.placementPointer=null;this.placementPreview.clear();});
     canvas.addEventListener('wheel', event => {
       event.preventDefault();
       const pos = this.pointerPosition(event);
@@ -291,9 +305,9 @@ export class IslandScene extends Phaser.Scene {
   private pointerPosition(event: MouseEvent) { const rect = this.game.canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * this.scale.width / rect.width, y: (event.clientY - rect.top) * this.scale.height / rect.height }; }
   private pickBuilding(x:number,y:number) {
     const point=this.cameras.main.getWorldPoint(x,y);
-    return [...this.settlement.buildings].sort((a,b)=>b.x+b.y-a.x-a.y).find(b=>{
-      const p=toWorld(b.x,b.y);
-      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44) && point.y>p.y-(b.kind==='tower'?245:100) && point.y<p.y+24;
+    return [...this.settlement.buildings].sort((a,b)=>b.x+b.y+2*FOOTPRINTS[b.kind]-a.x-a.y-2*FOOTPRINTS[a.kind]).find(b=>{
+      const size=FOOTPRINTS[b.kind],p=toWorld(b.x+(size-1)/2,b.y+(size-1)/2);
+      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
     });
   }
   private commandAt(x:number,y:number) {
@@ -561,6 +575,7 @@ export class IslandScene extends Phaser.Scene {
       }
     }
     this.notifyPeople();
+    this.drawPlacement();
     if (this.selectedPerson) this.drawSelection();
     const camera = this.cameras.main;
     if (!document.querySelector('dialog[open]')) {
@@ -617,15 +632,33 @@ export class IslandScene extends Phaser.Scene {
   setAction(action: WorkAction) { if (this.selectedPerson) { this.settlement.setAction(this.selectedPerson, action); this.notifyPeople(); } }
   placeBuilding(kind: Building['kind'], x: number, y: number) {
     const building = this.settlement.place(kind, x, y);
-    if (!building) { this.hooks.message('Parcela potřebuje volné políčko mimo cestu panáčků.'); return false; }
+    if (!building) { this.hooks.message('Celý půdorys musí být volný, bez vody, překážek a cest panáčků.'); return false; }
     if (this.selectedPerson?.action === 'build') this.settlement.targetBuilding(this.selectedPerson, building);
     this.drawSettlement(); this.inspectBuilding(building); return true;
   }
+  startPlacement(kind:Building['kind']|null) {
+    this.placementKind=kind;this.placementPreview?.clear();
+    this.hooks.placement?.(kind);
+    this.game.canvas.style.cursor=kind?'crosshair':'';
+    this.hooks.hover(null);
+  }
+  private drawPlacement() {
+    this.placementPreview.clear();
+    if(!this.placementKind||!this.placementPointer)return;
+    const point=this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y),tile=toTile(point.x,point.y);
+    for(const cell of this.settlement.placementCells(this.placementKind,tile.x,tile.y)) {
+      const p=toWorld(cell.x,cell.y),color=cell.valid?0x9bd06e:0xf05e58;
+      poly(this.placementPreview,[p.x,p.y-19,p.x+38,p.y,p.x,p.y+19,p.x-38,p.y],color,.55);
+      this.placementPreview.lineStyle(2,color).strokePoints([{x:p.x,y:p.y-19},{x:p.x+38,y:p.y},{x:p.x,y:p.y+19},{x:p.x-38,y:p.y}],true);
+    }
+  }
   private drawSettlement() {
     for (const b of this.settlement.buildings) {
-      const p = toWorld(b.x, b.y);
+      const size=FOOTPRINTS[b.kind],p = toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
       let g = this.buildingArt.get(b.id);
       if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, this.add.text(p.x, p.y - 105, '', { fontSize: '17px', backgroundColor: '#173a3e', color: '#f0e2b2' }).setOrigin(.5, 1).setDepth(9995)); }
+      g.setScale(size).setDepth(p.y+(size-1)*20);
+      this.buildingLabels.get(b.id)!.setPosition(p.x,p.y-105*size);
       g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
       if(b.kind==='tower') { drawTower(g,b.progress); this.buildingLabels.get(b.id)!.setPosition(p.x,p.y-255).setText(`Strážní věž${b.progress<1?' · '+Math.round(b.progress*100)+' %':''}`);continue; }
       if(b.kind==='house') drawHouse(g,b.progress);

@@ -62,7 +62,7 @@ test('nedostupná parcela nezablokuje zásobování dosažitelné stavby',async(
     const world={objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<12?{x,y,terrain:'grass'}:undefined};
     const blocked=new Set(['1,1']),sim=new Settlement(world,[p],blocked,[]);sim.storages[0].items={};
     const closed=sim.place('house',5,3),open=sim.place('house',10,3);
-    for(const key of ['4,3','6,3','5,2','5,4'])blocked.add(key);
+    for(let x=4;x<=7;x++)for(let y=2;y<=5;y++)if(x===4||x===7||y===2||y===5)blocked.add(`${x},${y}`);
     for(let i=0;i<300;i++){sim.update(.1);advanceSettler(p,.1);}
     return{closed:closed.materials.wood??0,open:open.materials.wood};
   });

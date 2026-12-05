@@ -7,7 +7,7 @@ test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizuj
   const buildingId=await page.evaluate(()=>{
     const s=(window as any).prduch;s.setMotion(true);
     let b:any;
-    for(const t of s.world.tiles)if(Math.hypot(t.x-s.people[0].x,t.y-s.people[0].y)<7){b=s.settlement.place('warehouse',t.x,t.y);if(b)break;}
+    for(const t of s.world.tiles){b=s.settlement.place('warehouse',t.x,t.y);if(b)break;}
     b.progress=1;s.settlement.storages.push({id:b.id,x:b.x,y:b.y,capacity:50,items:{wood:7}});
     s.cameras.main.setZoom(.9).centerOn((b.x-b.y)*40,(b.x+b.y)*20-1660);
     return b.id;
@@ -42,12 +42,11 @@ test('panel políčka nabízí jen přípustné stavby a nepoužívá comboboxy'
   await expect(page.locator('#place-house')).toHaveCount(0);
   await expect(page.locator('#place-warehouse')).toHaveCount(0);
   await page.evaluate(()=>{const s=(window as any).prduch;const tile=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y));s.hooks.site(tile.x,tile.y);});
-  await expect(page.locator('#place-house')).toBeVisible();
-  await expect(page.locator('#place-warehouse')).toBeVisible();
+  await expect(page.locator('#place-house')).toHaveCount(0);
+  await expect(page.locator('#place-warehouse')).toHaveCount(0);
   await expect(page.locator('#site-dialog')).toHaveCount(0);
-  await page.locator('#place-house').click();
-  await expect(page.locator('#building-detail')).toBeVisible();
-  expect(await page.evaluate(()=>(window as any).prduch.settlement.buildings[0].progress)).toBe(0);
+  await page.locator('#build-menu-button').click();
+  await expect(page.locator('[data-build-kind=house]')).toBeVisible();
   await selectOnMap(page);
   await expect(page.locator('[data-action]')).toHaveCount(7);
   await page.locator('[data-action=build]').click();
