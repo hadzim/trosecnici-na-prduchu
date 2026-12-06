@@ -1,6 +1,7 @@
 import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
+import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
@@ -55,6 +56,7 @@ export class IslandScene extends Phaser.Scene {
   wildlife!: WildlifeSimulation;
   private heartBubbles=new Map<string,Phaser.GameObjects.Container>();
   private sleepBubbles=new Map<string,Phaser.GameObjects.Container>();
+  private animalVisuals=new Map<string,AnimalVisual>();
   private lastWarning = -10000;
   private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
@@ -115,6 +117,7 @@ export class IslandScene extends Phaser.Scene {
     this.startPlacement(null);
     for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
     for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
+    this.animalVisuals.clear();
     for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
     for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
     for (const art of this.buildingArt.values()) art.destroy();
@@ -136,13 +139,15 @@ export class IslandScene extends Phaser.Scene {
     const random = randomFrom(seed ^ 0xabcd);
     for (const object of this.world.objects) {
       const pos = toWorld(object.x, object.y);
-      const sprite = this.add.image(pos.x, pos.y + 21, this.objectTexture(object)).setOrigin(.5, 1).setDepth(pos.y);
+      const art=this.objectTexture(object);
+      const sprite = this.add.image(pos.x, pos.y + 21, art.key, art.frame).setOrigin(.5, 1).setDepth(pos.y);
       sprite.setVisible(!this.hidden.has(object.category));
       this.sprites.set(object.id, sprite);
       if (object.category !== 'animals' && object.category !== 'predators') this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
     this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked);
+    this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
     for (const person of this.people) {
       createPersonTextures(this, person);
@@ -361,22 +366,26 @@ export class IslandScene extends Phaser.Scene {
     return null;
   }
   private objectTexture(object:WorldObject) {
-    if(object.kind==='sheep'&&object.sex==='male'&&!isJuvenile(object))return `sheep-male-${object.variant}`;
-    return object.kind==='deer'&&(object.sex==='female'||isJuvenile(object))?`deer-female-${object.variant}`:`${object.kind}-${object.variant}`;
+    return object.category==='animals'||object.category==='predators'?animalTexture(object):{key:`${object.kind}-${object.variant}`,frame:undefined};
   }
-  private syncWildlifeArt() {
+  private syncWildlifeArt(dt=0) {
     const sleeping=new Set<string>(),hearts=new Set<string>();
     for(const agent of this.wildlife.agents) {
       const object=agent.object,p=toWorld(object.x,object.y);
+      const visual=advanceAnimalVisual(agent,this.animalVisuals.get(object.id),dt);
+      this.animalVisuals.set(object.id,visual);
+      const art=animalTexture(object,visual);
       let sprite=this.sprites.get(object.id);
-      if(!sprite){sprite=this.add.image(p.x,p.y,this.objectTexture(object)).setOrigin(.5,1);this.sprites.set(object.id,sprite);}
-      const dx=p.x-sprite.x,scale=.55+.45*Math.min(1,(object.age??ANIMAL_ADULT_AGE)/ANIMAL_ADULT_AGE);
-      const sleep=agent.state==='sleeping',sy=scale*(sleep ? .55+Math.sin(this.simulationTime*2)*.012:1);
-      sprite.setTexture(this.objectTexture(object)).setScale(scale,sy).setPosition(p.x,p.y+21*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
-      const artTop=(sprite.texture.customData as {silhouetteTop:number}).silhouetteTop;
+      if(!sprite){sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);this.sprites.set(object.id,sprite);}
+      const scale=.55+.45*Math.min(1,(object.age??ANIMAL_ADULT_AGE)/ANIMAL_ADULT_AGE);
+      const sleep=agent.state==='sleeping',sy=scale*(visual.rest===1?1+Math.sin(this.simulationTime*1.8)*.008:1);
+      sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale,sy).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
+      const artTop=(sprite.frame.customData as {silhouetteTop:number}).silhouetteTop;
       const bubbleY=sprite.y-(sprite.height-artTop)*sy-8;
-      if(Math.abs(dx)>.01)sprite.setFlipX(dx<0);
-      if(agent.state==='attacking')sprite.setTint(0xffbf99);else sprite.clearTint();
+      if(agent.state==='attacking')sprite.setTint(0xffbf99);
+      else if(object.variant===1)sprite.setTint(0xfff1de);
+      else if(object.variant===2)sprite.setTint(0xeaf0ff);
+      else sprite.clearTint();
       if(agent.hearts>0&&!sleep) {
         hearts.add(object.id);let bubble=this.heartBubbles.get(object.id);
         if(!bubble){
@@ -399,6 +408,8 @@ export class IslandScene extends Phaser.Scene {
     }
     for(const [id,bubble] of this.heartBubbles)if(!hearts.has(id)){bubble.destroy();this.heartBubbles.delete(id);}
     for(const [id,bubble] of this.sleepBubbles)if(!sleeping.has(id)){bubble.destroy();this.sleepBubbles.delete(id);}
+    const live=new Set(this.wildlife.agents.map(a=>a.object.id));
+    for(const id of this.animalVisuals.keys())if(!live.has(id))this.animalVisuals.delete(id);
   }
 
   selectObject(object: WorldObject | null) {
@@ -432,7 +443,7 @@ export class IslandScene extends Phaser.Scene {
     this.selection.lineStyle(2.5 / this.cameras.main.zoom, 0xf5ecb4, .9);
     this.selection.strokePoints([{ x: pos.x, y: pos.y - 20 }, { x: pos.x + 39, y: pos.y }, { x: pos.x, y: pos.y + 20 }, { x: pos.x - 39, y: pos.y }], true);
     const sprite = this.sprites.get(this.selected.id)!;
-    const artTop=(sprite.texture.customData as {silhouetteTop?:number}).silhouetteTop;
+    const artTop=(sprite.frame.customData as {silhouetteTop?:number}).silhouetteTop;
     const height=artTop!==undefined?sprite.height-artTop:this.selected.kind==='wreck'?127:this.selected.category==='trees'?132:72;
     const tip = sprite.y - height*sprite.scaleY;
     this.selection.fillStyle(0xf5ecb4);
@@ -558,7 +569,7 @@ export class IslandScene extends Phaser.Scene {
     let px=Math.floor(local.x+image.displayOriginX),py=Math.floor(local.y+image.displayOriginY);
     if(px<0||py<0||px>=image.width||py>=image.height)return false;
     if(image.flipX)px=image.width-1-px;
-    return (this.textures.getPixelAlpha(px,py,image.texture.key)??0)>100;
+    return (this.textures.getPixelAlpha(px,py,image.texture.key,image.frame.name)??0)>100;
   }
   private pickDrop(x:number,y:number) {
     const pos=this.cameras.main.getWorldPoint(x,y);
@@ -665,7 +676,7 @@ export class IslandScene extends Phaser.Scene {
     this.settlement.update(dt);
     const liveIds = new Set(this.world.objects.map(o => o.id));
     let removed = false;
-    for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
+    for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); this.animalVisuals.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
     if (removed) {
       this.wildlife.agents=this.wildlife.agents.filter(a=>liveIds.has(a.object.id));
       for(const bubbles of [this.sleepBubbles,this.heartBubbles])for(const [id,bubble] of bubbles)if(!liveIds.has(id)){bubble.destroy();bubbles.delete(id);}
@@ -700,7 +711,7 @@ export class IslandScene extends Phaser.Scene {
     if (!this.motionPaused) {
       this.simulationTime += dt;
       const events = this.wildlife.update(dt);
-      this.syncWildlifeArt();
+      this.syncWildlifeArt(dt);
       for (const event of events) {
         if(event.type==='born'){this.hooks.population();continue;}
         if (event.type === 'eaten') {

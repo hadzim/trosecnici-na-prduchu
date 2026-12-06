@@ -93,7 +93,7 @@ export class WildlifeSimulation {
       }
       if (agent.path.length) {
         const next = agent.path[0], dx = next.x - object.x, dy = next.y - object.y, length = Math.hypot(dx, dy);
-        const speed = predator&&!isJuvenile(object) ? SPEED[object.kind as PredatorKind] : agent.state === 'fleeing' ? 1.9 : isJuvenile(object) ? .65 : .4;
+        const speed = predator&&!isJuvenile(object) ? agent.state==='hunting'?SPEED[object.kind as PredatorKind]:.65 : agent.state === 'fleeing' ? 1.9 : isJuvenile(object) ? .65 : .4;
         const step = dt * speed;
         if (length <= step) { object.x = next.x; object.y = next.y; agent.path.shift(); }
         else { object.x += dx / length * step; object.y += dy / length * step; }

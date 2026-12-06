@@ -121,14 +121,14 @@ test('mládě jde vybrat, spící šelma leží s bublinou a pauza zastaví nov�
     s.wildlife.agents=[...parents,wolf];
     s.world.objects=s.world.objects.filter((o:any)=>!['animals','predators'].includes(o.category)||s.wildlife.agents.some((a:any)=>a.object.id===o.id));
     s.wildlife.update(.1);s.syncWildlifeArt();const hearts=s.heartBubbles.size,beforeBirth=s.world.objects.filter((o:any)=>o.category==='animals').length;
-    const events=s.wildlife.update(60.1),baby=events.find((e:any)=>e.type==='born').baby;s.syncWildlifeArt();
+    const events=s.wildlife.update(60.1),baby=events.find((e:any)=>e.type==='born').baby;s.syncWildlifeArt(.8);
     for(const [id,sprite] of s.sprites)if(id!==baby.id)sprite.setVisible(false);
     s.cameras.main.setZoom(2).centerOn((baby.x-baby.y)*40,(baby.x+baby.y)*20-1660-35);
     return{baby:baby.id,wolf:wolf.object.id,hearts,beforeBirth};
   });
   expect(ids.hearts).toBe(2);expect(ids.beforeBirth).toBe(2);
   await page.waitForTimeout(100);
-  const presentation=await page.evaluate(ids=>{const s=(window as any).prduch,b=s.sprites.get(ids.baby),w=s.sprites.get(ids.wolf);return{small:b.scaleX<1,lying:w.scaleY<w.scaleX,bubble:s.sleepBubbles.has(ids.wolf)};},ids);
+  const presentation=await page.evaluate(ids=>{const s=(window as any).prduch,b=s.sprites.get(ids.baby),w=s.sprites.get(ids.wolf);return{small:b.scaleX<1,lying:String(w.frame.name).endsWith('rest-4'),bubble:s.sleepBubbles.has(ids.wolf)};},ids);
   expect(presentation).toEqual({small:true,lying:true,bubble:true});
   const point=await page.evaluate(id=>{
     const s=(window as any).prduch,sprite=s.sprites.get(id),c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();

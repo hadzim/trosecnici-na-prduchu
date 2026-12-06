@@ -1,242 +1,228 @@
 import Phaser from 'phaser';
+import { ANIMAL_ADULT_AGE, type WorldObject } from './world';
+import type { WildlifeAgent } from './wildlife';
 
-type AnimalKind = 'sheep' | 'boar' | 'deer' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
-type Point = [number, number];
+type V = [number, number, number];
+type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
+type Pose = 'idle' | 'walk' | 'run' | 'rest';
+interface Face { points: V[]; color: string; depth: number }
+export interface AnimalVisual {
+  x: number; y: number; heading: number; phase: number; rest: number; pose: Pose; frame: number;
+}
+const WIDTH = 144, HEIGHT = 152, GROUND = 123;
+export const ANIMAL_GROUND_OFFSET=HEIGHT-GROUND;
+const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'wolf', 'bear', 'tiger', 'jaguar'];
+const POSES: [Pose, number][] = [['idle', 1], ['walk', 6], ['run', 6], ['rest', 5]];
+// Reflection pairs three of the eight compass directions.
+const DIRECTIONS = [0, 1, 3, 4, 5];
+const MIRROR = [false, false, true, false, false, false, true, true];
+const DRAW_DIRECTION = [0, 1, 0, 3, 4, 5, 4, 3];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const normal = (v: V): V => { const length = Math.hypot(...v); return v.map(x => x / length) as V; };
 
-// Draw on a small, integer grid. Each art pixel becomes exactly 2×2 texture
-// pixels; the rest of the island can keep its own rendering style.
-class Pixels {
-  readonly width = 64;
-  readonly height = 60;
-  readonly colors = new Uint32Array(this.width * this.height);
+function shade(color: number, light: number) {
+  const channel = (shift: number) => Math.round(Math.min(255, ((color >> shift) & 255) * light));
+  return `rgb(${channel(16)},${channel(8)},${channel(0)})`;
+}
 
-  dot(x: number, y: number, color: number) {
-    if (x >= 0 && y >= 0 && x < this.width && y < this.height) this.colors[y * this.width + x] = color;
+// Bevelled solids, lit and projected with the same axes as the island.
+// Bake shared atlases once instead of rebuilding meshes for every animal/tick.
+class Model {
+  readonly faces: Face[] = [];
+  private cosine: number;
+  private sine: number;
+  constructor(direction: number) {
+    this.cosine = Math.cos(direction * Math.PI / 4);
+    this.sine = Math.sin(direction * Math.PI / 4);
   }
-  rect(x: number, y: number, width: number, height: number, color: number) {
-    for (let row = y; row < y + height; row++) for (let col = x; col < x + width; col++) this.dot(col, row, color);
+  private rotate([x, y, z]: V): V { return [x * this.cosine - y * this.sine, x * this.sine + y * this.cosine, z]; }
+  private face(points: V[], color: number) {
+    const rotated = points.map(p => this.rotate(p));
+    const n = normal(cross(sub(rotated[1], rotated[0]), sub(rotated[2], rotated[0])));
+    if (dot(n, [1, 1, 1]) <= .001) return;
+    this.faces.push({ points: rotated, color: shade(color, .8 + dot(n, [-.35, .55, .9]) * .3), depth: rotated.reduce((sum, p) => sum + p[0] + p[1] + p[2], 0) / points.length });
   }
-  oval(x: number, y: number, rx: number, ry: number, color: number) {
-    for (let row = Math.ceil(y - ry); row <= y + ry; row++) for (let col = Math.ceil(x - rx); col <= x + rx; col++) {
-      if (((col - x) / rx) ** 2 + ((row - y) / ry) ** 2 <= 1) this.dot(col, row, color);
+  block(center: V, size: V, color: number, bevel = .17, pitch = 0, taper = 0) {
+    const [w, d, h] = size.map(n => n / 2), b = Math.min(w, d, h) * bevel;
+    const ring = (z: number, inset: number) => {
+      const x = w - inset, y = d - inset, cut = Math.min(b, x * .4, y * .4);
+      return [[-x + cut, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x + cut, y], [-x, y - cut], [-x, -y + cut]].map(([px, py]) => {
+        const c = Math.cos(pitch), s = Math.sin(pitch);
+        return add(center, [px * c + z * s, py, z * c - px * s]);
+      });
+    };
+    const tip = Math.min(w, d) * taper;
+    const rings = [ring(-h, b), ring(-h + b, 0), ring(h - b, tip), ring(h, b + tip)];
+    this.face([...rings[0]].reverse(), color); this.face(rings[3], color);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      this.face([rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], color);
     }
   }
-  line(from: Point, to: Point, color: number, width = 1) {
-    const steps = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
-    for (let i = 0; i <= steps; i++) {
-      const ratio = steps ? i / steps : 0;
-      this.rect(Math.round(from[0] + (to[0] - from[0]) * ratio), Math.round(from[1] + (to[1] - from[1]) * ratio), width, width, color);
+  bone(a: V, b: V, width: number, depth: number, color: number) {
+    const delta = sub(b, a), center = add(a, delta.map(n => n / 2) as V);
+    this.block(center, [width, depth, Math.hypot(...delta)], color, .3, Math.atan2(delta[0], delta[2]));
+  }
+  draw(context: CanvasRenderingContext2D) {
+    this.faces.sort((a, b) => a.depth - b.depth);
+    let top = GROUND;
+    for (const face of this.faces) {
+      context.beginPath();
+      face.points.forEach(([x, y, z], i) => {
+        const px = WIDTH / 2 + (x - y) * .9, py = GROUND + (x + y) * .45 - z;
+        top = Math.min(top, py);
+        if (i) context.lineTo(px, py); else context.moveTo(px, py);
+      });
+      context.closePath(); context.fillStyle = face.color; context.fill();
+      context.lineWidth = .45; context.strokeStyle = face.color; context.stroke();
+    }
+    return top;
+  }
+}
+
+interface Anatomy { length: number; width: number; height: number; leg: number; fur: number; pale: number; dark: number }
+const ANATOMY: Record<string, Anatomy> = {
+  sheep: { length: 39, width: 25, height: 24, leg: 14, fur: 0xe7e1c4, pale: 0xfff3d9, dark: 0x68675b },
+  deer: { length: 42, width: 18, height: 19, leg: 28, fur: 0xbb8652, pale: 0xe9c896, dark: 0x6a523e },
+  boar: { length: 41, width: 25, height: 25, leg: 13, fur: 0x88715b, pale: 0xae9070, dark: 0x514b40 },
+  wolf: { length: 43, width: 18, height: 20, leg: 22, fur: 0x95a6ad, pale: 0xd4d8c6, dark: 0x5b7280 },
+  bear: { length: 47, width: 29, height: 31, leg: 20, fur: 0x98734f, pale: 0xc3a077, dark: 0x644d38 },
+  tiger: { length: 45, width: 20, height: 20, leg: 22, fur: 0xe3a14f, pale: 0xf6dfad, dark: 0x574636 },
+  jaguar: { length: 45, width: 21, height: 21, leg: 22, fur: 0xd4b165, pale: 0xf1dfae, dark: 0x695437 },
+};
+
+function animal(style: Style, direction: number, pose: Pose, frame: number) {
+  const kind = style.split('-')[0], a = ANATOMY[kind], m = new Model(direction);
+  const deer = kind === 'deer', sheep = kind === 'sheep', bear = kind === 'bear', wolf = kind === 'wolf', boar = kind === 'boar';
+  const cat = kind === 'tiger' || kind === 'jaguar', moving = pose === 'walk' || pose === 'run', running = pose === 'run';
+  const phase = frame / 6 * Math.PI * 2, rest = pose === 'rest' ? (frame + 1) / 5 : 0;
+  const settle = rest * rest * (3 - 2 * rest), closed = rest > .6;
+  const bob = moving ? Math.cos(phase * 2) * (running ? 2.4 : .7) : 0;
+  const drop = a.leg * .83 * settle, z = a.leg + a.height / 2 - drop + bob;
+  const body: V = [0, 0, z];
+  const B = (offset: V, size: V, color = a.fur, bevel = .3, pitch = 0) => m.block(add(body, offset), size, color, bevel, pitch);
+  // Four jointed limbs. Diagonal walking pairs become a gathered running stride.
+  for (const side of [-1, 1]) for (const front of [-1, 1]) {
+    const cycle = phase + (running ? (front === 1 ? 0 : Math.PI * .72) + side * .3 : (front === side ? 0 : Math.PI));
+    const swing = moving ? Math.sin(cycle) * (running ? 10 : 5) * (1 - settle) : 0;
+    const lift = moving ? Math.max(0, Math.cos(cycle)) * (running ? 7 : 3.5) : 0;
+    const hip: V = [front * a.length * .32, side * a.width * .35, a.leg + 3 - drop + bob];
+    const foot: V = [hip[0] + swing + front * 6 * settle, side * a.width * (.35 + .09 * settle), 2 + lift];
+    const knee: V = [(hip[0] + foot[0]) / 2 + front * (deer ? -2 : 2) + 5 * settle, foot[1], (hip[2] + foot[2]) / 2];
+    const thickness = bear ? 9 : deer ? 3.7 : sheep ? 4.3 : 5;
+    m.bone(hip, knee, thickness + (bear ? 2 : 0), thickness, a.fur);
+    m.bone(knee, foot, thickness * .78, thickness * .8, deer || sheep ? a.dark : a.fur);
+    m.block([foot[0] + 1.5, foot[1], foot[2]], [thickness + 2.5, thickness + 1, 3.5], deer || sheep || boar ? a.dark : a.fur, .32);
+  }
+  B([0, 0, 0], [a.length, a.width, a.height]);
+  B([-a.length * .27, 0, .6], [a.length * .42, a.width * .98, a.height * .95], a.fur, .55);
+  B([a.length * .29, 0, 1], [a.length * .35, a.width * .96, a.height * 1.06], a.fur, .45);
+  if (!bear && !boar) B([3, 0, -a.height * .34], [a.length * .65, a.width * .9, a.height * .32], a.pale, .4);
+  const tailStart: V = [-a.length / 2, 0, z + a.height * .2], wag = moving ? Math.sin(phase) * 2 : 0;
+  if (cat || wolf) {
+    const middle: V = [-a.length / 2 - 12, 0, z + (wolf ? -3 : 6) + wag];
+    const tip: V = [-a.length / 2 - 22, 0, z + (wolf ? -9 : 13) + wag];
+    m.bone(tailStart, middle, wolf ? 7 : 3.5, wolf ? 7 : 3.5, a.fur);
+    m.bone(middle, tip, wolf ? 5 : 3, wolf ? 5 : 3, wolf ? a.pale : a.dark);
+  } else m.bone(tailStart, add(tailStart, [-5, 0, boar ? 4 : -3]), sheep ? 6 : 3, sheep ? 6 : 3, sheep || deer ? a.pale : a.fur);
+  if (sheep) {
+    for (const x of [-12, 0, 12]) for (const side of [-1, 1]) B([x, side * 8, 8], [14, 14, 12], a.pale, .6);
+    for (const x of [-10, 4, 14]) B([x, 11, -1], [12, 8, 12], a.fur, .5);
+  }
+  if (boar) for (let i = 0; i < 5; i++) B([-13 + i * 6, 0, 13 + (i % 2)], [5, 8, 6], a.dark, .2);
+  if (wolf) { B([-4, 0, 8], [30, 11, 6], a.dark, .5); B([17, 0, 5], [16, 23, 24], a.pale, .4); B([18, 0, 10], [11, 19, 17], a.fur, .4); }
+  if (bear) B([9, 0, 9], [25, 27, 24], a.fur, .5);
+  const neckRise = deer ? 18 : wolf ? 8 : bear ? 4 : sheep ? 3 : cat ? 6 : 0;
+  const headX = a.length / 2 + (deer ? 8 : bear ? 9 : 6) + 3 * settle;
+  const headZ = z + neckRise + 6 - settle * (deer ? 7 : 5) + (moving ? Math.sin(phase)*.6 : 0);
+  if (deer) B([17, 0, 14 - 3 * settle], [12, 12, 29], a.fur, .35, .26);
+  const head: V = [headX, 0, headZ];
+  const H = (offset: V, size: V, color = a.fur, bevel = .35, pitch = 0) => m.block(add(head, offset), size, color, bevel, pitch);
+  const headSize: V = bear ? [20, 22, 19] : sheep ? [16, 13, 17] : deer ? [17, 11, 13] : boar ? [20, 18, 19] : [17, 16, 17];
+  H([0, 0, 0], headSize, sheep ? a.dark : a.fur);
+  if (deer) H([-4, 0, -10], [7, 9, 17], a.pale);
+  const muzzleX = headSize[0] / 2 + 3;
+  H([muzzleX, 0, -4], [deer || wolf || boar ? 13 : 10, headSize[1] * .76, 8], sheep ? 0x858270 : a.pale, .4);
+  H([muzzleX + (deer || wolf || boar ? 6 : 4), 0, -3], [3, headSize[1] * .42, 4], boar ? 0xb18a75 : 0x394746);
+  for (const side of [-1, 1]) {
+    const earHeight = deer || wolf ? 10 : bear ? 6 : boar ? 8 : 6;
+    m.block(add(head,[-3, side * headSize[1] * .42, headSize[2] / 2 + 2]), [deer ? 5 : 6, deer ? 4 : 5, earHeight], sheep ? a.dark : a.fur, .35, deer || wolf ? -.25 : .1, deer||wolf||boar?.5:0);
+    H([-1, side * (headSize[1] * .42 + 1), headSize[2] / 2 + 3], [2, 2, earHeight * .55], bear ? a.dark : 0xd3ad91, .3);
+    H([4, side * (headSize[1] / 2 + .4), 2], [3.3, 1.2, closed ? .9 : 3.3], 0x293d3b, .1);
+    if (!closed) H([4.7, side * (headSize[1] / 2 + 1.1), 2.8], [1, .6, 1], 0xffefb8, .1);
+    if (boar) H([10, side * 6, -6], [3, 2.6, 8], 0xe5d6b1, .3, .3);
+    if (boar) H([muzzleX+7.7,side*2,-3], [.6,1.3,1.3], a.dark, .1);
+  }
+  if (style === 'sheep-male') for (const side of [-1, 1]) {
+    H([-5, side * 8, 6], [8, 5, 6], 0xc0a16c, .35); H([-7, side * 9, 2], [5, 5, 9], 0xab8d5d, .4); H([-4, side * 9, -1], [6, 5, 4], 0xd3b784, .35);
+  }
+  if (style === 'deer') for (const side of [-1, 1]) {
+    const start = add(head, [-5, side * 4, 5]);
+    m.bone(start, add(start, [-8, side * 3, 23]), 2.8, 2.8, 0x826b48);
+    for (let i = 0; i < 3; i++) {
+      const joint = add(start, [-2 - i * 2, side * (i + 1), 7 + i * 6]);
+      m.bone(joint, add(joint, [5, side * 3, 6]), 2, 2, 0xb09362);
     }
   }
-  polygon(points: Point[], color: number) {
-    const ys = points.map(p => p[1]), xs = points.map(p => p[0]);
-    for (let y = Math.min(...ys); y <= Math.max(...ys); y++) for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
-      let inside = false;
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [ax, ay] = points[i], [bx, by] = points[j];
-        if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
-      }
-      if (inside) this.dot(x, y, color);
-    }
-  }
-}
-
-const ink = 0x403e40, cream = 0xf6e8cd, light = 0xfff6df;
-
-function eye(p: Pixels, x: number, y: number, feline = false) {
-  p.rect(x - 1, y - 1, 4, 4, ink);
-  p.rect(x, y, 2, 2, feline ? 0xe7be63 : 0x201e29);
-  p.dot(x, y - 1, light);
-}
-
-function hoof(p: Pixels, x: number, y: number, fur: number, dark: number, long = false) {
-  p.polygon([[x, y], [x + 4, y], [x + 3, y + 5], [x + 2, y + (long ? 13 : 7)], [x - 1, y + (long ? 13 : 7)]], fur);
-  p.rect(x - 1, y + (long ? 12 : 6), 4, 2, dark);
-}
-
-function sheep(p: Pixels, ram: boolean) {
-  // Far legs, round tufts of fleece, then the two nearer legs.
-  hoof(p, 20, 45, 0x797470, ink); hoof(p, 38, 44, 0x797470, ink);
-  p.oval(12, 39, 3, 4, 0xd7d3b9);
-  p.oval(27, 38, 16, 10, 0xc3bfa8);
-  for (const [x, y, r] of [[15, 36, 5], [18, 30, 5], [26, 29, 6], [34, 30, 6], [39, 34, 5], [17, 41, 5], [25, 43, 6], [33, 42, 6]]) p.oval(x, y, r, r, 0xeee7d0);
-  for (const [x, y] of [[18, 32], [26, 30], [34, 32], [21, 39], [30, 38]]) {
-    p.oval(x, y, 3, 2, light); p.line([x - 2, y + 3], [x, y + 4], 0xd7d1b9);
-  }
-  hoof(p, 16, 46, 0xa39a84, ink); hoof(p, 34, 46, 0xa39a84, ink);
-  p.oval(44, 36, 6, 8, 0x615e58);
-  p.oval(46, 34, 4, 5, 0x807b6b);
-  p.polygon([[39, 30], [35, 29], [36, 33], [41, 34]], 0x8e8477);
-  p.polygon([[48, 30], [53, 29], [52, 33], [48, 34]], 0x8e8477);
-  p.oval(48, 41, 4, 3, 0x494b48); p.dot(50, 41, ink);
-  eye(p, 46, 35);
-  if (ram) {
-    p.oval(39, 32, 4, 5, 0xa6875b); p.oval(39, 32, 2, 3, 0xd9bf88);
-    p.rect(39, 30, 2, 4, 0x7d684f); p.dot(38, 29, light);
-  } else {
-    p.oval(43, 29, 4, 2, light);
-  }
-}
-
-function deer(p: Pixels, antlers: boolean) {
-  hoof(p, 21, 43, 0x87634c, ink, true); hoof(p, 39, 42, 0x87634c, ink, true);
-  p.polygon([[12, 33], [8, 29], [9, 36], [14, 38]], cream);
-  p.oval(27, 36, 16, 9, 0xa66b44);
-  p.oval(25, 33, 13, 6, 0xc28b58);
-  p.oval(23, 31, 8, 3, 0xdba46a);
-  p.oval(28, 41, 10, 3, 0xe2c393);
-  p.polygon([[34, 39], [36, 25], [39, 19], [45, 22], [44, 35], [42, 43]], 0xbd8253);
-  p.polygon([[41, 25], [44, 25], [43, 38], [40, 42], [39, 36]], cream);
-  hoof(p, 15, 45, 0xbc885b, ink, true); hoof(p, 35, 45, 0xbc885b, ink, true);
-  p.polygon([[39, 21], [34, 15], [33, 19], [37, 24]], 0xbd8253);
-  p.line([35, 18], [37, 21], 0xf0c9a2);
-  p.polygon([[43, 20], [48, 13], [50, 15], [48, 22]], 0xc99365);
-  p.line([48, 16], [46, 20], 0xf0c9a2);
-  p.oval(44, 24, 7, 5, 0xd39b69);
-  p.polygon([[46, 24], [54, 27], [54, 30], [48, 30], [43, 27]], 0xc99365);
-  p.line([49, 30], [53, 30], cream); p.rect(53, 27, 3, 2, ink);
-  eye(p, 46, 24);
-  if (antlers) {
-    for (const offset of [0, 7]) {
-      p.line([39 + offset, 19], [37 + offset, 7], 0x776047, 2);
-      p.line([38 + offset, 13], [33 + offset, 9], 0x776047, 2);
-      p.line([37 + offset, 10], [40 + offset, 5], 0x776047);
-      p.line([34 + offset, 10], [33 + offset, 6], 0x776047);
-      p.line([37 + offset, 7], [36 + offset, 3], 0xab8961);
-      p.dot(40 + offset, 5, 0xd0b381);
-    }
-  }
-  for (const [x, y] of [[18, 34], [24, 32], [29, 34]]) p.rect(x, y, 2, 1, 0xe6b980);
-}
-
-function boar(p: Pixels) {
-  hoof(p, 19, 45, 0x605447, ink); hoof(p, 41, 45, 0x605447, ink);
-  p.line([12, 37], [7, 35], 0x76604d, 2); p.line([7, 35], [7, 32], 0x76604d);
-  p.oval(27, 37, 17, 11, 0x78604c);
-  p.polygon([[14, 33], [15, 28], [19, 29], [21, 25], [24, 28], [26, 25], [30, 29], [33, 28], [39, 33]], 0x5b4c42);
-  p.oval(23, 35, 10, 5, 0x92755a);
-  p.oval(33, 42, 10, 5, 0x665345);
-  hoof(p, 15, 46, 0x8e6e52, ink); hoof(p, 36, 47, 0x8e6e52, ink);
-  p.polygon([[37, 39], [39, 28], [45, 27], [51, 35], [55, 39], [53, 44], [43, 44]], 0x977659);
-  p.polygon([[40, 30], [37, 22], [43, 25], [45, 30]], 0x76604d);
-  p.polygon([[45, 28], [47, 22], [51, 25], [49, 32]], 0x76604d);
-  p.line([40, 26], [42, 29], 0xbf9a84);
-  p.oval(54, 41, 4, 3, 0xc3987b);
-  p.dot(55, 40, 0x685447); p.dot(55, 42, 0x685447);
-  p.polygon([[48, 43], [48, 38], [46, 43], [46, 45]], cream);
-  eye(p, 47, 35);
-  for (const [x, y] of [[17, 35], [23, 37], [29, 34], [33, 38]]) p.line([x, y], [x + 1, y + 2], 0xad8a65);
-}
-
-function paw(p: Pixels, x: number, y: number, fur: number, dark: number, near = false) {
-  p.polygon([[x, y], [x + 5, y], [x + 4, y + 5], [x + 2, y + 8], [x + 4, y + 11], [x - 1, y + 11], [x - 2, y + 6]], fur);
-  p.oval(x + 2, y + 11, 4, 2, fur); p.line([x + 1, y + 12], [x + 5, y + 12], dark);
-  if (near) p.dot(x + 3, y + 11, cream);
-}
-
-function carnivore(p: Pixels, kind: 'wolf' | 'bear' | 'tiger' | 'jaguar') {
-  const wolf = kind === 'wolf', bear = kind === 'bear', tiger = kind === 'tiger';
-  const fur = bear ? 0x896044 : wolf ? 0x8d9ba4 : tiger ? 0xe69b46 : 0xd9b15b;
-  const dark = bear ? 0x5d4437 : wolf ? 0x596a7b : tiger ? 0xb96c36 : 0xa77b3f;
-  const highlight = bear ? 0xb08558 : wolf ? 0xbac7c7 : tiger ? 0xf6be64 : 0xf0cf7d;
-  if (wolf) {
-    p.polygon([[17, 36], [10, 35], [5, 30], [5, 36], [8, 42], [15, 45], [20, 42]], dark);
-    p.polygon([[15, 36], [9, 36], [6, 33], [10, 40], [16, 42]], highlight);
-  } else if (!bear) {
-    p.line([17, 38], [8, 36], fur, 3); p.line([8, 36], [5, 31], fur, 3);
-    p.line([5, 31], [6, 25], fur, 2); p.line([6, 25], [9, 24], dark, 2);
-    p.line([9, 36], [8, 34], ink, 2);
-  }
-  paw(p, 23, 42, dark, ink); paw(p, 44, 40, dark, ink);
-  p.oval(29, bear ? 35 : 37, bear ? 19 : 17, bear ? 14 : 9, dark);
-  p.oval(29, bear ? 32 : 34, bear ? 17 : 15, bear ? 11 : 6, fur);
-  p.oval(25, bear ? 28 : 32, bear ? 11 : 10, 4, highlight);
-  if (!bear) {
-    p.oval(35, 41, 10, 4, cream);
-    p.oval(43, 34, 7, 8, fur);
-  }
-  paw(p, bear ? 16 : 17, 44, fur, dark, true); paw(p, 39, 44, fur, dark, true);
-  if (bear) {
-    p.oval(42, 21, 4, 4, dark); p.oval(53, 23, 4, 4, dark);
-    p.oval(42, 21, 2, 2, 0xbf9270); p.oval(53, 23, 2, 2, 0xbf9270);
-    p.oval(47, 31, 10, 10, fur); p.oval(47, 28, 7, 5, highlight);
-    p.oval(53, 36, 7, 5, 0xc2a17b); p.oval(57, 34, 3, 2, ink);
-    p.line([56, 37], [54, 39], dark); eye(p, 50, 29);
-    p.line([15, 35], [17, 39], highlight); p.line([29, 37], [30, 41], highlight);
-    return;
-  }
-  if (wolf) {
-    p.polygon([[36, 34], [38, 21], [40, 15], [45, 23], [50, 17], [52, 27], [49, 37], [44, 40]], fur);
-    p.polygon([[38, 31], [33, 34], [37, 35], [34, 38], [39, 39], [42, 42], [45, 34]], highlight);
-    p.line([40, 20], [41, 24], 0xc79d94, 2); p.line([49, 22], [49, 26], 0xc79d94);
-    p.polygon([[46, 29], [57, 32], [59, 35], [55, 38], [47, 37]], cream);
-    p.rect(57, 33, 3, 2, ink); p.line([53, 37], [57, 36], dark);
-    p.line([40, 27], [46, 28], dark); eye(p, 48, 29);
-  } else {
-    p.oval(41, 25, 3, 4, ink); p.oval(51, 25, 3, 4, ink);
-    p.dot(41, 24, cream); p.dot(51, 24, cream);
-    p.oval(46, 32, 9, 8, fur); p.oval(47, 30, 6, 4, highlight);
-    p.oval(45, 37, 4, 3, cream); p.oval(51, 37, 4, 3, cream);
-    p.polygon([[48, 35], [51, 35], [49, 37]], 0x75514a);
-    p.line([49, 38], [50, 39], ink); eye(p, 43, 31, true); eye(p, 51, 31, true);
-    if (tiger) {
-      for (const [x, y] of [[18, 32], [25, 30], [32, 31]]) {
-        p.polygon([[x, y], [x + 3, y], [x + 2, y + 7], [x + 4, y + 10], [x, y + 8]], ink);
-      }
-      p.line([39, 32], [41, 34], ink, 2); p.line([53, 32], [55, 34], ink, 2);
-      p.line([45, 26], [47, 28], ink, 2);
-      p.line([18, 48], [21, 49], ink); p.line([40, 47], [43, 48], ink);
+  if (cat) for (const side of [-1, 1]) {
+    if (kind === 'tiger') {
+      for (const x of [-14, -4, 6]) { B([x, side * (a.width / 2 + .3), 0], [2.8, 1, 14], a.dark, .1, -.14); B([x - 1, side * 5, a.height / 2 + .2], [3, 9, 1], a.dark, .1); }
+      H([0, side * 8.3, 2], [2, 1, 6], a.dark, .1, -.3);
     } else {
-      for (const [x, y] of [[16, 36], [23, 31], [25, 39], [33, 33], [36, 39]]) {
-        p.oval(x, y, 2, 2, ink); p.dot(x, y, dark);
-      }
-      for (const [x, y] of [[40, 29], [47, 26], [54, 30], [18, 48], [41, 47]]) p.dot(x, y, ink);
+      for (const [x, dz] of [[-15, 2], [-5, 5], [5, 1], [13, 5], [-8, -5], [3, -5]]) { B([x, side * (a.width / 2 + .3), dz], [4, 1, 4], a.dark, .4); B([x, side * (a.width / 2 + .9), dz], [1.7, .5, 1.7], a.fur, .1); }
+      H([0, side * 8.4, 4], [2, 1, 2], a.dark, .2);
     }
   }
+  return m;
 }
 
-function makeTexture(scene: Phaser.Scene, key: string, pixels: Pixels, variant: number) {
-  const texture = scene.textures.createCanvas(key, 160, 172)!;
-  const context = texture.context, data = context.createImageData(160, 172);
-  const put = (x: number, y: number, color: number, alpha = 255) => {
-    const warmth = variant === 1 ? 5 : variant === 2 ? -5 : 0;
-    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
-      const i = ((29 + y * 2 + dy) * 160 + 16 + x * 2 + dx) * 4;
-      data.data[i] = Math.max(0, Math.min(255, (color >> 16) + warmth));
-      data.data[i + 1] = (color >> 8) & 255;
-      data.data[i + 2] = Math.max(0, Math.min(255, (color & 255) - warmth));
-      data.data[i + 3] = alpha;
-    }
-  };
-  // A quiet pixel shadow anchors the feet without a hard outline.
-  for (let y = 52; y < 60; y++) for (let x = 7; x < 60; x++) {
-    if (((x - 32) / 25) ** 2 + ((y - 56) / 3) ** 2 < 1) put(x, y, 0x244a38, 38);
-  }
-  for (let y = 1; y < pixels.height - 1; y++) for (let x = 1; x < pixels.width - 1; x++) {
-    const i = y * pixels.width + x, color = pixels.colors[i];
-    if (color) put(x, y, color);
-    else if ([i - 1, i + 1, i - pixels.width, i + pixels.width].some(n => pixels.colors[n])) put(x, y, ink);
-  }
-  context.putImageData(data, 0, 0);
-  const firstPixel = pixels.colors.findIndex(color => color !== 0);
-  texture.customData = { silhouetteTop: 29 + (Math.floor(firstPixel / pixels.width) - 1) * 2 };
-  texture.refresh();
-  texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+export function animalStyle(object: WorldObject): Style {
+  const young = (object.age ?? ANIMAL_ADULT_AGE) < ANIMAL_ADULT_AGE;
+  if (object.kind === 'deer' && (young || object.sex === 'female')) return 'deer-female';
+  if (object.kind === 'sheep' && !young && object.sex === 'male') return 'sheep-male';
+  return object.kind as Style;
+}
+
+export function advanceAnimalVisual(agent: WildlifeAgent, previous: AnimalVisual | undefined, dt: number): AnimalVisual {
+  const { object } = agent, sleep = agent.state === 'sleeping';
+  const visual = previous ?? { x: object.x, y: object.y, heading: 0, phase: 0, rest: sleep ? 1 : 0, pose: 'idle', frame: 0 };
+  const dx = object.x - visual.x, dy = object.y - visual.y, distance = Math.hypot(dx, dy);
+  const moving = distance > .00001 && distance < 2 && dt > 0 && !sleep;
+  visual.x = object.x; visual.y = object.y;
+  visual.rest = Math.max(0, Math.min(1, visual.rest + (sleep ? dt / .7 : -dt / .55)));
+  if(visual.rest<.00001)visual.rest=0;
+  if(visual.rest>.99999)visual.rest=1;
+  if (moving) visual.heading = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
+  const running = agent.state === 'fleeing' || agent.state === 'hunting';
+  if (moving) visual.phase += distance / (running ? 1.15 : .65) * Math.PI * 2;
+  visual.pose = visual.rest > 0 ? 'rest' : moving ? running ? 'run' : 'walk' : 'idle';
+  visual.frame = visual.pose === 'rest' ? Math.floor(Math.max(0,visual.rest-.00001)*5) : moving ? Math.floor(visual.phase / (Math.PI * 2) * 6) % 6 : 0;
+  return visual;
+}
+
+export function animalTexture(object: WorldObject, visual?: AnimalVisual) {
+  const heading = visual?.heading ?? 0;
+  return { key: `animal-${animalStyle(object)}`, frame: `${DRAW_DIRECTION[heading]}-${visual?.pose ?? 'idle'}-${visual?.frame ?? 0}`, flip: MIRROR[heading] };
 }
 
 export function createAnimalTextures(scene: Phaser.Scene) {
-  const kinds: AnimalKind[] = ['sheep', 'boar', 'deer', 'wolf', 'bear', 'tiger', 'jaguar'];
-  for (const kind of kinds) for (let variant = 0; variant < 3; variant++) {
-    const pixels = new Pixels();
-    if (kind === 'sheep') sheep(pixels, false);
-    else if (kind === 'deer') deer(pixels, true);
-    else if (kind === 'boar') boar(pixels);
-    else carnivore(pixels, kind);
-    makeTexture(scene, `${kind}-${variant}`, pixels, variant);
-    if (kind === 'deer' || kind === 'sheep') {
-      const alternate = new Pixels();
-      if (kind === 'deer') deer(alternate, false); else sheep(alternate, true);
-      makeTexture(scene, `${kind === 'deer' ? 'deer-female' : 'sheep-male'}-${variant}`, alternate, variant);
+  for (const style of STYLES) {
+    const texture = scene.textures.createCanvas(`animal-${style}`, WIDTH * 9, HEIGHT * 10)!;
+    const context = texture.context;
+    let index = 0;
+    for (const direction of DIRECTIONS) for (const [pose, count] of POSES) for (let frame = 0; frame < count; frame++) {
+      const x = index % 9 * WIDTH, y = Math.floor(index / 9) * HEIGHT;
+      context.save(); context.translate(x, y);
+      context.beginPath();context.rect(0,0,WIDTH,HEIGHT);context.clip();
+      context.fillStyle = '#24452b26'; context.beginPath(); context.ellipse(WIDTH / 2, GROUND, style === 'bear' ? 36 : 29, 12, 0, 0, Math.PI * 2); context.fill();
+      const top = animal(style, direction, pose, frame).draw(context);
+      context.restore();
+      texture.add(`${direction}-${pose}-${frame}`, 0, x, y, WIDTH, HEIGHT)!.customData = { silhouetteTop: top };
+      index++;
     }
+    texture.refresh();
   }
 }
