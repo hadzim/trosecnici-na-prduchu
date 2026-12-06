@@ -2,7 +2,7 @@ import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
 import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
-import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
+import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
 import { Settlement, FOOTPRINTS, type Building } from './settlement';
@@ -343,6 +343,10 @@ export class IslandScene extends Phaser.Scene {
     const point=this.cameras.main.getWorldPoint(x,y);
     return [...this.settlement.buildings].sort((a,b)=>b.x+b.y+2*FOOTPRINTS[b.kind]-a.x-a.y-2*FOOTPRINTS[a.kind]).find(b=>{
       const size=FOOTPRINTS[b.kind],p=toWorld(b.x+(size-1)/2,b.y+(size-1)/2);
+      if(b.progress<=0) {
+        const tile=toTile(point.x,point.y);
+        return (tile.x>=b.x&&tile.x<b.x+size&&tile.y>=b.y&&tile.y<b.y+size)||!!this.buildingLabels.get(b.id)?.getBounds().contains(point.x,point.y);
+      }
       return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
     });
   }
@@ -815,9 +819,11 @@ export class IslandScene extends Phaser.Scene {
       if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, new BuildingLabel(this)); }
       g.setScale(size).setDepth(p.y+(size-1)*20);
       const stages=Math.ceil(b.progress*6);
-      const top=b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:b.kind==='house'?70:55)*size;
+      const top=b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
       this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-top-12);
-      g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
+      g.clear();
+      if(b.progress<1)drawFoundation(g,size);
+      if(b.progress<=0)continue;
       if(b.kind==='tower') { drawTower(g,b.progress);continue; }
       if(b.kind==='house') drawHouse(g,b.progress);
       else {
@@ -836,7 +842,7 @@ export class IslandScene extends Phaser.Scene {
           // Studs and visible courses keep the warehouse in the same toy construction style.
           for(const [x,y] of [[-21,-52],[-9,-46],[3,-56],[12,-72]]) {g.fillStyle(0xc39c68);g.fillEllipse(x,y,7,4);g.lineStyle(.7,0xffffff,.35);g.strokeEllipse(x,y-1,7,4);}
           g.lineStyle(1,0x9b835b,.45);for(const y of [-7,-23]){g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);}
-        } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
+        }
       }
 
     }

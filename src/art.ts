@@ -112,6 +112,33 @@ function toyHead(g:G,x:number,y:number) {
   g.lineStyle(1,0xffef9c,.5);g.lineBetween(x-8,y+5,x-8,y+18);
 }
 
+/** A low stone footing on the actual tiles; the caller scales the art by size. */
+export function drawFoundation(g:G,size:number) {
+  const halfW=40/size,halfH=20/size;
+  for(let u=0;u<size;u++)for(let v=0;v<size;v++) {
+    const x=(u-v)*halfW,y=(u+v-(size-1))*halfH;
+    const corners=[{x,y:y-halfH+1/size},{x:x+halfW-2/size,y},{x,y:y+halfH-1/size},{x:x-halfW+2/size,y}];
+    g.fillStyle(0x9b8054,.22);g.fillPoints(corners,true);
+    g.lineStyle(1/size,0x927c54,.5);g.strokePoints(corners,true);
+  }
+  const w=40-2/size,h=w/2,inset=6/size,depth=2/size;
+  const outer=[[0,-h],[w,0],[0,h],[-w,0]],factor=(w-inset)/w;
+  const inner=outer.map(([x,y])=>[x*factor,y*factor]);
+  // Two short front faces give the footing depth without any upright posts.
+  for(const [a,b] of [[1,2],[2,3]]) {
+    poly(g,[...outer[a],...outer[b],outer[b][0],outer[b][1]+depth,outer[a][0],outer[a][1]+depth],0x858d77);
+  }
+  for(let edge=0;edge<4;edge++) {
+    const next=(edge+1)%4;
+    poly(g,[...outer[edge],...outer[next],...inner[next],...inner[edge]],edge<2?0xd4c9a7:0xb8b99a);
+    g.lineStyle(.8/size,0x7d826c,.7);
+    for(let n=1;n<size*2;n++) {
+      const ratio=n/(size*2),x=outer[edge][0]+(outer[next][0]-outer[edge][0])*ratio,y=outer[edge][1]+(outer[next][1]-outer[edge][1])*ratio;
+      g.lineBetween(x,y,x*factor,y*factor);
+    }
+  }
+}
+
 /** Cream toy-brick house with the flat teal roof and windowed door from the photo. */
 export function drawHouse(g:G, progress:number) {
   g.fillStyle(0x193623,.18);g.fillEllipse(3,13,83,31);
@@ -129,10 +156,7 @@ export function drawHouse(g:G, progress:number) {
       g.lineBetween(-x,y-x/2,-x,y-x/2-jointHeight);
     }
   }
-  if(progress<1) {
-    g.lineStyle(3,0xba9d68);g.lineBetween(-26,0,-26,-68);g.lineBetween(26,0,26,-68);g.lineBetween(-26,-68,26,-68);
-    return;
-  }
+  if(progress<1)return;
   // Pale doorposts, a small amber brick, and a cream side wall.
   poly(g,[-32,-64,-27,-61.5,-27,2.5,-32,0],0xf1f0dc);
   poly(g,[-6,-51,0,-48,0,16,-6,13],0xf4f4e3);

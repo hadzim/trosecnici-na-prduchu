@@ -48,6 +48,8 @@ Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v prav�
 
 ## Práce, stavění a předměty
 
+Nová parcela se vyznačí pouze nízkými kamennými základy na zemi, shodně pro dům, sklad i věž. Uvnitř je vidět každé zabrané políčko (2 × 2, 3 × 3 nebo 1 × 1). Stěny a sloupy začnou růst až při stavění; předem nad parcelou nestojí žádný rám.
+
 Posádku nově doplňují Justýnka s dlouhými hnědými vlasy, zeleným trikem a modrými kraťasy, Mirunka s krátkými hnědými vlasy a červenými šaty a Lída s dlouhými světlými vlasy a růžovými šaty. Všech osm postav má vlastní příběh a lze je ovládat stejně jako původní posádku.
 
 Nově lze postavit **strážní věž za 2 dřeva a 2 kameny**. Vzorem je dětská LEGO stavba: hnědé zakřivené sloupy, zelená podlážka, ochoz se zábradlím, růžové detaily a žlutá vlajka. Věž používá běžnou parcelu a 12 sekund práce po dodání materiálu. Zatím nemá bojové bonusy, sklad ani místa k ukrytí. Grafika zachovává izometrii; postavičky mají žluté hlavičky a stavby výraznější spoje, kulaté výstupky a plastové odlesky.
