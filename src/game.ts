@@ -361,6 +361,7 @@ export class IslandScene extends Phaser.Scene {
     return null;
   }
   private objectTexture(object:WorldObject) {
+    if(object.kind==='sheep'&&object.sex==='male'&&!isJuvenile(object))return `sheep-male-${object.variant}`;
     return object.kind==='deer'&&(object.sex==='female'||isJuvenile(object))?`deer-female-${object.variant}`:`${object.kind}-${object.variant}`;
   }
   private syncWildlifeArt() {
@@ -372,6 +373,8 @@ export class IslandScene extends Phaser.Scene {
       const dx=p.x-sprite.x,scale=.55+.45*Math.min(1,(object.age??ANIMAL_ADULT_AGE)/ANIMAL_ADULT_AGE);
       const sleep=agent.state==='sleeping',sy=scale*(sleep ? .55+Math.sin(this.simulationTime*2)*.012:1);
       sprite.setTexture(this.objectTexture(object)).setScale(scale,sy).setPosition(p.x,p.y+21*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
+      const artTop=(sprite.texture.customData as {silhouetteTop:number}).silhouetteTop;
+      const bubbleY=sprite.y-(sprite.height-artTop)*sy-8;
       if(Math.abs(dx)>.01)sprite.setFlipX(dx<0);
       if(agent.state==='attacking')sprite.setTint(0xffbf99);else sprite.clearTint();
       if(agent.hearts>0&&!sleep) {
@@ -382,7 +385,7 @@ export class IslandScene extends Phaser.Scene {
           heart.fillCircle(-6,-24,7);heart.fillCircle(6,-24,7);heart.fillTriangle(-12,-22,12,-22,0,-9);
           bubble=this.add.container(p.x,p.y-80*scale,[background,heart]).setDepth(9993);this.heartBubbles.set(object.id,bubble);
         }
-        bubble.setPosition(p.x,p.y-80*scale).setVisible(!this.hidden.has(object.category));
+        bubble.setPosition(p.x,bubbleY).setVisible(!this.hidden.has(object.category));
       }
       if(sleep) {
         sleeping.add(object.id);let bubble=this.sleepBubbles.get(object.id);
@@ -391,7 +394,7 @@ export class IslandScene extends Phaser.Scene {
           const text=this.add.text(0,-29,'Zzzz',{fontFamily:'Segoe UI',fontSize:'18px',color:'#32505a'}).setOrigin(.5,0);
           bubble=this.add.container(p.x,p.y-65,[background,text]).setDepth(9993);this.sleepBubbles.set(object.id,bubble);
         }
-        bubble.setPosition(p.x,p.y-45*scale).setVisible(!this.hidden.has(object.category));
+        bubble.setPosition(p.x,bubbleY).setVisible(!this.hidden.has(object.category));
       }
     }
     for(const [id,bubble] of this.heartBubbles)if(!hearts.has(id)){bubble.destroy();this.heartBubbles.delete(id);}
@@ -429,7 +432,9 @@ export class IslandScene extends Phaser.Scene {
     this.selection.lineStyle(2.5 / this.cameras.main.zoom, 0xf5ecb4, .9);
     this.selection.strokePoints([{ x: pos.x, y: pos.y - 20 }, { x: pos.x + 39, y: pos.y }, { x: pos.x, y: pos.y + 20 }, { x: pos.x - 39, y: pos.y }], true);
     const sprite = this.sprites.get(this.selected.id)!;
-    const tip = sprite.y - (this.selected.kind === 'wreck' ? 127 : this.selected.category === 'trees' ? 132 : this.selected.category === 'animals' ? 76 : 72)*sprite.scaleY;
+    const artTop=(sprite.texture.customData as {silhouetteTop?:number}).silhouetteTop;
+    const height=artTop!==undefined?sprite.height-artTop:this.selected.kind==='wreck'?127:this.selected.category==='trees'?132:72;
+    const tip = sprite.y - height*sprite.scaleY;
     this.selection.fillStyle(0xf5ecb4);
     this.selection.fillTriangle(pos.x - 5, tip - 9, pos.x + 5, tip - 9, pos.x, tip - 3);
   }

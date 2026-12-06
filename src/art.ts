@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { type Species } from './world';
 import type { Settler } from './settlers';
+import { createAnimalTextures } from './animal-art';
 
 type G = Phaser.GameObjects.Graphics;
 function poly(g: G, points: number[], color: number, alpha = 1) {
@@ -65,32 +66,6 @@ function rock(g: G, kind: Species, variant: number) {
   }
 }
 
-function animal(g: G, kind: Species, antlers=true) {
-  const x = 80, y = 149;
-  shadow(g, x, y, 46);
-  const wool = kind === 'sheep', deer = kind === 'deer';
-  const top = wool ? 0xf2eed5 : deer ? 0xca9a60 : 0x8b7b65;
-  const left = wool ? 0xd5d4ba : deer ? 0xa57449 : 0x6c6152;
-  const right = wool ? 0xc0c7ae : deer ? 0x8b633f : 0x574f44;
-  const legHeight = deer ? 18 : 10;
-  for (const dx of [-13, 9]) for (const dy of [-5, 6]) brick(g, x + dx, y - legHeight + dy - 3, 5, 4, legHeight, 0x685d4b, 0x514f41, 0x46483c);
-  brick(g, x, y - legHeight - 13, 41, 24, 19, top, left, right, wool);
-  if (wool) for (const dx of [-10, 8]) brick(g, x + dx, y - legHeight - 22, 21, 14, 8, 0xf7f3db, 0xdadbc4, 0xcdd1b8, true);
-  const headY = y - legHeight - (deer ? 32 : 16);
-  if (deer) brick(g, x + 14, headY + 1, 11, 9, 20, top, left, right);
-  brick(g, x + 21, headY, 20, 14, 15, wool ? 0x6e7667 : top, wool ? 0x515e53 : left, wool ? 0x3d5148 : right, true);
-  brick(g, x + 30, headY + 8, 10, 8, 5, wool ? 0x626e60 : 0xc3a17c, 0x84775f, 0x756955);
-  g.fillStyle(0x263e39); g.fillRect(x + 23, headY + 2, 3, 3);
-  if (deer&&antlers) {
-    g.lineStyle(3, 0x6b5c3b);
-    for (const dx of [15, 25]) { g.lineBetween(x + dx, headY - 5, x + dx - 3, headY - 25); g.lineBetween(x + dx - 3, headY - 19, x + dx - 9, headY - 23); g.lineBetween(x + dx - 3, headY - 16, x + dx + 3, headY - 22); }
-  } else {
-    brick(g, x + 15, headY - 5, 6, 5, 7, top, left, right);
-    brick(g, x + 26, headY - 5, 6, 5, 7, top, left, right);
-  }
-  if (kind === 'boar') { g.fillStyle(0xe4ddbb); g.fillTriangle(x + 31, headY + 15, x + 35, headY + 12, x + 34, headY + 6); }
-}
-
 function wreck(g: G) {
   const x = 80, y = 142;
   shadow(g, x, y + 6, 118);
@@ -105,41 +80,6 @@ function wreck(g: G) {
   brick(g, x + 45, y + 21, 25, 16, 5, 0xc9a270, 0x927249, 0x84633e);
 }
 
-function predator(g: G, kind: Species) {
-  const bear = kind === 'bear', wolf = kind === 'wolf', tiger = kind === 'tiger';
-  const top = bear ? 0x997751 : wolf ? 0xb1bfc3 : tiger ? 0xe7a04b : 0xe4c377;
-  const left = bear ? 0x705238 : wolf ? 0x83989f : tiger ? 0xc27736 : 0xb19452;
-  const right = bear ? 0x57422f : wolf ? 0x617b88 : tiger ? 0xa65c2d : 0x977941;
-  shadow(g, 80, 148, bear ? 72 : 60);
-  // Long tail distinguishes the two big cats; the wolf has a bushy tail.
-  if (!bear) {
-    g.lineStyle(wolf ? 9 : 5, left); g.lineBetween(55, 121, 37, 112); g.lineBetween(37, 112, 31, 99);
-    g.lineStyle(3, right); g.lineBetween(32, 102, 31, 97);
-  }
-  for (const [x, y] of [[61, 131], [82, 140], [91, 124], [106, 132]]) {
-    brick(g, x, y - 10, bear ? 13 : 8, 8, 20, top, left, right);
-    brick(g, x + 3, y + 9, bear ? 17 : 12, 9, 6, top, left, right);
-  }
-  brick(g, 80, bear ? 104 : 111, bear ? 63 : 58, bear ? 38 : 28, bear ? 32 : 22, top, left, right, bear);
-  brick(g, 107, bear ? 93 : 103, bear ? 34 : 29, bear ? 26 : 20, bear ? 29 : 22, top, left, right, true);
-  brick(g, 122, bear ? 108 : 115, wolf ? 23 : 17, 14, 11, bear ? 0xc6aa7c : 0xe8dab1, left, right);
-  g.fillStyle(0x263e43); g.fillEllipse(130, bear ? 112 : 119, 8, 6);
-  g.fillStyle(0x202c2e); g.fillRect(112, bear ? 99 : 108, 4, 4);
-  g.fillStyle(0xf8e8a9); g.fillRect(113, bear ? 99 : 108, 1.5, 1.5);
-  for (const x of [98, 115]) {
-    if (bear) { g.fillStyle(left); g.fillCircle(x, 86, 7); g.fillStyle(0xba9569); g.fillCircle(x, 86, 3); }
-    else { poly(g, [x - 6, 102, x - 3, wolf ? 82 : 88, x + 7, 100], left); poly(g, [x - 2, 98, x - 2, wolf ? 87 : 92, x + 4, 98], 0xd8b69b); }
-  }
-  if (tiger) {
-    g.lineStyle(4, 0x463b32);
-    for (const x of [59, 72, 85, 96]) { g.lineBetween(x, 108 + (x - 70) * .15, x + 2, 125 + (x - 70) * .15); }
-    g.lineBetween(101, 105, 107, 111); g.lineBetween(114, 100, 120, 106);
-  } else if (!wolf && !bear) {
-    g.lineStyle(2, 0x675536);
-    for (const [x, y] of [[58, 117], [70, 111], [80, 122], [92, 113], [103, 120], [100, 105], [115, 105]]) g.strokeEllipse(x, y, 7, 5);
-  }
-}
-
 export function createArt(scene: Phaser.Scene) {
   const g = scene.make.graphics({ x: 0, y: 0 });
   g.lineStyle(9,0xa37542);g.lineBetween(6,17,18,7);
@@ -149,20 +89,18 @@ export function createArt(scene: Phaser.Scene) {
   g.generateTexture('material-wood',24,24);g.clear();
   brick(g,12,8,18,12,10,0xc3cbbd,0x889a92,0xa0b0a7);
   g.generateTexture('material-stone',24,24);g.clear();
-  const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar'];
+  const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'wreck'];
   for (const kind of kinds) for (let variant = 0; variant < 3; variant++) {
     g.clear();
     if (kind === 'pine') pine(g, variant);
     else if (kind === 'oak') oak(g, variant);
     else if (kind === 'berries') berries(g);
     else if (kind === 'wreck') wreck(g);
-    else if (['sheep', 'boar', 'deer'].includes(kind)) animal(g, kind);
-    else if (['wolf', 'bear', 'tiger', 'jaguar'].includes(kind)) predator(g, kind);
     else rock(g, kind, variant);
     g.generateTexture(`${kind}-${variant}`, 160, 172);
-    if(kind==='deer'){g.clear();animal(g,kind,false);g.generateTexture(`deer-female-${variant}`,160,172);}
   }
   g.destroy();
+  createAnimalTextures(scene);
 }
 
 export { brick, poly };
