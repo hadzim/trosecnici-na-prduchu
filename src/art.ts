@@ -142,6 +142,13 @@ function predator(g: G, kind: Species) {
 
 export function createArt(scene: Phaser.Scene) {
   const g = scene.make.graphics({ x: 0, y: 0 });
+  g.lineStyle(9,0xa37542);g.lineBetween(6,17,18,7);
+  g.lineStyle(1.5,0x624b34);g.lineBetween(10,17,20,9);
+  g.fillStyle(0xdfb978);g.fillEllipse(6,17,9,7);
+  g.lineStyle(1,0x9c7145);g.strokeEllipse(6,17,5,3);
+  g.generateTexture('material-wood',24,24);g.clear();
+  brick(g,12,8,18,12,10,0xc3cbbd,0x889a92,0xa0b0a7);
+  g.generateTexture('material-stone',24,24);g.clear();
   const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar'];
   for (const kind of kinds) for (let variant = 0; variant < 3; variant++) {
     g.clear();

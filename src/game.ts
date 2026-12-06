@@ -1,8 +1,9 @@
+import { BuildingLabel } from './building-label';
 import Phaser from 'phaser';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
 import { WildlifeSimulation, isProtected } from './wildlife';
-import { Settlement, BUILDING_NAMES, FOOTPRINTS, type Building } from './settlement';
+import { Settlement, FOOTPRINTS, type Building } from './settlement';
 import type { WorkAction } from './settlers';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, type World, type WorldObject, type Category } from './world';
 
@@ -29,7 +30,7 @@ export class IslandScene extends Phaser.Scene {
   deathSites: DeathSite[] = [];
   settlement!: Settlement;
   private buildingArt = new Map<string, Phaser.GameObjects.Graphics>();
-  private buildingLabels = new Map<string, Phaser.GameObjects.Text>();
+  private buildingLabels = new Map<string, BuildingLabel>();
   private dropArt!: Phaser.GameObjects.Graphics;
   private placementPreview!: Phaser.GameObjects.Graphics;
   placementKind:Building['kind']|null=null;
@@ -656,11 +657,13 @@ export class IslandScene extends Phaser.Scene {
     for (const b of this.settlement.buildings) {
       const size=FOOTPRINTS[b.kind],p = toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
       let g = this.buildingArt.get(b.id);
-      if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, this.add.text(p.x, p.y - 105, '', { fontSize: '17px', backgroundColor: '#173a3e', color: '#f0e2b2' }).setOrigin(.5, 1).setDepth(9995)); }
+      if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, new BuildingLabel(this)); }
       g.setScale(size).setDepth(p.y+(size-1)*20);
-      this.buildingLabels.get(b.id)!.setPosition(p.x,p.y-105*size);
+      const stages=Math.ceil(b.progress*6);
+      const top=b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:b.kind==='house'?70:55)*size;
+      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-top-12);
       g.clear(); g.lineStyle(3, 0xf3da91); g.strokePoints([{x:0,y:-20},{x:39,y:0},{x:0,y:20},{x:-39,y:0}], true);
-      if(b.kind==='tower') { drawTower(g,b.progress); this.buildingLabels.get(b.id)!.setPosition(p.x,p.y-255).setText(`Strážní věž${b.progress<1?' · '+Math.round(b.progress*100)+' %':''}`);continue; }
+      if(b.kind==='tower') { drawTower(g,b.progress);continue; }
       if(b.kind==='house') drawHouse(g,b.progress);
       else {
         if (b.progress > 0) {
@@ -680,7 +683,7 @@ export class IslandScene extends Phaser.Scene {
           g.lineStyle(1,0x9b835b,.45);for(const y of [-7,-23]){g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);}
         } else { g.lineStyle(3,0xba9d68); g.lineBetween(-26,0,-26,-55); g.lineBetween(26,0,26,-55); g.lineBetween(-26,-55,26,-55); }
       }
-      this.buildingLabels.get(b.id)!.setText(`${b.kind === 'house' ? 'Dům' : 'Sklad'} ${b.progress < 1 ? Math.round(b.progress * 100) + ' % · dřevo '+(b.materials.wood??0)+'/'+(b.kind==='house'?2:3)+' kámen '+(b.materials.stone??0)+'/'+(b.kind==='house'?1:2) : b.kind === 'house' ? this.people.filter(p=>p.sheltered===b.id).length + '/2' : 'kapacita 50'}`);
+
     }
     this.dropArt.clear();
     for (const drop of this.deathSites) if (drop.items.length) { const p = toWorld(drop.x, drop.y); this.dropArt.fillStyle(0xe4bc67); this.dropArt.fillRect(p.x-10,p.y-15,20,16); this.dropArt.lineStyle(2,0x876439); this.dropArt.strokeRect(p.x-10,p.y-15,20,16); }
