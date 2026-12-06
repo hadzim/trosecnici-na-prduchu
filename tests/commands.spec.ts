@@ -1,5 +1,31 @@
 import { expect,test } from '@playwright/test';
 
+test('pravé tažení mapy zachová výběr i rozkaz, krátké kliknutí zruší umisťování',async({page})=>{
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
+  const before=await page.evaluate(()=>{
+    const s=(window as any).prduch;s.scene.pause();s.selectPerson(s.people[0].id);
+    let calls=0;const command=s.commandAt.bind(s);s.commandAt=(x:number,y:number)=>{calls++;return command(x,y);};
+    (window as any).commandCalls=()=>calls;
+    return{selected:s.selectedPerson.id,action:s.people[0].action,path:s.people[0].path};
+  });
+  const box=(await page.locator('#game').boundingBox())!,start={x:box.x+450,y:box.y+400};
+  await page.mouse.move(start.x,start.y);await page.mouse.down({button:'right'});
+  await page.mouse.move(start.x+100,start.y+60,{steps:8});
+  await expect(page.locator('#game')).toHaveClass(/dragging/);
+  // Returning to the starting pixel still counts as a drag, not a command.
+  await page.mouse.move(start.x,start.y,{steps:8});await page.mouse.up({button:'right'});
+  await expect(page.locator('#game')).not.toHaveClass(/dragging/);
+  const after=await page.evaluate(()=>{const s=(window as any).prduch;return{selected:s.selectedPerson.id,action:s.people[0].action,path:s.people[0].path};});
+  expect(after).toEqual(before);expect(await page.evaluate(()=>(window as any).commandCalls())).toBe(0);
+  await page.evaluate(()=>{(window as any).prduch.startPlacement('house');});
+  await page.mouse.down({button:'right'});await page.mouse.move(start.x+60,start.y,{steps:6});await page.mouse.up({button:'right'});
+  expect(await page.evaluate(()=>(window as any).prduch.placementKind)).toBe('house');
+  await page.mouse.click(start.x,start.y,{button:'right'});
+  expect(await page.evaluate(()=>(window as any).prduch.placementKind)).toBeNull();
+  expect(await page.evaluate(()=>(window as any).commandCalls())).toBe(0);
+});
+
 test('pravé tlačítko zadává cílenou práci a pohyb, levé pouze vybírá',async({page})=>{
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');

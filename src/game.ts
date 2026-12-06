@@ -71,6 +71,7 @@ export class IslandScene extends Phaser.Scene {
   private dragged = false;
   private hadPinch = false;
   private pinchDistance = 0;
+  private pinchZoom = 1;
   private motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private simulationTime = 0;
   private lastWaterFrame = -1;
@@ -110,7 +111,6 @@ export class IslandScene extends Phaser.Scene {
       this.panFromMinimap((event.clientX - rect.left) / rect.width * this.minimap.width, (event.clientY - rect.top) / rect.height * this.minimap.height);
     });
     this.minimap.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.fit(); } });
-    document.addEventListener('visibilitychange', () => this.pointers.clear());
   }
 
   loadIsland(seed: number) {
@@ -228,48 +228,62 @@ export class IslandScene extends Phaser.Scene {
     const canvas = this.game.canvas;
     const holder = document.querySelector('#game')!;
     this.input.addPointer(2);
-    let rightPress: { id:number; x:number; y:number } | null = null;
+    let rightPress: { id:number; x:number; y:number; lastX:number; lastY:number; dragged:boolean } | null = null;
+    const endDrag=()=>{holder.classList.remove('dragging');canvas.style.cursor=this.placementKind?'crosshair':'';};
+    const pan=(dx:number,dy:number)=>{
+      holder.classList.add('dragging');canvas.style.cursor='grabbing';
+      this.cameras.main.scrollX-=dx/this.cameras.main.zoom;
+      this.cameras.main.scrollY-=dy/this.cameras.main.zoom;
+      this.clampCamera();this.hooks.hover(null);
+    };
+    const cancelGesture=()=>{rightPress=null;this.pointers.clear();this.dragged=true;this.hadPinch=true;endDrag();};
+    window.addEventListener('blur',cancelGesture);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGesture();});
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
       if(event.button===2) {
-        if(this.placementKind) {this.startPlacement(null);return;}
         if(this.pointers.size) return;
         const pos=this.pointerPosition(event);
-        rightPress={id:event.pointerId,...pos};
+        rightPress={id:event.pointerId,...pos,lastX:pos.x,lastY:pos.y,dragged:false};
         canvas.setPointerCapture(event.pointerId);
+        (holder as HTMLElement).focus({preventScroll:true});
+        this.hooks.hover(null);
         return;
       }
-      if (event.button !== 0 && event.button !== 1) return;
+      if (event.button !== 0 || rightPress) return;
       canvas.setPointerCapture(event.pointerId);
-      holder.classList.add('dragging');
-      canvas.style.cursor = 'grabbing';
       (holder as HTMLElement).focus({ preventScroll: true });
       const pos = this.pointerPosition(event);
       this.pointers.set(event.pointerId, pos);
       this.placementPointer=pos;
       if (this.pointers.size === 1) { this.pointerStart = pos; this.dragged = false; this.hadPinch = false; }
-      if (this.pointers.size === 2) { this.hadPinch = true; this.dragged = true; this.pinchDistance = this.pointerDistance(); }
+      if (this.pointers.size === 2) { this.hadPinch = true; this.dragged = true; this.pinchDistance = this.pointerDistance();this.pinchZoom=this.cameras.main.zoom; }
       this.hooks.hover(null);
     });
     canvas.addEventListener('pointermove', event => {
       const pos = this.pointerPosition(event);
       this.placementPointer=pos;
+      if(rightPress?.id===event.pointerId) {
+        if(Math.hypot(pos.x-rightPress.x,pos.y-rightPress.y)>5)rightPress.dragged=true;
+        if(rightPress.dragged)pan(pos.x-rightPress.lastX,pos.y-rightPress.lastY);
+        rightPress.lastX=pos.x;rightPress.lastY=pos.y;
+        return;
+      }
       const previous = this.pointers.get(event.pointerId);
       if(this.placementKind&&!previous)canvas.style.cursor='crosshair';
       if (previous) {
+        const before=[...this.pointers.values()].slice(0,2);
         this.pointers.set(event.pointerId, pos);
         if (this.pointers.size > 1) {
           const distance = this.pointerDistance();
-          const points = [...this.pointers.values()];
-          if (this.pinchDistance > 0) this.zoomBy(distance / this.pinchDistance, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
-          this.pinchDistance = distance;
+          const points = [...this.pointers.values()].slice(0,2);
+          const center={x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
+          pan(center.x-(before[0].x+before[1].x)/2,center.y-(before[0].y+before[1].y)/2);
+          // Measure from the gesture's start: hitting a zoom limit temporarily
+          // must not change the final zoom of a two-finger translation.
+          if (this.pinchDistance > 0) this.zoomBy(this.pinchZoom*distance/this.pinchDistance/this.cameras.main.zoom, center.x,center.y);
         } else {
           if (Math.hypot(pos.x - this.pointerStart.x, pos.y - this.pointerStart.y) > 5) this.dragged = true;
-          if (this.dragged) {
-            this.cameras.main.scrollX -= (pos.x - previous.x) / this.cameras.main.zoom;
-            this.cameras.main.scrollY -= (pos.y - previous.y) / this.cameras.main.zoom;
-            this.clampCamera();
-          }
         }
       } else if (event.pointerType === 'mouse' && !this.placementKind) {
         const person = this.pickPerson(pos.x, pos.y);
@@ -282,7 +296,10 @@ export class IslandScene extends Phaser.Scene {
       if(rightPress?.id===event.pointerId) {
         const pos=this.pointerPosition(event),start=rightPress;
         rightPress=null;
-        if(event.type==='pointerup' && Math.hypot(pos.x-start.x,pos.y-start.y)<5) this.commandAt(pos.x,pos.y);
+        endDrag();
+        if(event.type==='pointerup'&&!start.dragged&&Math.hypot(pos.x-start.x,pos.y-start.y)<=5) {
+          if(this.placementKind)this.startPlacement(null);else this.commandAt(pos.x,pos.y);
+        }
         return;
       }
       if (!this.pointers.has(event.pointerId)) return;
@@ -307,7 +324,7 @@ export class IslandScene extends Phaser.Scene {
         }
         }
       }
-      if (this.pointers.size === 0) { holder.classList.remove('dragging'); canvas.style.cursor = this.placementKind?'crosshair':''; }
+      if (this.pointers.size < 2) endDrag();
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);

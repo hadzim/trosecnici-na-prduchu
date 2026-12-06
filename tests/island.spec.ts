@@ -60,9 +60,16 @@ test('tažení, kolečko, klávesnice a přehledová mapka ovládají kameru', a
   const initial = await camera(page);
   const box = (await page.locator('#game').boundingBox())!;
   await page.mouse.move(box.x + 350, box.y + 350);
+  // Left dragging must neither pan nor turn its release into a selection.
   await page.mouse.down();
   await page.mouse.move(box.x + 450, box.y + 400, { steps: 8 });
   await page.mouse.up();
+  expect(await camera(page)).toEqual(initial);
+  await expect(page.locator('.empty-inspector')).toBeVisible();
+  await page.mouse.move(box.x + 350, box.y + 350);
+  await page.mouse.down({button:'right'});
+  await page.mouse.move(box.x + 450, box.y + 400, { steps: 8 });
+  await page.mouse.up({button:'right'});
   const panned = await camera(page);
   expect(panned.x).toBeLessThan(initial.x - 50);
   expect(panned.y).toBeLessThan(initial.y - 30);
@@ -152,7 +159,17 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 400 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 160, y: 440 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(async () => (await camera(page)).x).toBeLessThan(initial.x);
+  expect(await camera(page)).toEqual(initial);
+  await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
+  // Translating two contacts pans, while their unchanged distance preserves zoom.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 110, y: 450, id: 1 }, { x: 210, y: 450, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 480, id: 1 }, { x: 210, y: 450, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 480, id: 1 }, { x: 270, y: 480, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const panned=await camera(page);
+  expect(panned.x).toBeLessThan(initial.x);expect(panned.y).toBeLessThan(initial.y);
+  expect(panned.zoom).toBeCloseTo(initial.zoom,4);
+  await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 450, id: 1 }, { x: 230, y: 450, id: 2 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90, y: 450, id: 1 }, { x: 270, y: 450, id: 2 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

@@ -38,7 +38,7 @@ $('#toggle-motion').innerHTML = icons.pause;
 $('#copy-seed').innerHTML = icons.copy;
 $('#new-island').innerHTML = `${icons.refresh}Objevit jiný ostrov`;
 $('#close-help').innerHTML = icons.close;
-$('#controls-hint').innerHTML = `${icons.mouse}<span>${navigator.maxTouchPoints > 0 ? 'Táhni prstem · dvěma prsty přibližuj' : 'Táhni pro posun · kolečkem přibližuj · kliknutím prozkoumej'}</span>`;
+$('#controls-hint').innerHTML = `${icons.mouse}<span>${navigator.maxTouchPoints > 0 ? 'Posun dvěma prsty · roztažením přibližuj' : 'Pravým táhni · levým vybírej · kolečkem přibližuj'}</span>`;
 
 function parseSeed(value: string | null) { const number = Number(value); return Number.isInteger(number) && number > 0 && number <= 999999 ? number : null; }
 function savedSeed() { try { return parseSeed(localStorage.getItem('prduch-seed')); } catch { return null; } }
