@@ -1,6 +1,6 @@
 # Ostrov Prduch
 
-Prototyp podle `princip.txt`: rovný izometrický ostrov z barevných stavebnicových dílků a pět ovladatelných trosečníků.
+Prototyp podle `princip.txt`: rovný izometrický ostrov z barevných stavebnicových dílků a osm ovladatelných trosečníků.
 
 ## Jak si zahrát
 
@@ -41,6 +41,8 @@ Panáčci a zvířata zatím mohou procházet stejnými políčky. Pauza v prav�
 
 ## Práce, stavění a předměty
 
+Posádku nově doplňují Justýnka s dlouhými hnědými vlasy, zeleným trikem a modrými kraťasy, Mirunka s krátkými hnědými vlasy a červenými šaty a Lída s dlouhými světlými vlasy a růžovými šaty. Všech osm postav má vlastní příběh a lze je ovládat stejně jako původní posádku.
+
 Nově lze postavit **strážní věž za 2 dřeva a 2 kameny**. Vzorem je dětská LEGO stavba: hnědé zakřivené sloupy, zelená podlážka, ochoz se zábradlím, růžové detaily a žlutá vlajka. Věž používá běžnou parcelu a 12 sekund práce po dodání materiálu. Zatím nemá bojové bonusy, sklad ani místa k ukrytí. Grafika zachovává izometrii; postavičky mají žluté hlavičky a stavby výraznější spoje, kulaté výstupky a plastové odlesky.
 
 U vybraného trosečníka nastavte akci: Pohyb, Pokácat strom, Vytěžit kámen, Zabít zvíře, Vytěžit nerost, Stavět, Nosit předměty nebo Automatika. Pracovní režim vyhledá nejbližší dosažitelný cíl; pravým kliknutím na vhodný objekt zadáte konkrétní cíl i příslušnou akci. Šelmy lovit nelze. Práce trvá 4 sekundy, těžba nerostu 8 sekund. Strom vytvoří na svém místě přesně 5 jednotlivých klád, kámen, nerost nebo lovené zvíře 3 kusy odpovídajícího zboží. Vytěžené kusy zůstávají na zemi, dokud je někdo nevyzvedne. Po kliknutí na sklad nebo vrak uvidíte v levém panelu pouze jeho vlastní obsah a kapacitu.
@@ -57,11 +59,11 @@ Dům vychází z dětské LEGO předlohy: světlé kostkové stěny, plochá mod
 
 Vytěžené dřevo a kámen putují přednostně přímo na nejbližší dosažitelnou rozestavěnou budovu, která je potřebuje. Postava na místě předá jen chybějící množství. Zbytek může odnést na další stavbu a potom do skladu. To funguje i při plném skladu; nástroje si postava ponechá. Pokud zásobování mezitím dokončí někdo jiný, nosič si najde jiný cíl.
 
-Stavitel potřebuje kladivo. Ve vraku je od začátku po jednom kladivu, sekeře a krumpáči; kapacita vraku zůstává 5 předmětů. Pro nástroj se chodí do skladu nebo na místo, kde leží odložený. Po smrti zůstane spolu s nákladem na zemi. Kácení, těžba a stavění mají animovaný pohyb nástroje pouze při skutečné práci. Dvě ruce zobrazují přesně dva nesené kusy, včetně kombinací nástroje a suroviny nebo dvou různých surovin.
+Stavitel potřebuje kladivo. Ve vraku jsou od začátku dvě kladiva, dvě sekery a dva krumpáče; kapacita vraku je 6 předmětů. Pro nástroj se chodí do skladu nebo na místo, kde leží odložený. Po smrti zůstane spolu s nákladem na zemi. Kácení, těžba a stavění mají animovaný pohyb nástroje pouze při skutečné práci. Dvě ruce zobrazují přesně dva nesené kusy, včetně kombinací nástroje a suroviny nebo dvou různých surovin.
 
 Automatika přednostně zásobuje parcely, vyzvedává vytěžené kusy, získává chybějící materiál a pomáhá stavět. Náklad i nástroje po smrti zůstanou jako jednotlivé předměty na přesném místě úmrtí. Před schováním do domu postava odloží své předměty venku. Stavby, zásoby a náklad se zatím neukládají mezi obnoveními stránky.
 
-Ve vraku je od začátku sklad s kapacitou 5 jednotlivých předmětů: jedna sekera, jeden krumpáč a jedno kladivo. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč a stavitel pro kladivo. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.
+Ve vraku je od začátku sklad s kapacitou 6 jednotlivých předmětů: dvě sekery, dva krumpáče a dvě kladiva. Každý dokončený sklad má dalších 50 míst. Nástroje jsou fyzické předměty: dřevorubec jde pro sekeru, těžař kamene nebo nerostů pro krumpáč a stavitel pro kladivo. Pokud je nástroj u jiného člověka, čeká. Při změně práce nepotřebný nástroj vrací do skladu; plný sklad přijme jen tolik nákladu, kolik se vejde, zbytek zůstává u člověka. Při nedostatku materiálu dělník čeká na zásobování parcely. Pro začátek označte parcelu skladu a zapněte automatiku.
 
 Levý panel zobrazuje vždy jen objekt vybraný kliknutím na mapu. U člověka ukazuje zdraví, příběh, náklad, akce a ochranu; u zvířete popis a činnost; u skladu jeho obsah a kapacitu; u domu obyvatele a tlačítka pro jejich odchod. Seznam postav, vrstvy ani plovoucí karta se nezobrazují. Křížek zruší výběr. Objekty se přepínají na mapě, panel nemá posuvník.
 

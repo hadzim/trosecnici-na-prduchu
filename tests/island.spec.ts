@@ -23,7 +23,7 @@ async function clickWreck(page: Page) {
   });
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#storage-detail h2')).toContainText('Vrak');
-  await expect(page.locator('.capacity')).toContainText('/ 5');
+  await expect(page.locator('.capacity')).toContainText('/ 6');
 }
 
 test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page }) => {
@@ -160,7 +160,7 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
   await context.close();
 });
 
-test('pět trosečníků lze vybrat a poslat kliknutím na dosažitelné místo', async ({ page }) => {
+test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo', async ({ page }) => {
   await openMap(page);
   await selectOnMap(page);
   await expect(page.locator('#person-detail h3')).toHaveText('Jáchym');
@@ -207,7 +207,7 @@ test('cesty obcházejí překážky a změna rozkazu uprostřed kroku neřeže r
       const world = generateWorld(seed);
       const blocked = new Set<string>(world.objects.filter((o: any) => o.category !== 'animals' && o.category !== 'predators').map((o: any) => `${o.x},${o.y}`));
       const people = createSettlers(world, blocked);
-      if (people.length !== 5 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 5) errors.push('spawn');
+      if (people.length !== 8 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 8) errors.push('spawn');
       for (const person of people) {
         const goal = world.tiles.find((t: any) => (findPath(world, blocked, person, t)?.length ?? 0) > 12);
         const route = findPath(world, blocked, person, goal)!;

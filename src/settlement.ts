@@ -40,7 +40,7 @@ export class Settlement {
   private buildingTargets = new Map<string, string>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
-    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:5,items:{axe:1,pickaxe:1,hammer:1}});
+    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:6,items:{axe:2,pickaxe:2,hammer:2}});
   }
 
   setAction(person: Settler, action: WorkAction) {

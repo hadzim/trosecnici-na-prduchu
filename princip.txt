@@ -72,7 +72,7 @@ Na volné ploše lze označit parcelu domu nebo skladu. Dělník s akcí stavět
 Dům poskytuje úkryt dvěma lidem. Do dokončeného skladu nosí trosečníci získané předměty.
 
 Detail člověka se otevírá v plovoucí kartě vedle menu. V seznamu zůstává zdraví a výběr akce.
-Vrak slouží od začátku jako sklad s kapacitou 5, obsahuje 1 sekeru a 1 krumpáč. Dřevorubec i horník si nejdřív dojdou pro nástroj.
+Vrak slouží od začátku jako sklad s kapacitou 6, obsahuje 2 sekery, 2 krumpáče a 2 kladiva. Dřevorubec i horník si nejdřív dojdou pro nástroj.
 Dům stojí 2 dřeva a 1 kámen. Sklad stojí 3 dřeva a 2 kameny a má kapacitu 50 předmětů. Budovy jsou izometrické.
 
 Levý panel zobrazuje pouze objekt vybraný na mapě: člověka se zdravím a akcemi, zvíře s popisem, skladiště s jeho vlastním obsahem, dům s obyvateli. Ostatní objekty jsou v panelu skryté, přepíná se klikáním na mapu. Seznam postav a plovoucí kartu nahrazuje tento panel bez posouvání.
@@ -83,3 +83,5 @@ Strážní věž podle dětské LEGO fotografie stojí 2 dřeva a 2 kameny. Hně
 Dům zabírá 2×2 políčka, sklad 3×3 políčka. Po výběru stavby v nabídce se při pohybu myši po mapě ukazuje celý půdorys, volné dlaždice zeleně a překážky červeně. Levým kliknutím se umístí parcela pouze na celý volný půdorys. Pravým tlačítkem nebo Escape se umisťování zruší. Postavy obcházejí celý půdorys a přicházejí k dostupnému okraji budovy.
 
 Každý kus zboží i nástroj musí být vidět: v rukou postavy, na zemi nebo u rozestavěné budovy. Pouze obsah skladu je schovaný. Strom po pokácení vytvoří 5 klád přímo na svém místě. Nosnost postavy je 2 kusy včetně nástrojů, tedy se sekerou unese už jen jednu kládu. Nosit předměty je samostatná akce: postava nejdřív vrátí nástroje do skladu nebo na zem a pak přenáší až dva kusy. Zásobování stavby ze skladu vyžaduje skutečnou cestu nosiče; dodaný materiál leží viditelně u parcely až do dokončení budovy.
+
+Posádka má osm postav. Nově Justýnka: dlouhé hnědé vlasy, triko a kraťasy; Mirunka: krátké hnědé vlasy a červené šaty; Lída: dlouhé světlé vlasy a růžové šaty. Všechny mají vlastní krátké povídání a stejné možnosti ovládání jako ostatní.

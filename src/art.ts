@@ -279,7 +279,10 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
   if(emptyHands)id=`${id}-hands-free`;
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
-  const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = appearance === 'blue-dress';
+  const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = ['blue-dress','red-dress','pink-dress'].includes(appearance);
+  const shorts=appearance==='brown-shorts',brownHair=shorts||appearance==='red-dress';
+  const longHair=shorts||(dress&&appearance!=='red-dress');
+  const hairDark=brownHair?0x62432e:0xcba65c,hair=brownHair?0x8c6140:0xefd387,hairLight=brownHair?0xba8d62:0xffe6a3;
   const dark = Phaser.Display.Color.IntegerToColor(color).darken(18).color;
   const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
   shadow(g, 80, 148, dress ? 48 : 38);
@@ -296,12 +299,18 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     }
   }
   // Long hair hangs behind the shoulders and below the head.
-  if (dress) {
-    g.fillStyle(0xcba65c); g.fillRoundedRect(61, 59, 38, 73, 10);
-    g.fillStyle(0xefd387); g.fillRoundedRect(63, 58, 34, 68, 9);
+  if (longHair) {
+    const offset=shorts?10:0;
+    g.fillStyle(hairDark); g.fillRoundedRect(61, 59+offset, 38, 73, 10);
+    g.fillStyle(hair); g.fillRoundedRect(63, 58+offset, 34, 68, 9);
+  } else if(appearance==='red-dress') {
+    g.fillStyle(hairDark);g.fillRoundedRect(62,57,36,32,8);
   }
   for (const x of [72, 86]) {
-    brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x34383b : 0x506273, armor ? 0x849eae : ninja ? 0x24292d : 0x384c59, armor ? 0x627d8e : ninja ? 0x191f24 : 0x2a414e);
+    if(shorts) {
+      brick(g,x,127,11,8,10,0x7087a0,0x4a6179,0x354e67);
+      brick(g,x,137,7,6,10,0xffd64b,0xe1ad29,0xc99522);
+    } else brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x34383b : 0x506273, armor ? 0x849eae : ninja ? 0x24292d : 0x384c59, armor ? 0x627d8e : ninja ? 0x191f24 : 0x2a414e);
     brick(g, x + 2, 145, 13, 9, 6, armor ? 0xcbd6d8 : ninja ? 0x30363a : 0x624f3c, armor ? 0x879fac : ninja ? 0x23282d : 0x493f33, armor ? 0x68828f : ninja ? 0x161e23 : 0x3e382f);
   }
   if (dress) {
@@ -309,7 +318,7 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     poly(g, [68, 112, 91, 112, 106, 145, 81, 155, 54, 144], color);
     poly(g, [68, 112, 80, 117, 81, 155, 54, 144], dark);
     poly(g, [80, 117, 91, 112, 106, 145, 81, 155], darker);
-    g.lineStyle(2, 0x9ac4ef, .7); g.lineBetween(68, 122, 62, 142); g.lineBetween(89, 123, 96, 142);
+    g.lineStyle(2, appearance==='red-dress'?0xf29a91:appearance==='pink-dress'?0xffd4e5:0x9ac4ef, .7); g.lineBetween(68, 122, 62, 142); g.lineBetween(89, 123, 96, 142);
   }
   brick(g, 80, 101, 29, 19, dress ? 18 : 28, armor ? 0xd3dfe2 : color, armor ? 0x9db4be : dark, armor ? 0x7895a5 : darker, !dress);
   if (armor) {
@@ -369,19 +378,22 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
       brick(g, 80, 94, 11, 8, 13, 0xffd64b, 0xe9b936, 0xc99320);
       toyHead(g,80,68);
     }
-    else {
+    else if(shorts) {
+      brick(g,80,100,11,8,7,0xffd64b,0xe9b936,0xc99320);toyHead(g,80,78);
+    } else {
       // Éďa has a round head instead of the usual construction-brick head.
       g.fillStyle(0xd3a126); g.fillEllipse(80, 87, 30, 32);
       g.fillStyle(0xf5c93c); g.fillEllipse(81, 84, 28, 30);
       g.fillStyle(0xffdc58); g.fillEllipse(83, 81, 21, 21);
     }
-    g.fillStyle(0xf2da94); g.fillEllipse(80, 74 - lift, 31, 17);
-    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81].map((value, i) => i % 2 ? value - lift : value), 0xe8c578);
-    g.lineStyle(2, 0xffe6a3); g.lineBetween(72, 70 - lift, 81, 68 - lift); g.lineBetween(85, 70 - lift, 90, 73 - lift);
-    if (dress) {
-      poly(g, [65, 66, 70, 69, 69, 121, 61, 126, 62, 81], 0xf2d88e);
-      poly(g, [93, 66, 98, 71, 101, 120, 93, 125, 92, 86], 0xdabb73);
-      g.lineStyle(1.5, 0xffe6a3); g.lineBetween(65, 79, 65, 117); g.lineBetween(96, 77, 97, 116);
+    g.fillStyle(brownHair?hair:0xf2da94); g.fillEllipse(80, 74 - lift, 31, 17);
+    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81].map((value, i) => i % 2 ? value - lift : value), brownHair?hairDark:0xe8c578);
+    g.lineStyle(2, hairLight); g.lineBetween(72, 70 - lift, 81, 68 - lift); g.lineBetween(85, 70 - lift, 90, 73 - lift);
+    if (longHair) {
+      const offset=shorts?10:0;
+      poly(g, [65, 66, 70, 69, 69, 121, 61, 126, 62, 81].map((v,i)=>i%2?v+offset:v), brownHair?hair:0xf2d88e);
+      poly(g, [93, 66, 98, 71, 101, 120, 93, 125, 92, 86].map((v,i)=>i%2?v+offset:v), brownHair?hairDark:0xdabb73);
+      g.lineStyle(1.5, hairLight); g.lineBetween(65, 79+offset, 65, 117+offset); g.lineBetween(96, 77+offset, 97, 116+offset);
     }
     g.fillStyle(0x293d39); g.fillCircle(80, 86 - lift, 1.6); g.fillCircle(89, 85 - lift, 1.6);
     g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93 - lift, 88, 92 - lift);

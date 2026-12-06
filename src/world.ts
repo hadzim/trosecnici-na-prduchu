@@ -36,7 +36,7 @@ export const SPECIES: Record<Species, { name: string; icon: string; description:
   sheep: { name: 'Ovečka', icon: '🐑', description: 'Chundelatá obyvatelka ostrova. Zatím se jen klidně prochází a hledá tu nejšťavnatější trávu.', resource: 'Obyvatel ostrova · zvíře' },
   boar: { name: 'Divočák', icon: '🐗', description: 'Malý lesní průzkumník. Čmuchá kolem stromů a rád se schovává v zeleném podrostu.', resource: 'Obyvatel ostrova · zvíře' },
   deer: { name: 'Jelen', icon: '🦌', description: 'Opatrný jelen s větveným parožím. Nejlépe je mu mezi stromy a na otevřených pasekách.', resource: 'Obyvatel ostrova · zvíře' },
-  wreck: { name: 'Ztroskotaná loď', icon: '⛵', description: 'Moře vyplavilo loď na písečný břeh. Tady začíná příběh pěti trosečníků a jejich nové osady.', resource: 'Místo příběhu · první přistání' },
+  wreck: { name: 'Ztroskotaná loď', icon: '⛵', description: 'Moře vyplavilo loď na písečný břeh. Tady začíná příběh osmi trosečníků a jejich nové osady.', resource: 'Místo příběhu · první přistání' },
 };
 
 export function randomFrom(seed: number): () => number {

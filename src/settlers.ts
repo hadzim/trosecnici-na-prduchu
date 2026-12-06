@@ -7,7 +7,7 @@ export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'mine' | 'build' |
 export const CARRY_CAPACITY=2;
 export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
 export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
-export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress';
+export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress';
 export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0xe1d4b2, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
@@ -15,6 +15,9 @@ const SETTLER_PROFILES = [
   { name: 'Éďa', appearance: 'blond-shirt', color: 0x9b68cb, description: 'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.' },
   { name: 'Štěpa', appearance: 'armor', color: 0xa184c9, description: 'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.' },
   { name: 'Anička', appearance: 'blue-dress', color: 0x508ed4, description: 'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.' },
+  { name: 'Justýnka', appearance: 'brown-shorts', color: 0x63b69f, description: 'Odvážná průzkumnice, která v kraťasech přebrodí každý potůček. Do mapy si kreslí tajné stezky a vždycky najde cestu zpátky ke svačině.' },
+  { name: 'Mirunka', appearance: 'red-dress', color: 0xd95159, description: 'Veselá stavitelka s hlavou plnou nápadů. Její červené šaty jsou vidět už z dálky a každý nový domek prý potřebuje aspoň jedno tajné okénko.' },
+  { name: 'Lída', appearance: 'pink-dress', color: 0xe993bf, description: 'Pečlivá sběratelka mušlí a ostrovních pokladů. V růžových šatech hledá nejkrásnější místo pro zahrádku, kde jednou porostou jahody pro celou osadu.' },
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
 export function walkable(world: World, blocked: Set<string>, cell: Cell) {
@@ -48,12 +51,12 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
     const cells: Cell[] = [];
     for (const cell of candidates) {
       if (findPath(world, blocked, first, cell) !== null) cells.push(cell);
-      if (cells.length === 5) break;
+      if (cells.length === SETTLER_PROFILES.length) break;
     }
-    if (cells.length < 5) continue;
+    if (cells.length < SETTLER_PROFILES.length) continue;
     return SETTLER_PROFILES.map((profile, i) => ({ ...profile, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: [], path: [], health: 100 }));
   }
-  throw new Error('Na ostrově chybí místo pro pět trosečníků.');
+  throw new Error('Na ostrově chybí místo pro celou posádku.');
 }
 export function advanceSettler(person: Settler, delta: number) {
   if (person.health <= 0) { person.path = []; return; }
