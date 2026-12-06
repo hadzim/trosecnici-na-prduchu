@@ -1,7 +1,7 @@
 import { itemIcon, actionIcon, buildingIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
-import type { Settler, WorkAction } from './settlers';
+import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
 import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, type Building, type Settlement } from './settlement';
 import { isProtected } from './wildlife';
 import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
@@ -63,7 +63,7 @@ function setSidebar(open: boolean, nonModal = false) {
 $('#menu-toggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
 $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
-type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
+type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | {kind:'drop';index:number} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
 let view: View = { kind: 'none' };
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
@@ -102,6 +102,11 @@ function renderStorage(settlement: Settlement, id: string, title: string, kind?:
   if(!storage) return;
   const used=Object.values(storage.items).reduce((a,b)=>a+b,0);
   $('#context-content').innerHTML=`<section id="storage-detail"><h2 class="building-heading">${kind?buildingIcon(kind):''}${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span class="item-label">${itemIcon(k)}${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
+}
+function renderDrop(index:number) {
+  view={kind:'drop',index};
+  const pile=scene.deathSites[index];
+  $('#context-content').innerHTML=`<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${Math.round(pile.x)+1}, ${Math.round(pile.y)+1}]</p><div class="storage-items">${pile.items.filter(i=>i.quantity>0).map(i=>`<div><span class="item-label">${itemIcon(i.kind)}${ITEMS[i.kind]??i.kind}</span><strong>${i.quantity}</strong></div>`).join('')||'<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
 }
 function renderBuilding(building: Building) {
   const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id)]);
@@ -148,12 +153,14 @@ const { scene } = createGame(seed, {
     if(window.innerWidth<=760) setSidebar(true);
   },
   building: building => { renderBuilding(building); if(window.innerWidth<=760) setSidebar(true); },
+  drop:index=>{renderDrop(index);if(window.innerWidth<=760)setSidebar(true,true);},
   placement:kind=>{for(const button of document.querySelectorAll<HTMLElement>('[data-build-kind]'))button.setAttribute('aria-pressed',String(button.dataset.buildKind===kind));},
   message: message => toast(message),
   population: () => renderLayers(),
   activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
+    if(view.kind==='drop')renderDrop(view.index);
     if(view.kind==='build-menu')renderBuildMenu();
     if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
@@ -197,7 +204,7 @@ function renderPeople(people: Settler[], selected: string | null) {
 
   }
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) button.setAttribute('aria-pressed',String(button.dataset.action===(person.action??'move')));
-  $('#person-cargo').innerHTML = 'Náklad: ' + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
+  $('#person-cargo').innerHTML = `Náklad ${inventoryCount(person)}/${CARRY_CAPACITY}: ` + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
   $('#leave-house').hidden = !person.sheltered;
   $('#person-state').textContent = person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
   $('#person-health').textContent = `Zdraví ${person.health} / 100`;

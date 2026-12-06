@@ -81,3 +81,5 @@ Informace o mapě se otevírají kliknutím na název ostrova v horní liště. 
 Strážní věž podle dětské LEGO fotografie stojí 2 dřeva a 2 kameny. Hnědá dřevěná konstrukce, ochoz, zábradlí a žlutá vlajka; grafika hry se přibližuje skutečným LEGO dílkům a žlutým minifigurkám při zachování izometrie.
 
 Dům zabírá 2×2 políčka, sklad 3×3 políčka. Po výběru stavby v nabídce se při pohybu myši po mapě ukazuje celý půdorys, volné dlaždice zeleně a překážky červeně. Levým kliknutím se umístí parcela pouze na celý volný půdorys. Pravým tlačítkem nebo Escape se umisťování zruší. Postavy obcházejí celý půdorys a přicházejí k dostupnému okraji budovy.
+
+Každý kus zboží i nástroj musí být vidět: v rukou postavy, na zemi nebo u rozestavěné budovy. Pouze obsah skladu je schovaný. Strom po pokácení vytvoří 5 klád přímo na svém místě. Nosnost postavy je 2 kusy včetně nástrojů, tedy se sekerou unese už jen jednu kládu. Nosit předměty je samostatná akce: postava nejdřív vrátí nástroje do skladu nebo na zem a pak přenáší až dva kusy. Zásobování stavby ze skladu vyžaduje skutečnou cestu nosiče; dodaný materiál leží viditelně u parcely až do dokončení budovy.

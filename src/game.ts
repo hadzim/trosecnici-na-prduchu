@@ -1,4 +1,5 @@
 import { BuildingLabel } from './building-label';
+import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
@@ -21,6 +22,7 @@ export interface MapHooks {
   site: (x: number, y: number) => void;
   settlement: (settlement: Settlement) => void;
   building: (building: Building) => void;
+  drop: (index:number) => void;
   placement?: (kind:Building['kind']|null) => void;
 }
 
@@ -31,7 +33,9 @@ export class IslandScene extends Phaser.Scene {
   settlement!: Settlement;
   private buildingArt = new Map<string, Phaser.GameObjects.Graphics>();
   private buildingLabels = new Map<string, BuildingLabel>();
-  private dropArt!: Phaser.GameObjects.Graphics;
+  private groundItems=new Map<string,Phaser.GameObjects.Image>();
+  private heldItems=new Map<string,Phaser.GameObjects.Image[]>();
+  private groundSignature='';
   private placementPreview!: Phaser.GameObjects.Graphics;
   placementKind:Building['kind']|null=null;
   private placementPointer:{x:number;y:number}|null=null;
@@ -80,13 +84,13 @@ export class IslandScene extends Phaser.Scene {
 
   create() {
     createArt(this);
+    createItemArt(this);
     this.cameras.main.setBackgroundColor('#398c96');
     this.water = this.add.graphics().setDepth(-10001);
     this.terrain = this.add.graphics().setDepth(-10000);
     this.grid = this.add.graphics().setDepth(-9999).setVisible(false);
     this.selection = this.add.graphics().setDepth(10000);
     this.healthBars = this.add.graphics().setDepth(9997);
-    this.dropArt = this.add.graphics().setDepth(9996);
     this.placementPreview=this.add.graphics().setDepth(9994);
     this.setupInput();
     this.loadIsland(this.initialSeed);
@@ -107,6 +111,8 @@ export class IslandScene extends Phaser.Scene {
 
   loadIsland(seed: number) {
     this.startPlacement(null);
+    for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
+    for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
     for (const art of this.buildingArt.values()) art.destroy();
     for (const label of this.buildingLabels.values()) label.destroy();
     this.buildingArt.clear(); this.buildingLabels.clear();
@@ -138,6 +144,7 @@ export class IslandScene extends Phaser.Scene {
       createPersonTextures(this, person);
       const p = toWorld(person.x, person.y);
       this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
+      this.heldItems.set(person.id,Array.from({length:2},()=>this.add.image(p.x,p.y,'held-wood').setVisible(false)));
       this.nameLabels.set(person.id, this.add.text(p.x, p.y - 118, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
     }
     this.peopleSignature = ''; this.notifyPeople();
@@ -280,8 +287,10 @@ export class IslandScene extends Phaser.Scene {
         } else {
         const building = this.pickBuilding(pos.x,pos.y);
         const person = this.pickPerson(pos.x, pos.y);
+        const dropIndex=this.pickDrop(pos.x,pos.y);
         // Left click only inspects; commands use the right button.
         if (person) this.selectPerson(person.id);
+        else if(dropIndex!==null) {this.selectPerson(null);this.selectObject(null);this.hooks.drop(dropIndex);}
         else if (building) this.inspectBuilding(building);
         else {
           const object = this.pickObject(pos.x, pos.y);
@@ -314,6 +323,10 @@ export class IslandScene extends Phaser.Scene {
   private commandAt(x:number,y:number) {
     const person=this.selectedPerson;
     if(!person) return;
+    const loose=this.pickDrop(x,y);
+    if(loose!==null) {
+      this.settlement.targetDrop(person,loose);this.notifyPeople();return;
+    }
     const object=this.pickObject(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
     const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':object?.category==='animals'?'hunt':undefined;
@@ -324,13 +337,10 @@ export class IslandScene extends Phaser.Scene {
       this.hooks.message('Šelmy zatím nelze lovit.');
     } else {
       const building=this.pickBuilding(x,y);
-      const dropIndex=this.deathSites.findIndex(d=>d.items.length && Math.hypot(d.x-tile.x,d.y-tile.y)<1);
       if(building && building.progress<1) {
         this.setAction('build');this.settlement.targetBuilding(person,building);
       } else if(building?.kind==='house') {
         if(!this.settlement.enter(person,building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
-      } else if(dropIndex>=0) {
-        this.setAction('move');this.settlement.assign(person,'loot',String(dropIndex),this.deathSites[dropIndex]);
       } else this.movePerson(tile.x,tile.y);
     }
     this.notifyPeople();
@@ -493,11 +503,66 @@ export class IslandScene extends Phaser.Scene {
     for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
       const sprite = this.peopleSprites.get(person.id)!;
       if (person.health <= 0 || person.sheltered || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
+      if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
       if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, sprite.texture.key) ?? 0) > 100) return person;
     }
     return null;
+  }
+  private imageHit(image:Phaser.GameObjects.Image,x:number,y:number) {
+    if(!image.visible||!image.getBounds().contains(x,y))return false;
+    const local=image.getWorldTransformMatrix().applyInverse(x,y);
+    let px=Math.floor(local.x+image.displayOriginX),py=Math.floor(local.y+image.displayOriginY);
+    if(px<0||py<0||px>=image.width||py>=image.height)return false;
+    if(image.flipX)px=image.width-1-px;
+    return (this.textures.getPixelAlpha(px,py,image.texture.key)??0)>100;
+  }
+  private pickDrop(x:number,y:number) {
+    const pos=this.cameras.main.getWorldPoint(x,y);
+    for(const image of [...this.groundItems.values()].sort((a,b)=>b.depth-a.depth)) {
+      if(image.getData('dropIndex')!==undefined&&this.imageHit(image,pos.x,pos.y))return image.getData('dropIndex') as number;
+    }
+    return null;
+  }
+  private syncGroundItems() {
+    const signature=JSON.stringify([this.deathSites,this.settlement.buildings.map(b=>[b.id,b.progress>=1,b.materials])]);
+    if(signature===this.groundSignature)return;
+    this.groundSignature=signature;
+    const used=new Set<string>(),groups=new Map<string,{key:string;kind:string;dropIndex?:number;x:number;y:number}[]>();
+    this.deathSites.forEach((pile,index)=>{
+      const key=`${Math.round(pile.x)},${Math.round(pile.y)}`;
+      const pieces=groups.get(key)??[];
+      for(const item of pile.items)for(let n=0;n<item.quantity;n++)pieces.push({key:`drop-${index}-${item.kind}-${n}`,kind:item.kind,dropIndex:index,x:pile.x,y:pile.y});
+      groups.set(key,pieces);
+    });
+    for(const building of this.settlement.buildings)if(building.progress<1) {
+      const size=FOOTPRINTS[building.kind],pieces:{key:string;kind:string;x:number;y:number}[]=[];
+      for(const [kind,quantity] of Object.entries(building.materials))for(let n=0;n<quantity;n++)pieces.push({key:`site-${building.id}-${kind}-${n}`,kind,x:building.x+(size-1)/2,y:building.y+(size-1)/2});
+      groups.set(`site-${building.id}`,pieces);
+    }
+    for(const [group,pieces] of groups)pieces.forEach((piece,index)=>{
+      const p=toWorld(piece.x,piece.y),columns=Math.min(3,pieces.length),row=Math.floor(index/columns),column=index%columns;
+      const x=p.x+(column-(columns-1)/2)*27+(row%2?7:0),y=p.y+row*20+(group.startsWith('site-')?FOOTPRINTS[this.settlement.buildings.find(b=>group===`site-${b.id}`)!.kind]*17:0);
+      let image=this.groundItems.get(piece.key);
+      if(!image){image=this.add.image(x,y,`item-${ITEM_KINDS.includes(piece.kind)?piece.kind:'wood'}`).setOrigin(.5,1).setScale(.7);this.groundItems.set(piece.key,image);}
+      image.setPosition(x,y).setDepth(y+.3);if(piece.dropIndex!==undefined)image.setData('dropIndex',piece.dropIndex);
+      used.add(piece.key);
+    });
+    for(const [key,image] of this.groundItems)if(!used.has(key)){image.destroy();this.groundItems.delete(key);}
+  }
+  private syncHeldItems(person:Settler,time:number) {
+    const body=this.peopleSprites.get(person.id)!,p=toWorld(person.x,person.y),pieces=person.inventory.flatMap(item=>Array.from({length:item.quantity},()=>item.kind)).slice(0,2);
+    // Keep a single tool in the right hand and cargo in the other one.
+    pieces.sort((a,b)=>Number(isToolItem(a))-Number(isToolItem(b)));
+    const images=this.heldItems.get(person.id)!,working=!!this.settlement.jobs.get(person.id)?.working&&!person.path.length;
+    images.forEach((image,index)=>{
+      const kind=pieces[index];image.setVisible(!!kind&&!person.sheltered&&person.health>0);if(!kind)return;
+      const tool=isToolItem(kind),side=pieces.length===1?1:index===0?-1:1,flip=(side<0)!==body.flipX;
+      image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,tool ? .75 : .6).setScale(tool?1:.7);
+      image.setPosition(p.x+side*(body.flipX?-20:20),body.y-47).setDepth(p.y+.2+index*.01).setFlipX(flip);
+      image.setRotation(tool&&working?(flip?-1:1)*(-.65+(Math.sin(time/100)+1)*.7):0);
+    });
   }
 
   private drawMinimapBase() {
@@ -565,9 +630,10 @@ export class IslandScene extends Phaser.Scene {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
-      sprite.setTexture(personTexture(person,!!this.settlement.jobs.get(person.id)?.working&&!person.path.length&&person.health>0,_time)).setVisible(!person.sheltered);
+      sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
+      this.syncHeldItems(person,_time);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
       else if (person.health < 100 || this.selectedPerson?.id === person.id) {
@@ -575,6 +641,7 @@ export class IslandScene extends Phaser.Scene {
         this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111, 36 * person.health / 100, 3);
       }
     }
+    this.syncGroundItems();
     this.notifyPeople();
     this.drawPlacement();
     if (this.selectedPerson) this.drawSelection();
@@ -685,8 +752,7 @@ export class IslandScene extends Phaser.Scene {
       }
 
     }
-    this.dropArt.clear();
-    for (const drop of this.deathSites) if (drop.items.length) { const p = toWorld(drop.x, drop.y); this.dropArt.fillStyle(0xe4bc67); this.dropArt.fillRect(p.x-10,p.y-15,20,16); this.dropArt.lineStyle(2,0x876439); this.dropArt.strokeRect(p.x-10,p.y-15,20,16); }
+    this.syncGroundItems();
   }
 }
 

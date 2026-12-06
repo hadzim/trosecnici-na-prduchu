@@ -14,6 +14,7 @@ const actionPaths:Record<string,string>={
   chop:axe,stone:pickaxe,mine:ore('#e8c34f'),
   hunt:'<path d="M6 4Q22 12 6 21L10 12Z" fill="none" stroke="#d3aa6c" stroke-width="2"/><path d="M3 12h18m-4-3 4 3-4 3" fill="none" stroke="#e8eccc" stroke-width="2"/>',
   build:hammer,
+  carry:'<path d="m6 8 6-3 6 3-6 3Z" fill="#e3bd78"/><path d="m6 8 6 3v9l-6-3Z" fill="#ae8051"/><path d="m12 11 6-3v9l-6 3Z" fill="#c79c60"/><path d="M3 11v7l5 4m13-11v7l-5 4" fill="none" stroke="#e9d999" stroke-width="2.5"/>',
   auto:'<path d="m12 2 2.5 6 6.5 1-5 4 1.5 7-5.5-3.5L6 20l1-7-5-4 7-1Z" fill="#e8cb68" stroke="#fff0ad"/>',
 };
 function svg(path:string) {return `<svg class="game-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${path}</svg>`;}

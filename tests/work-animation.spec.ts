@@ -25,26 +25,25 @@ test('stavitel čeká na kladivo a po vyzvednutí dostaví zvolenou parcelu',asy
   expect(result.progress).toBe(1);expect(result.near).toBe(0);expect(result.active).toBe(true);expect(result.toolSeen).toBe(true);expect(result.hammerCount).toBe(1);
 });
 
-test('práce mění snímky nástroje, náklad je vidět až do vyložení',async({page})=>{
+test('nástroje se při práci pohybují a každý nesený kus má vlastní obrázek',async({page})=>{
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
-  const result=await page.evaluate(async()=>{
-    const {personTexture}=await import('/src/art.ts' as string),s=(window as any).prduch,p=structuredClone(s.people[0]);
-    const issues:string[]=[];
+  const result=await page.evaluate(()=>{
+    const s=(window as any).prduch,p=s.people[0];s.scene.pause();const issues:string[]=[];
     for(const [action,tool] of [['chop','axe'],['mine','pickaxe'],['build','hammer']]){
-      p.action=action;p.inventory=[{kind:tool,quantity:1}];
-      const idle=personTexture(p,false,150),frames=[0,150,300,450].map(t=>personTexture(p,true,t));
-      if(new Set(frames).size!==4||frames.includes(idle))issues.push('chybí animace '+tool);
-      for(const key of [idle,...frames])if(!s.textures.exists(key))issues.push('chybí textura '+key);
-      // The four rendered images must actually differ, not just their names.
-      if(new Set(frames.map(key=>s.textures.getBase64(key))).size!==4)issues.push('stejné snímky '+tool);
+      p.action=action;p.inventory=[{kind:tool,quantity:1}];p.path=[];
+      s.settlement.jobs.set(p.id,{kind:action==='build'?'build':'resource',target:'test',working:true});
+      const angles=[0,150,300,450].map(time=>{s.syncHeldItems(p,time);return s.heldItems.get(p.id).find((i:any)=>i.visible).rotation;});
+      if(new Set(angles).size!==4)issues.push('missing swing '+tool);
+      s.settlement.jobs.get(p.id).working=false;s.syncHeldItems(p,500);
+      if(s.heldItems.get(p.id).find((i:any)=>i.visible).rotation!==0)issues.push('swing while idle '+tool);
     }
-    p.action='chop';p.inventory=[{kind:'axe',quantity:1},{kind:'wood',quantity:5}];
-    const carried=personTexture(p,false,0);
-    p.inventory=p.inventory.filter((i:any)=>i.kind==='axe');const unloaded=personTexture(p,false,0);
-    p.action='build';const returningTool=personTexture(p,false,0);
-    return{issues,carried,unloaded,returningTool};
+    const visible=()=>s.heldItems.get(p.id).filter((i:any)=>i.visible).map((i:any)=>i.texture.key);
+    p.inventory=[{kind:'axe',quantity:1},{kind:'wood',quantity:1}];s.syncHeldItems(p,0);const mixed=visible();
+    p.inventory=[{kind:'wood',quantity:2}];s.syncHeldItems(p,0);const twoLogs=visible();
+    p.inventory=[];s.syncHeldItems(p,0);const unloaded=visible();
+    return{issues,mixed,twoLogs,unloaded};
   });
-  expect(result.issues).toEqual([]);expect(result.carried).toBe('settler-0-carry-wood');expect(result.unloaded).toBe('settler-0-axe');
-  expect(result.returningTool).toBe('settler-0-axe');
+  expect(result.issues).toEqual([]);expect(result.mixed).toEqual(['held-wood','held-axe']);
+  expect(result.twoLogs).toEqual(['held-wood','held-wood']);expect(result.unloaded).toEqual([]);
 });

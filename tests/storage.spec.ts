@@ -13,7 +13,7 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
     const tiles=Array.from({length:196},(_,i)=>({x:i%14,y:Math.floor(i/14),terrain:'grass',variant:0}));
     const world={seed:1,objects,tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<14&&y<14?tiles[y*14+x]:undefined};
     const blocked=new Set<string>(objects.map(o=>`${o.x},${o.y}`));
-    const sim=new Settlement(world,people,blocked,[]);
+    const drops:any[]=[];const sim=new Settlement(world,people,blocked,drops);
     const errors:string[]=[];
     const run=(seconds:number)=>{for(let i=0;i<seconds*10;i++){sim.update(.1);people.forEach((p:any)=>advanceSettler(p,.1));if(sim.storages.some((s:any)=>(Object.values(s.items) as number[]).reduce((a,b)=>a+b,0)>s.capacity))errors.push('přeplněný sklad');}};
     if(sim.storages[0].capacity!==5||sim.stock.axe!==1||sim.stock.pickaxe!==1||sim.stock.hammer!==1)errors.push('počáteční vrak');
@@ -23,10 +23,10 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
     sim.setAction(people[0],'auto');run(240);
     if(warehouse.progress!==1||sim.storages.filter((s:any)=>s.capacity===50).length!==1)errors.push('automatika nezvládla první sklad');
     if(warehouse.materials.wood!==3||warehouse.materials.stone!==2)errors.push('cena skladu');
-    const total=(kind:string)=>(sim.stock[kind]??0)+people.reduce((n:number,p:any)=>n+p.inventory.filter((i:any)=>i.kind===kind).reduce((a:number,b:any)=>a+b.quantity,0),0);
+    const total=(kind:string)=>(sim.stock[kind]??0)+drops.flatMap(d=>d.items).filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0)+people.reduce((n:number,p:any)=>n+p.inventory.filter((i:any)=>i.kind===kind).reduce((a:number,b:any)=>a+b.quantity,0),0);
     if(total('axe')!==1||total('pickaxe')!==1||total('hammer')!==1)errors.push('duplikace nástroje');
     const house=sim.place('house',10,8);
-    sim.setAction(people[0],'build');run(50);
+    sim.setAction(people[0],'build');run(150);
     if(house.progress!==1||house.materials.wood!==2||house.materials.stone!==1)errors.push('cena domu');
     return errors;
   });

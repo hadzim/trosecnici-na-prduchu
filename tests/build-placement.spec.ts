@@ -4,7 +4,7 @@ test('celý půdorys kontroluje překážky a postavy přicházejí k okraji bud
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
   const result=await page.evaluate(async()=>{
-    const {Settlement,footprint}=await import('/src/settlement.ts' as string),{findPath}=await import('/src/settlers.ts' as string);
+    const {Settlement,footprint}=await import('/src/settlement.ts' as string),{findPath,advanceSettler}=await import('/src/settlers.ts' as string);
     const p=structuredClone((window as any).prduch.people[0]);Object.assign(p,{x:8,y:6,path:[],inventory:[{kind:'hammer',quantity:1}],action:'build'});
     const world={objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<16?{x,y,terrain:'grass'}:undefined};
     const blocked=new Set(['1,1']),sim=new Settlement(world,[p],blocked,[]);
@@ -18,8 +18,8 @@ test('celý půdorys kontroluje překážky a postavy přicházejí k okraji bud
     sim.storages[0].capacity=50;sim.storages[0].items={wood:3,stone:2};
     // The person is next to the far edge, not next to the anchor at [5,5].
     sim.targetBuilding(p,warehouse);
-    for(let i=0;i<150;i++)sim.update(.1);
-    sim.setAction(p,'move');p.inventory.push({kind:'gold',quantity:2});
+    for(let i=0;i<1400&&warehouse.progress<1;i++){sim.update(.1);advanceSettler(p,.1);}
+    sim.setAction(p,'move');p.x=8;p.y=6;p.path=[];p.inventory.push({kind:'gold',quantity:1});
     for(let i=0;i<40;i++)sim.update(.1);
     const stored=sim.storages.find((s:any)=>s.id===warehouse.id)?.items.gold;
     const house=sim.place('house',10,5);house.progress=1;p.x=12;p.y=5;p.path=[];
@@ -28,7 +28,7 @@ test('celý půdorys kontroluje překážky a postavy přicházejí k okraji bud
   });
   expect(result.collision).toBeNull();expect(result.routeCollision).toBe(false);expect(result.edge).toBe(false);
   expect(result.blockedAll).toBe(true);expect(result.insidePath).toBeNull();expect(result.overlap).toBeNull();
-  expect(result.progress).toBe(1);expect(result.stored).toBe(2);expect(result.enter).toBe(true);expect(result.sheltered).toBe(result.houseId);
+  expect(result.progress).toBe(1);expect(result.stored).toBe(1);expect(result.enter).toBe(true);expect(result.sheltered).toBe(result.houseId);
 });
 
 for(const mobile of [false,true])test(`stavba se vybírá ikonou a umísťuje s náhledem (${mobile?'mobil':'počítač'})`,async({browser})=>{

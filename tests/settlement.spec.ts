@@ -30,7 +30,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const warehouse = sim.place('warehouse',3,6);
     if (!warehouse || sim.place('house',3,6) || sim.place('house',5,2)) errors.push('neplatná parcela');
     run(15); if (warehouse.progress !== 0) errors.push('stavba bez dělníka');
-    sim.setAction(people[0],'auto'); run(50);
+    sim.setAction(people[0],'auto'); run(130);
     if (warehouse.progress !== 1 || !Object.values(sim.stock).some((n:any)=>n>0)) errors.push('automatika nepostavila sklad a neuložila náklad');
     sim.setAction(people[0],'move');
     for (const [action,id,item] of [['stone','stone','stone'],['mine','iron','iron'],['hunt','sheep','meat']]) {
@@ -38,12 +38,12 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
       if (!target) continue; // Automatika již může surovinu získat.
       sim.setAction(people[0],action);
       sim.target(people[0],target); // Worker first visits storage for the required tool.
-      run(40);
+      run(100);
       if ((sim.stock[item]??0) < 3 || world.objects.some((o:any)=>o.id===id)) errors.push(`neuložená surovina ${item}: ${JSON.stringify({stock:sim.stock,person:people[0],job:sim.jobs.get(people[0].id)})}`);
     }
     sim.setAction(people[0],'hunt');
     if (sim.target(people[0],world.objects.find((o:any)=>o.id==='wolf'))) errors.push('lze lovit šelmu');
-    sim.setAction(people[0],'move');
+    sim.setAction(people[0],'carry');
     if (!sim.assign(people[0],'loot','0',drops[0])) errors.push('nelze vyzvednout předměty');
     run(20);
     sim.setAction(people[0],'auto'); run(30);
@@ -52,7 +52,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const house = sim.place('house',10,8);
     sim.storages[0].items.wood=(sim.storages[0].items.wood??0)+2;
     sim.storages[0].items.stone=(sim.storages[0].items.stone??0)+1;
-    sim.setAction(people[0],'build'); run(35);
+    sim.setAction(people[0],'build'); run(150);
     if (house.progress !== 1) errors.push('dům nedokončen');
     people.forEach((p:any)=>sim.setAction(p,'move'));
     if (!sim.enter(people[0],house) || !sim.enter(people[1],house) || sim.enter(people[2],house)) errors.push('kapacita domu');
@@ -63,7 +63,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   });
   expect(errors).toEqual([]);
   await selectOnMap(page);
-  await expect(page.locator('[data-action]')).toHaveCount(7);
+  await expect(page.locator('[data-action]')).toHaveCount(8);
   await page.locator('[data-action=build]').click();
   await page.locator('#build-menu-button').click();
   await page.locator('[data-build-kind=warehouse]').click();

@@ -3,7 +3,10 @@ import type { World } from './world';
 export interface Cell { x: number; y: number }
 export interface InventoryItem { kind: string; quantity: number }
 export interface DeathSite extends Cell { ownerId: string; items: InventoryItem[] }
-export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'mine' | 'build' | 'auto';
+export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'mine' | 'build' | 'carry' | 'auto';
+export const CARRY_CAPACITY=2;
+export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
+export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress';
 export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
