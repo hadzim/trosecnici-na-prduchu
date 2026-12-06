@@ -92,7 +92,7 @@ test('levé tlačítko prohlíží hromádku a pravé zadá nošení s vrácení
   });
   await page.mouse.click(point.x,point.y);await expect(page.locator('#ground-detail')).toContainText('Dřevo');
   await expect(page.locator('#ground-detail strong')).toHaveText('5');
-  await page.evaluate(()=>{const s=(window as any).prduch;s.people[0].inventory=[{kind:'axe',quantity:1}];s.selectPerson(s.people[0].id);});
+  await page.evaluate(()=>{const s=(window as any).prduch;s.settlement.storages[0].items.axe--;s.people[0].inventory=[{kind:'axe',quantity:1}];s.selectPerson(s.people[0].id);});
   await page.mouse.click(point.x,point.y,{button:'right'});
   const command=await page.evaluate(()=>{const s=(window as any).prduch,p=s.people[0],job=s.settlement.jobs.get(p.id);return{selected:s.selectedPerson?.id,action:p.action,kind:job.kind,onlyTools:job.onlyTools};});
   expect(command).toEqual({selected:'settler-0',action:'carry',kind:'deposit',onlyTools:true});

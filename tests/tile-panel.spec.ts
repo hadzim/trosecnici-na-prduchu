@@ -1,5 +1,47 @@
 import { expect,test,type Page } from '@playwright/test';
 
+test('kliknutí vedle předmětů ukáže součet za políčko a odnášení aktualizuje otevřený panel',async({page})=>{
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
+  const tile=await page.evaluate(async()=>{
+    const s=(window as any).prduch,{toWorld}=await import('/src/world.ts' as string);
+    s.setMotion(true);
+    const t=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y,'warehouse'));
+    s.deathSites.push(
+      {ownerId:'tree',x:t.x,y:t.y,items:[{kind:'wood',quantity:4}]},
+      {ownerId:'tools',x:t.x+.1,y:t.y,items:[{kind:'stone',quantity:2},{kind:'axe',quantity:1},{kind:'wood',quantity:1}]},
+      {ownerId:'neighbour',x:t.x+1,y:t.y,items:[{kind:'wood',quantity:9}]},
+    );
+    s.syncGroundItems();
+    const p=toWorld(t.x,t.y),c=s.cameras.main;
+    c.setZoom(2).centerOn(p.x,p.y-40);
+    return{x:t.x,y:t.y};
+  });
+  await page.waitForTimeout(100);
+  const point=await page.evaluate(async t=>{
+    const s=(window as any).prduch,{toWorld,toTile}=await import('/src/world.ts' as string);
+    const p=toWorld(t.x,t.y),c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();
+    for(let dy=-16;dy<=16;dy+=3)for(let dx=-35;dx<=35;dx+=3){
+      const tile=toTile(p.x+dx,p.y+dy);if(tile.x!==t.x||tile.y!==t.y)continue;
+      const x=c.width/2+(p.x+dx-c.scrollX-c.width/2)*c.zoom,y=c.height/2+(p.y+dy-c.scrollY-c.height/2)*c.zoom;
+      if(s.pickDrop(x,y)===null&&!s.pickObject(x,y)&&!s.pickPerson(x,y))return{x:x+r.x,y:y+r.y};
+    }
+    throw Error('Není vidět samotné políčko vedle předmětů');
+  },tile);
+  await page.mouse.click(point.x,point.y);
+  const detail=page.locator('#tile-detail #ground-detail'),row=(name:string)=>detail.locator('.storage-items > div').filter({hasText:name}).locator('strong');
+  await expect(detail).toBeVisible();
+  await expect(row('Dřevo')).toHaveText('5');
+  await expect(row('Kámen')).toHaveText('2');
+  await expect(row('Sekera')).toHaveText('1');
+  await expect(detail.locator('svg')).toHaveCount(3);
+  await page.evaluate(()=>{const s=(window as any).prduch;s.deathSites[0].items[0].quantity=1;s.deathSites[1].items=[{kind:'stone',quantity:1},{kind:'wood',quantity:1}];});
+  await expect(row('Dřevo')).toHaveText('2');await expect(row('Kámen')).toHaveText('1');await expect(detail).not.toContainText('Sekera');
+  await page.evaluate(()=>{const s=(window as any).prduch;s.deathSites[0].items=[];s.deathSites[1].items=[];});
+  await expect(detail).toContainText('Na zemi nic neleží.');
+  await expect(detail.locator('.storage-items > div')).toHaveCount(0);
+});
+
 async function clickFreeTile(page:Page) {
   // Use real pointer input and find exposed ground, not a tree canopy or a HUD control.
   const point=await page.evaluate(()=>{

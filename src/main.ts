@@ -104,10 +104,22 @@ function renderStorage(settlement: Settlement, id: string, title: string, kind?:
   const used=Object.values(storage.items).reduce((a,b)=>a+b,0);
   $('#context-content').innerHTML=`<section id="storage-detail"><h2 class="building-heading">${kind?buildingIcon(kind):''}${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p><h3>Obsah skladiště</h3><div class="storage-items">${Object.entries(storage.items).filter(([,n])=>n>0).map(([k,n])=>`<div><span class="item-label">${itemIcon(k)}${ITEMS[k]??k}</span><strong>${n}</strong></div>`).join('') || '<p>Skladiště je prázdné.</p>'}</div></section>`;
 }
+function groundItemsAt(x:number,y:number) {
+  const items:Record<string,number>={};
+  for(const pile of scene.deathSites)if(Math.round(pile.x)===x&&Math.round(pile.y)===y) {
+    for(const item of pile.items)if(item.quantity>0)items[item.kind]=(items[item.kind]??0)+item.quantity;
+  }
+  return items;
+}
+function groundItemRows(items:Record<string,number>) {
+  return Object.entries(items).map(([kind,quantity])=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]??kind}</span><strong>${quantity}</strong></div>`).join('');
+}
 function renderDrop(index:number) {
   view={kind:'drop',index};
   const pile=scene.deathSites[index];
-  $('#context-content').innerHTML=`<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${Math.round(pile.x)+1}, ${Math.round(pile.y)+1}]</p><div class="storage-items">${pile.items.filter(i=>i.quantity>0).map(i=>`<div><span class="item-label">${itemIcon(i.kind)}${ITEMS[i.kind]??i.kind}</span><strong>${i.quantity}</strong></div>`).join('')||'<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
+  if(!pile){emptyPanel();return;}
+  const x=Math.round(pile.x),y=Math.round(pile.y);
+  $('#context-content').innerHTML=`<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${x+1}, ${y+1}]</p><div class="storage-items">${groundItemRows(groundItemsAt(x,y))||'<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
 }
 function renderBuilding(building: Building) {
   const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id)]);
@@ -124,10 +136,11 @@ function renderBuilding(building: Building) {
 
 function renderTile(x:number,y:number) {
   const tile=world.tileAt(x,y);
-  const stamp=JSON.stringify([x,y,tile?.terrain,scene.selectedPerson?.id]);
+  const items=groundItemsAt(x,y);
+  const stamp=JSON.stringify([x,y,tile?.terrain,scene.selectedPerson?.id,items]);
   if(view.kind==='tile'&&document.querySelector<HTMLElement>('#tile-detail')?.dataset.stamp===stamp)return;
   view={kind:'tile',x,y};
-  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><p class="section-hint">Stavby vybereš ikonou kladiva nad levým menu.</p>${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
+  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><section id="ground-detail"><h3>Předměty na zemi</h3><div class="storage-items">${groundItemRows(items)||'<p>Na zemi nic neleží.</p>'}</div></section><p class="section-hint">Stavby vybereš ikonou kladiva nad levým menu.</p>${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
   $('#tile-detail').dataset.stamp=stamp;
 }
 function renderBuildMenu() {

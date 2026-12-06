@@ -20,6 +20,7 @@ Kliknutím na název **OSTROV PRDUCH** v horní liště otevřete v levém panel
 - Šipky nebo WASD: posun. Home nebo domeček: celý ostrov. + / −: přiblížení.
 - Přehledová mapka: kliknutím přesunete pohled.
 - Levý panel: informace pouze o objektu vybraném na mapě.
+- Kliknutí na samotné políčko ukáže i všechny volné předměty na jeho zemi, s ikonkami a počty. Hromádky na stejném políčku se sčítají a přehled se aktualizuje při odnášení; není potřeba trefit konkrétní kládu nebo kámen.
 - Mřížka: zobrazení políček. Pauza: zastavení zvířat a vln.
 - „Objevit jiný ostrov“: jiná mapa. Tlačítko Zpět v prohlížeči vrátí předchozí mapu.
 
