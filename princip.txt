@@ -85,3 +85,5 @@ Dům zabírá 2×2 políčka, sklad 3×3 políčka. Po výběru stavby v nabídc
 Každý kus zboží i nástroj musí být vidět: v rukou postavy, na zemi nebo u rozestavěné budovy. Pouze obsah skladu je schovaný. Strom po pokácení vytvoří 5 klád přímo na svém místě. Nosnost postavy je 2 kusy včetně nástrojů, tedy se sekerou unese už jen jednu kládu. Nosit předměty je samostatná akce: postava nejdřív vrátí nástroje do skladu nebo na zem a pak přenáší až dva kusy. Zásobování stavby ze skladu vyžaduje skutečnou cestu nosiče; dodaný materiál leží viditelně u parcely až do dokončení budovy.
 
 Posádka má osm postav. Nově Justýnka: dlouhé hnědé vlasy, triko a kraťasy; Mirunka: krátké hnědé vlasy a červené šaty; Lída: dlouhé světlé vlasy a růžové šaty. Všechny mají vlastní krátké povídání a stejné možnosti ovládání jako ostatní.
+
+Šelma po snědení zvířete spí 2 minuty, leží s bublinou Zzzz a neloví ani neútočí. Každý druh šelmy začíná párem samce a samice. Běžná zvířata i šelmy mohou při setkání dospělého samce a samice stejného druhu mít jedno mládě za 5 minut. Mládě je malé, za další 2 minuty doroste a malé šelmy zatím neloví. Pauza zastaví také spánek, plození mláďat a jejich růst.

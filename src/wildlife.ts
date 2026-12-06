@@ -1,21 +1,26 @@
 import { findPath, walkable, type Cell, type Settler } from './settlers';
-import { randomFrom, type PredatorKind, type World, type WorldObject } from './world';
+import { randomFrom, ANIMAL_ADULT_AGE, type PredatorKind, type World, type WorldObject } from './world';
 
 export const GROUP_RADIUS = 3;
+export const PREDATOR_SLEEP_SECONDS=120;
+export const BREEDING_INTERVAL_SECONDS=300;
+export const isJuvenile=(object:WorldObject)=>(object.age??ANIMAL_ADULT_AGE)<ANIMAL_ADULT_AGE;
 export function isProtected(person: Settler, people: Settler[]) {
   return person.health > 0 && (!!person.sheltered || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
 }
 export interface WildlifeAgent {
   object: WorldObject;
   path: Cell[];
-  state: 'wandering' | 'hunting' | 'attacking' | 'eating' | 'fleeing';
+  state: 'wandering' | 'hunting' | 'attacking' | 'eating' | 'sleeping' | 'fleeing' | 'seeking-mate';
   targetId: string | null;
   cooldown: number;
   think: number;
   eating: number;
+  sleeping:number;
+  breedingCooldown:number;
   random: () => number;
 }
-export interface WildlifeEvent { type: 'eaten' | 'hit' | 'died'; hunter: WorldObject; victimId: string }
+export type WildlifeEvent = { type: 'eaten' | 'hit' | 'died'; hunter: WorldObject; victimId: string } | {type:'born';baby:WorldObject};
 const SPEED: Record<PredatorKind, number> = { wolf: 2.2, bear: 1.3, tiger: 2.6, jaguar: 2.5 };
 const DAMAGE: Record<PredatorKind, number> = { wolf: 18, bear: 28, tiger: 22, jaguar: 20 };
 const distance = (a: Cell, b: Cell) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -23,11 +28,18 @@ const rounded = (cell: Cell): Cell => ({ x: Math.round(cell.x), y: Math.round(ce
 
 export class WildlifeSimulation {
   agents: WildlifeAgent[];
+  private birthSerial=0;
   constructor(private world: World, private people: Settler[], private blocked: Set<string>) {
+    const counts=new Map<string,number>();
     this.agents = world.objects.filter(o => o.category === 'animals' || o.category === 'predators').map((object, i) => {
-      object.health = object.category === 'predators' ? 100 : 40;
-      return { object, path: [], state: 'wandering', targetId: null, cooldown: 0, think: 1 + i % 4, eating: 0, random: randomFrom(world.seed + i * 371) };
+      const count=counts.get(object.kind)??0;counts.set(object.kind,count+1);
+      object.sex??=count%2?'female':'male';object.age??=ANIMAL_ADULT_AGE;
+      return this.makeAgent(object,i);
     });
+  }
+  private makeAgent(object:WorldObject,index:number):WildlifeAgent {
+    object.health??=object.category==='predators'?100:40;
+    return {object,path:[],state:'wandering',targetId:null,cooldown:0,think:1+index%4,eating:0,sleeping:0,breedingCooldown:BREEDING_INTERVAL_SECONDS,random:randomFrom(this.world.seed+index*371)};
   }
 
   update(dt: number): WildlifeEvent[] {
@@ -39,13 +51,24 @@ export class WildlifeSimulation {
       if (distance(cell, person) <= 2.5) dangerousGround.add(`${cell.x},${cell.y}`);
     }
     const livePrey = this.agents.filter(agent => agent.object.category === 'animals' && agent.object.health! > 0);
-    const hunters = this.agents.filter(agent => agent.object.category === 'predators');
+    const hunters = this.agents.filter(agent => agent.object.category === 'predators'&&!isJuvenile(agent.object)&&agent.sleeping<=0&&agent.eating<=0);
     for (const agent of this.agents) {
       const object = agent.object, predator = object.category === 'predators';
       if (object.health! <= 0) continue;
-      agent.cooldown -= dt; agent.think -= dt; agent.eating = Math.max(0, agent.eating - dt);
-      if (agent.eating > 0) continue;
-      if (agent.state === 'eating') { agent.state = 'wandering'; agent.think = 0; }
+      const wasJuvenile=isJuvenile(object);
+      object.age=Math.min(ANIMAL_ADULT_AGE,(object.age??ANIMAL_ADULT_AGE)+dt);
+      if(!wasJuvenile)agent.breedingCooldown=Math.max(0,agent.breedingCooldown-dt);
+      agent.cooldown -= dt; agent.think -= dt;
+      if(agent.eating>0) {
+        agent.eating=Math.max(0,agent.eating-dt);
+        if(agent.eating===0){agent.state='sleeping';agent.sleeping=PREDATOR_SLEEP_SECONDS;agent.path=[];agent.targetId=null;}
+        continue;
+      }
+      if(agent.sleeping>0) {
+        agent.sleeping=Math.max(0,agent.sleeping-dt);
+        if(agent.sleeping>0)continue;
+        agent.state='wandering';agent.think=0;
+      }
       const personTarget = this.people.find(person => person.id === agent.targetId);
       if (personTarget && (personTarget.health <= 0 || isProtected(personTarget, this.people))) {
         agent.targetId = null; agent.think = 0; agent.state = 'wandering';
@@ -62,14 +85,14 @@ export class WildlifeSimulation {
       }
       if (agent.path.length) {
         const next = agent.path[0], dx = next.x - object.x, dy = next.y - object.y, length = Math.hypot(dx, dy);
-        const speed = predator ? SPEED[object.kind as PredatorKind] : agent.state === 'fleeing' ? 1.9 : .4;
+        const speed = predator&&!isJuvenile(object) ? SPEED[object.kind as PredatorKind] : agent.state === 'fleeing' ? 1.9 : isJuvenile(object) ? .65 : .4;
         const step = dt * speed;
         if (length <= step) { object.x = next.x; object.y = next.y; agent.path.shift(); }
         else { object.x += dx / length * step; object.y += dy / length * step; }
       }
       // Replan at tile boundaries so a chase cannot cut through a rock or across water.
       if (!Number.isInteger(object.x) || !Number.isInteger(object.y)) continue;
-      if (predator) {
+      if (predator&&!isJuvenile(object)) {
         const preyTarget = livePrey.find(prey => prey.object.id === agent.targetId && prey.object.health! > 0);
         const target = personTarget?.health && !isProtected(personTarget, this.people) ? personTarget : preyTarget?.object;
         if (target && distance(object, target) <= 1.1 && !protectedPeople.some(person => distance(person, object) < 2.5)) {
@@ -102,7 +125,7 @@ export class WildlifeSimulation {
       } else {
         if (agent.think > 0 && agent.path.length) continue;
         agent.think = 1;
-        const hunter = hunters.filter(hunter => distance(hunter.object, object) < 6).sort((a, b) => distance(a.object, object) - distance(b.object, object))[0];
+        const hunter = !predator&&hunters.filter(hunter => distance(hunter.object, object) < 6).sort((a, b) => distance(a.object, object) - distance(b.object, object))[0];
         if (hunter) {
           const choices: Cell[] = [];
           for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) choices.push({ x: object.x + dx, y: object.y + dy });
@@ -120,11 +143,38 @@ export class WildlifeSimulation {
       this.agents = this.agents.filter(agent => !dead.has(agent.object.id));
       this.world.objects = this.world.objects.filter(object => !dead.has(object.id));
     }
+    this.reproduce(events);
     return events;
+  }
+
+  private availableParent(agent:WildlifeAgent) {
+    return agent.object.health!>0&&!isJuvenile(agent.object)&&agent.breedingCooldown<=0&&agent.eating<=0&&agent.sleeping<=0;
+  }
+  private reproduce(events:WildlifeEvent[]) {
+    for(const mother of [...this.agents]) {
+      if(mother.object.sex!=='female'||!this.availableParent(mother))continue;
+      const father=this.agents.find(a=>a.object.sex==='male'&&a.object.kind===mother.object.kind&&this.availableParent(a)&&distance(a.object,mother.object)<=1.6);
+      if(!father)continue;
+      const origin=rounded(mother.object),cells:Cell[]=[];
+      for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)cells.push({x:origin.x+dx,y:origin.y+dy});
+      cells.sort((a,b)=>distance(a,mother.object)-distance(b,mother.object));
+      const position=cells.find(c=>walkable(this.world,this.blocked,c)&&!this.agents.some(a=>distance(c,rounded(a.object))<.5)&&!this.people.some(p=>p.health>0&&distance(c,p)<.8)&&((findPath(this.world,this.blocked,origin,c)?.length??Infinity)<=3));
+      if(!position)continue;
+      let id:string;do{id=`${mother.object.kind}-baby-${++this.birthSerial}`;}while(this.world.objects.some(o=>o.id===id));
+      const baby:WorldObject={id,kind:mother.object.kind,category:mother.object.category,...position,variant:Math.floor(mother.random()*3),sex:mother.random()<.5?'male':'female',age:0,motherId:mother.object.id};
+      this.world.objects.push(baby);this.agents.push(this.makeAgent(baby,this.agents.length+this.birthSerial));
+      for(const parent of [mother,father]){parent.breedingCooldown=BREEDING_INTERVAL_SECONDS;parent.path=[];parent.targetId=null;parent.state='wandering';parent.think=3;}
+      events.push({type:'born',baby});
+    }
   }
 
   private wander(agent: WildlifeAgent, blocked: Set<string>, groups: Settler[]) {
     const object = agent.object;
+    const relative=isJuvenile(object)?this.agents.find(a=>a.object.id===object.motherId):this.availableParent(agent)?this.agents.find(a=>a.object.kind===object.kind&&a.object.sex!==object.sex&&this.availableParent(a)&&distance(a.object,object)<8):undefined;
+    if(relative&&distance(relative.object,object)>(isJuvenile(object)?2:1.6)) {
+      const path=findPath(this.world,blocked,object,rounded(relative.object));
+      if(path?.length){agent.path=path;agent.state=isJuvenile(object)?'wandering':'seeking-mate';agent.think=2;return;}
+    }
     const retreat = groups.some(person => distance(person, object) < 3);
     const choices: Cell[] = [];
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {

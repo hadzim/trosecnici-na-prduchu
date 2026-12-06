@@ -3,7 +3,7 @@ import './style.css';
 import { createGame } from './game';
 import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
 import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, type Building, type Settlement } from './settlement';
-import { isProtected } from './wildlife';
+import { isProtected, isJuvenile } from './wildlife';
 import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -80,6 +80,7 @@ function renderMapInfo() {
     ['Trosečníci',String(scene.people.filter(p=>p.health>0).length)],
     ['Zvířata',String(world.objects.filter(o=>o.category==='animals').length)],
     ['Šelmy',String(world.objects.filter(o=>o.category==='predators').length)],
+    ['Mláďata',String(world.objects.filter(isJuvenile).length)],
     ['Hotové budovy',String(buildings.filter(b=>b.progress>=1).length)],
     ['Parcely',String(buildings.filter(b=>b.progress<1).length)],
     ['Kapacita skladů',String(scene.settlement.storages.reduce((n,s)=>n+s.capacity,0))],

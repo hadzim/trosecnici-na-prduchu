@@ -19,7 +19,11 @@ async function clickWreck(page: Page) {
     const sprite = scene.sprites.get(object.id);
     const camera = scene.cameras.main;
     const rect = scene.game.canvas.getBoundingClientRect();
-    return { x: rect.x + camera.width / 2 + (sprite.x - camera.scrollX - camera.width / 2) * camera.zoom, y: rect.y + camera.height / 2 + (sprite.y - 60 - camera.scrollY - camera.height / 2) * camera.zoom, coordinate: `[${object.x + 1}, ${object.y + 1}]` };
+    for(let dy=35;dy<135;dy+=3)for(let dx=-45;dx<=45;dx+=3) {
+      const x=camera.width/2+(sprite.x+dx-camera.scrollX-camera.width/2)*camera.zoom,y=camera.height/2+(sprite.y-dy-camera.scrollY-camera.height/2)*camera.zoom;
+      if(scene.pickObject(x,y)?.id===object.id&&!scene.pickPerson(x,y))return{x:rect.x+x,y:rect.y+y};
+    }
+    throw Error('No exposed wreck pixel');
   });
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#storage-detail h2')).toContainText('Vrak');

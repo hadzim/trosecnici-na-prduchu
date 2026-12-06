@@ -7,9 +7,10 @@ export const MAP_CENTER_Y = (MAP_SIZE - 1) * TILE_H / 2;
 export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
 export type Category = 'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
 export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
+export const ANIMAL_ADULT_AGE=120;
 export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'wreck' | PredatorKind;
 export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
-export interface WorldObject { id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number }
+export interface WorldObject { id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string }
 export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
 
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
@@ -88,7 +89,11 @@ export function generateWorld(seed: number): World {
     if (adjacent) tile.terrain = 'shallows';
   }
 
-  const add = (tile: Tile, kind: Species, category: Category) => objects.push({ id: `${kind}-${tile.x}-${tile.y}`, kind, category, x: tile.x, y: tile.y, variant: Math.floor(random() * 3) });
+  const add = (tile: Tile, kind: Species, category: Category) => {
+    const object:WorldObject={id:`${kind}-${tile.x}-${tile.y}`,kind,category,x:tile.x,y:tile.y,variant:Math.floor(random()*3)};
+    if(category==='animals'||category==='predators'){object.sex=objects.filter(o=>o.kind===kind).length%2?'female':'male';object.age=ANIMAL_ADULT_AGE;}
+    objects.push(object);return object;
+  };
   const grasses = tiles.filter(tile => tile.terrain === 'grass');
   for (const tile of grasses) {
     const x = (tile.x + .5) / MAP_SCALE - .5, y = (tile.y + .5) / MAP_SCALE - .5;
@@ -117,15 +122,12 @@ export function generateWorld(seed: number): World {
   }
   const beach = tiles.filter(tile => tile.terrain === 'sand' && tile.y > 26 * MAP_SCALE && tile.x < 21 * MAP_SCALE).sort((a, b) => (a.x - 12 * MAP_SCALE) ** 2 + (a.y - 33 * MAP_SCALE) ** 2 - ((b.x - 12 * MAP_SCALE) ** 2 + (b.y - 33 * MAP_SCALE) ** 2))[0];
   if (beach) add(beach, 'wreck', 'landmarks');
-  // Keep the landing site calm; all four species live deeper in the island.
+  // Each predator species starts with a male and female on neighbouring free land.
   for (const kind of ['wolf', 'bear', 'tiger', 'jaguar'] as const) {
-    let count = 0;
-    for (let attempt = 0; count < 1 && attempt < grasses.length * 2; attempt++) {
-      const tile = grasses[Math.floor(random() * grasses.length)];
-      const key = `${tile.x},${tile.y}`;
-      if (occupied.has(key) || (beach && Math.hypot(tile.x - beach.x, tile.y - beach.y) < 14)) continue;
-      add(tile, kind, 'predators'); occupied.add(key); count++;
-    }
+    const free=(tile:Tile|undefined)=>tile?.terrain==='grass'&&!occupied.has(`${tile.x},${tile.y}`)&&(!beach||Math.hypot(tile.x-beach.x,tile.y-beach.y)>=14);
+    const pairs=grasses.filter(free).map(tile=>({tile,mate:[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy])=>tileAt(tile.x+dx,tile.y+dy)).find(free)})).filter(pair=>pair.mate);
+    const pair=pairs[Math.floor(random()*pairs.length)];
+    if(pair)for(const tile of [pair.tile,pair.mate!]){add(tile,kind,'predators');occupied.add(`${tile.x},${tile.y}`);}
   }
   return { seed, tiles, objects, tileAt };
 }

@@ -65,7 +65,7 @@ function rock(g: G, kind: Species, variant: number) {
   }
 }
 
-function animal(g: G, kind: Species) {
+function animal(g: G, kind: Species, antlers=true) {
   const x = 80, y = 149;
   shadow(g, x, y, 46);
   const wool = kind === 'sheep', deer = kind === 'deer';
@@ -81,7 +81,7 @@ function animal(g: G, kind: Species) {
   brick(g, x + 21, headY, 20, 14, 15, wool ? 0x6e7667 : top, wool ? 0x515e53 : left, wool ? 0x3d5148 : right, true);
   brick(g, x + 30, headY + 8, 10, 8, 5, wool ? 0x626e60 : 0xc3a17c, 0x84775f, 0x756955);
   g.fillStyle(0x263e39); g.fillRect(x + 23, headY + 2, 3, 3);
-  if (deer) {
+  if (deer&&antlers) {
     g.lineStyle(3, 0x6b5c3b);
     for (const dx of [15, 25]) { g.lineBetween(x + dx, headY - 5, x + dx - 3, headY - 25); g.lineBetween(x + dx - 3, headY - 19, x + dx - 9, headY - 23); g.lineBetween(x + dx - 3, headY - 16, x + dx + 3, headY - 22); }
   } else {
@@ -160,6 +160,7 @@ export function createArt(scene: Phaser.Scene) {
     else if (['wolf', 'bear', 'tiger', 'jaguar'].includes(kind)) predator(g, kind);
     else rock(g, kind, variant);
     g.generateTexture(`${kind}-${variant}`, 160, 172);
+    if(kind==='deer'){g.clear();animal(g,kind,false);g.generateTexture(`deer-female-${variant}`,160,172);}
   }
   g.destroy();
 }
