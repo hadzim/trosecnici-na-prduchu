@@ -4,6 +4,8 @@ import { randomFrom, ANIMAL_ADULT_AGE, type PredatorKind, type World, type World
 export const GROUP_RADIUS = 3;
 export const PREDATOR_SLEEP_SECONDS=120;
 export const BREEDING_INTERVAL_SECONDS=300;
+export const PREGNANCY_SECONDS=60;
+export const HEART_SECONDS=5;
 export const isJuvenile=(object:WorldObject)=>(object.age??ANIMAL_ADULT_AGE)<ANIMAL_ADULT_AGE;
 export function isProtected(person: Settler, people: Settler[]) {
   return person.health > 0 && (!!person.sheltered || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
@@ -11,13 +13,15 @@ export function isProtected(person: Settler, people: Settler[]) {
 export interface WildlifeAgent {
   object: WorldObject;
   path: Cell[];
-  state: 'wandering' | 'hunting' | 'attacking' | 'eating' | 'sleeping' | 'fleeing' | 'seeking-mate';
+  state: 'wandering' | 'hunting' | 'attacking' | 'eating' | 'sleeping' | 'fleeing' | 'seeking-mate' | 'mating';
   targetId: string | null;
   cooldown: number;
   think: number;
   eating: number;
   sleeping:number;
   breedingCooldown:number;
+  hearts:number;
+  pregnancy:number|null;
   random: () => number;
 }
 export type WildlifeEvent = { type: 'eaten' | 'hit' | 'died'; hunter: WorldObject; victimId: string } | {type:'born';baby:WorldObject};
@@ -39,7 +43,7 @@ export class WildlifeSimulation {
   }
   private makeAgent(object:WorldObject,index:number):WildlifeAgent {
     object.health??=object.category==='predators'?100:40;
-    return {object,path:[],state:'wandering',targetId:null,cooldown:0,think:1+index%4,eating:0,sleeping:0,breedingCooldown:BREEDING_INTERVAL_SECONDS,random:randomFrom(this.world.seed+index*371)};
+    return {object,path:[],state:'wandering',targetId:null,cooldown:0,think:1+index%4,eating:0,sleeping:0,hearts:0,pregnancy:null,breedingCooldown:BREEDING_INTERVAL_SECONDS,random:randomFrom(this.world.seed+index*371)};
   }
 
   update(dt: number): WildlifeEvent[] {
@@ -51,14 +55,18 @@ export class WildlifeSimulation {
       if (distance(cell, person) <= 2.5) dangerousGround.add(`${cell.x},${cell.y}`);
     }
     const livePrey = this.agents.filter(agent => agent.object.category === 'animals' && agent.object.health! > 0);
-    const hunters = this.agents.filter(agent => agent.object.category === 'predators'&&!isJuvenile(agent.object)&&agent.sleeping<=0&&agent.eating<=0);
+    const hunters = this.agents.filter(agent => agent.object.category === 'predators'&&!isJuvenile(agent.object)&&agent.sleeping<=0&&agent.eating<=0&&agent.hearts<=0);
     for (const agent of this.agents) {
       const object = agent.object, predator = object.category === 'predators';
       if (object.health! <= 0) continue;
       const wasJuvenile=isJuvenile(object);
       object.age=Math.min(ANIMAL_ADULT_AGE,(object.age??ANIMAL_ADULT_AGE)+dt);
       if(!wasJuvenile)agent.breedingCooldown=Math.max(0,agent.breedingCooldown-dt);
+      agent.hearts=Math.max(0,agent.hearts-dt);
+      if(agent.pregnancy!==null)agent.pregnancy=Math.max(0,agent.pregnancy-dt);
       agent.cooldown -= dt; agent.think -= dt;
+      if(agent.hearts>0){agent.path=[];continue;}
+      if(agent.state==='mating'){agent.state='wandering';agent.think=0;}
       if(agent.eating>0) {
         agent.eating=Math.max(0,agent.eating-dt);
         if(agent.eating===0){agent.state='sleeping';agent.sleeping=PREDATOR_SLEEP_SECONDS;agent.path=[];agent.targetId=null;}
@@ -148,24 +156,30 @@ export class WildlifeSimulation {
   }
 
   private availableParent(agent:WildlifeAgent) {
-    return agent.object.health!>0&&!isJuvenile(agent.object)&&agent.breedingCooldown<=0&&agent.eating<=0&&agent.sleeping<=0;
+    return agent.object.health!>0&&!isJuvenile(agent.object)&&agent.breedingCooldown<=0&&agent.eating<=0&&agent.sleeping<=0&&agent.hearts<=0&&agent.pregnancy===null;
   }
   private reproduce(events:WildlifeEvent[]) {
     for(const mother of [...this.agents]) {
-      if(mother.object.sex!=='female'||!this.availableParent(mother))continue;
+      if(mother.object.sex!=='female')continue;
+      if(mother.pregnancy!==null){if(mother.pregnancy<=0)this.giveBirth(mother,events);continue;}
+      if(!this.availableParent(mother))continue;
       const father=this.agents.find(a=>a.object.sex==='male'&&a.object.kind===mother.object.kind&&this.availableParent(a)&&distance(a.object,mother.object)<=1.6);
       if(!father)continue;
-      const origin=rounded(mother.object),cells:Cell[]=[];
-      for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)cells.push({x:origin.x+dx,y:origin.y+dy});
-      cells.sort((a,b)=>distance(a,mother.object)-distance(b,mother.object));
-      const position=cells.find(c=>walkable(this.world,this.blocked,c)&&!this.agents.some(a=>distance(c,rounded(a.object))<.5)&&!this.people.some(p=>p.health>0&&distance(c,p)<.8)&&((findPath(this.world,this.blocked,origin,c)?.length??Infinity)<=3));
-      if(!position)continue;
-      let id:string;do{id=`${mother.object.kind}-baby-${++this.birthSerial}`;}while(this.world.objects.some(o=>o.id===id));
-      const baby:WorldObject={id,kind:mother.object.kind,category:mother.object.category,...position,variant:Math.floor(mother.random()*3),sex:mother.random()<.5?'male':'female',age:0,motherId:mother.object.id};
-      this.world.objects.push(baby);this.agents.push(this.makeAgent(baby,this.agents.length+this.birthSerial));
-      for(const parent of [mother,father]){parent.breedingCooldown=BREEDING_INTERVAL_SECONDS;parent.path=[];parent.targetId=null;parent.state='wandering';parent.think=3;}
-      events.push({type:'born',baby});
+      mother.pregnancy=PREGNANCY_SECONDS;
+      for(const parent of [mother,father]){parent.breedingCooldown=BREEDING_INTERVAL_SECONDS;parent.hearts=HEART_SECONDS;parent.path=[];parent.targetId=null;parent.state='mating';parent.think=3;}
     }
+  }
+  private giveBirth(mother:WildlifeAgent,events:WildlifeEvent[]) {
+    const origin=rounded(mother.object),cells:Cell[]=[];
+    for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)cells.push({x:origin.x+dx,y:origin.y+dy});
+    cells.sort((a,b)=>distance(a,mother.object)-distance(b,mother.object));
+    const position=cells.find(c=>walkable(this.world,this.blocked,c)&&!this.agents.some(a=>distance(c,rounded(a.object))<.5)&&!this.people.some(p=>p.health>0&&distance(c,p)<.8)&&((findPath(this.world,this.blocked,origin,c)?.length??Infinity)<=3));
+    if(!position)return;
+    let id:string;do{id=`${mother.object.kind}-baby-${++this.birthSerial}`;}while(this.world.objects.some(o=>o.id===id));
+    const baby:WorldObject={id,kind:mother.object.kind,category:mother.object.category,...position,variant:Math.floor(mother.random()*3),sex:mother.random()<.5?'male':'female',age:0,motherId:mother.object.id};
+    this.world.objects.push(baby);this.agents.push(this.makeAgent(baby,this.agents.length+this.birthSerial));
+    mother.pregnancy=null;
+    events.push({type:'born',baby});
   }
 
   private wander(agent: WildlifeAgent, blocked: Set<string>, groups: Settler[]) {

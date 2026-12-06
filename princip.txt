@@ -87,3 +87,5 @@ Každý kus zboží i nástroj musí být vidět: v rukou postavy, na zemi nebo 
 Posádka má osm postav. Nově Justýnka: dlouhé hnědé vlasy, triko a kraťasy; Mirunka: krátké hnědé vlasy a červené šaty; Lída: dlouhé světlé vlasy a růžové šaty. Všechny mají vlastní krátké povídání a stejné možnosti ovládání jako ostatní.
 
 Šelma po snědení zvířete spí 2 minuty, leží s bublinou Zzzz a neloví ani neútočí. Každý druh šelmy začíná párem samce a samice. Běžná zvířata i šelmy mohou při setkání dospělého samce a samice stejného druhu mít jedno mládě za 5 minut. Mládě je malé, za další 2 minuty doroste a malé šelmy zatím neloví. Pauza zastaví také spánek, plození mláďat a jejich růst.
+
+Při páření se u obou rodičů ukáže na 5 sekund bublina se srdíčkem; mládě se narodí asi za minutu. České názvy podle pohlaví a věku: jelen – laň – kolouch, beran – ovečka – jehně, divočák – bachyně – sele, vlk – vlčice, medvěd – medvědice, tygr – tygřice.

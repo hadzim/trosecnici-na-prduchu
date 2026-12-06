@@ -1,5 +1,30 @@
 import {test,expect} from '@playwright/test';
 
+test('zvířata mají české názvy samců, samic a mláďat',async({page})=>{
+  await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
+  const names=await page.evaluate(async()=>{
+    const {objectName}=await import('/src/world.ts' as string);
+    return ['deer','sheep','boar','wolf','bear','tiger','jaguar'].map(kind=>['male','female','baby'].map(sex=>objectName({kind,sex:sex==='baby'?'female':sex,age:sex==='baby'?0:120})));
+  });
+  expect(names).toEqual([['Jelen','Laň','Kolouch'],['Beran','Ovečka','Jehně'],['Divočák','Bachyně','Sele'],['Vlk','Vlčice','Vlče'],['Medvěd','Medvědice','Medvídě'],['Tygr','Tygřice','Tygří mládě'],['Jaguár','Samice jaguára','Mládě jaguára']]);
+});
+
+test('po páření se mládě narodí za minutu i bez přítomnosti otce, ztráta matky březost ukončí',async({page})=>{
+  await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
+  const result=await page.evaluate(async()=>{
+    const {WildlifeSimulation}=await import('/src/wildlife.ts' as string);
+    return ['father','mother'].map(victim=>{
+      const objects:any[]=[{id:'mother',kind:'sheep',category:'animals',x:4,y:4,sex:'female',variant:0},{id:'father',kind:'sheep',category:'animals',x:5,y:4,sex:'male',variant:0}];
+      const world={seed:1,objects,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<12&&y<12?{x,y,terrain:'grass'}:undefined},sim=new WildlifeSimulation(world,[],new Set());
+      sim.agents.forEach((a:any)=>a.breedingCooldown=0);sim.update(.1);
+      const hearts=sim.agents.map((a:any)=>a.hearts);objects.find(o=>o.id===victim).health=0;
+      sim.update(59.8);const early=world.objects.some((o:any)=>o.motherId);sim.update(.3);
+      return{victim,hearts,early,babies:world.objects.filter((o:any)=>o.motherId).length};
+    });
+  });
+  expect(result).toEqual([{victim:'father',hearts:[5,5],early:false,babies:1},{victim:'mother',hearts:[5,5],early:false,babies:0}]);
+});
+
 test('každá mapa začíná párem od každé šelmy a oběma pohlavími zvířat',async({page})=>{
   await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
   const issues=await page.evaluate(async()=>{
@@ -50,7 +75,11 @@ test('páry všech druhů mají nejvýše jedno mládě za pět minut a mládě 
         sim.update(.1);
       }};
       run(299);if(world.objects.length!==2)issues.push('early birth '+kind);
-      run(1.2);const baby=world.objects.find((o:any)=>o.motherId==='mother');
+      run(1.2);
+      if(world.objects.length!==2||sim.agents.slice(0,2).some((a:any)=>a.hearts<=0))issues.push('missing mating hearts '+kind);
+      run(5.1);if(sim.agents.slice(0,2).some((a:any)=>a.hearts>0))issues.push('hearts lasted too long '+kind);
+      run(53.4);if(world.objects.length!==2)issues.push('birth before one minute '+kind);
+      run(1.5);const baby=world.objects.find((o:any)=>o.motherId==='mother');
       if(!baby){issues.push('no baby '+kind);continue;}
       if(!isJuvenile(baby)||!['male','female'].includes(baby.sex)||!world.tileAt(baby.x,baby.y))issues.push('invalid baby '+kind);
       run(119);if(!isJuvenile(baby))issues.push('grew early '+kind);
@@ -75,6 +104,8 @@ test('bez vhodného dospělého partnera nebo bezpečného místa mládě nevzni
       const sim=new WildlifeSimulation(world,[],blocked);sim.agents.forEach((a:any)=>a.breedingCooldown=0);
       if(situation==='asleep'){sim.agents[0].state='sleeping';sim.agents[0].sleeping=120;}
       sim.update(.1);if(world.objects.length!==2)issues.push(situation);
+      if(situation!=='blocked'&&sim.agents.some((a:any)=>a.pregnancy!==null))issues.push('invalid mating '+situation);
+      if(situation==='blocked'){sim.update(61);if(world.objects.length!==2)issues.push('unsafe birth');blocked.delete('4,5');sim.update(.1);if(world.objects.length!==3)issues.push('birth not retried');}
     }return issues;
   });expect(issues).toEqual([]);
 });
@@ -89,11 +120,13 @@ test('mládě jde vybrat, spící šelma leží s bublinou a pauza zastaví nov�
     Object.assign(wolf.object,{x:t.x+2,y:t.y+2});Object.assign(wolf,{state:'sleeping',sleeping:120,eating:0,path:[]});
     s.wildlife.agents=[...parents,wolf];
     s.world.objects=s.world.objects.filter((o:any)=>!['animals','predators'].includes(o.category)||s.wildlife.agents.some((a:any)=>a.object.id===o.id));
-    const events=s.wildlife.update(.1),baby=events.find((e:any)=>e.type==='born').baby;s.syncWildlifeArt();
+    s.wildlife.update(.1);s.syncWildlifeArt();const hearts=s.heartBubbles.size,beforeBirth=s.world.objects.filter((o:any)=>o.category==='animals').length;
+    const events=s.wildlife.update(60.1),baby=events.find((e:any)=>e.type==='born').baby;s.syncWildlifeArt();
     for(const [id,sprite] of s.sprites)if(id!==baby.id)sprite.setVisible(false);
     s.cameras.main.setZoom(2).centerOn((baby.x-baby.y)*40,(baby.x+baby.y)*20-1660-35);
-    return{baby:baby.id,wolf:wolf.object.id};
+    return{baby:baby.id,wolf:wolf.object.id,hearts,beforeBirth};
   });
+  expect(ids.hearts).toBe(2);expect(ids.beforeBirth).toBe(2);
   await page.waitForTimeout(100);
   const presentation=await page.evaluate(ids=>{const s=(window as any).prduch,b=s.sprites.get(ids.baby),w=s.sprites.get(ids.wolf);return{small:b.scaleX<1,lying:w.scaleY<w.scaleX,bubble:s.sleepBubbles.has(ids.wolf)};},ids);
   expect(presentation).toEqual({small:true,lying:true,bubble:true});
@@ -104,10 +137,10 @@ test('mládě jde vybrat, spící šelma leží s bublinou a pauza zastaví nov�
       if(s.pickObject(x,y)?.id===id)return{x:x+r.x,y:y+r.y};
     }throw Error('No baby pixel');
   },ids.baby);
-  await page.mouse.click(point.x,point.y);await expect(page.locator('#wildlife-state')).toContainText('Mládě');
+  await page.mouse.click(point.x,point.y);await expect(page.locator('#wildlife-state')).toContainText('Mládě');await expect(page.locator('#object-detail h2')).toHaveText('Jehně');
   const timers=()=>page.evaluate(ids=>{const s=(window as any).prduch;return{age:s.world.objects.find((o:any)=>o.id===ids.baby).age,sleep:s.wildlife.agents.find((a:any)=>a.object.id===ids.wolf).sleeping};},ids);
   const paused=await timers();await page.waitForTimeout(200);expect(await timers()).toEqual(paused);
   await page.locator('#toggle-motion').click();await page.waitForTimeout(200);const running=await timers();expect(running.age).toBeGreaterThan(paused.age);expect(running.sleep).toBeLessThan(paused.sleep);
-  const adult=await page.evaluate(ids=>{const s=(window as any).prduch;s.world.objects.find((o:any)=>o.id===ids.baby).age=120;const w=s.wildlife.agents.find((a:any)=>a.object.id===ids.wolf);w.state='wandering';w.sleeping=0;s.syncWildlifeArt();return{scale:s.sprites.get(ids.baby).scaleX,bubble:s.sleepBubbles.has(ids.wolf)};},ids);
-  expect(adult).toEqual({scale:1,bubble:false});
+  const adult=await page.evaluate(ids=>{const s=(window as any).prduch;s.world.objects.find((o:any)=>o.id===ids.baby).age=120;const w=s.wildlife.agents.find((a:any)=>a.object.id===ids.wolf);w.state='wandering';w.sleeping=0;s.syncWildlifeArt();return{scale:s.sprites.get(ids.baby).scaleX,bubble:s.sleepBubbles.has(ids.wolf),sex:s.world.objects.find((o:any)=>o.id===ids.baby).sex};},ids);
+  expect(adult.scale).toBe(1);expect(adult.bubble).toBe(false);await expect(page.locator('#object-detail h2')).toHaveText(adult.sex==='female'?'Ovečka':'Beran');
 });

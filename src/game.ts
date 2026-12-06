@@ -6,7 +6,7 @@ import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler,
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
 import { Settlement, FOOTPRINTS, type Building } from './settlement';
 import type { WorkAction } from './settlers';
-import { generateWorld, toTile, toWorld, randomFrom, SPECIES, TILE_W, TILE_H, ANIMAL_ADULT_AGE, type World, type WorldObject, type Category } from './world';
+import { generateWorld, toTile, toWorld, randomFrom, SPECIES, objectName, TILE_W, TILE_H, ANIMAL_ADULT_AGE, type World, type WorldObject, type Category } from './world';
 
 export interface MapHooks {
   ready: (world: World) => void;
@@ -53,6 +53,7 @@ export class IslandScene extends Phaser.Scene {
   private water!: Phaser.GameObjects.Graphics;
   private sprites = new Map<string, Phaser.GameObjects.Image>();
   wildlife!: WildlifeSimulation;
+  private heartBubbles=new Map<string,Phaser.GameObjects.Container>();
   private sleepBubbles=new Map<string,Phaser.GameObjects.Container>();
   private lastWarning = -10000;
   private healthBars!: Phaser.GameObjects.Graphics;
@@ -112,6 +113,7 @@ export class IslandScene extends Phaser.Scene {
 
   loadIsland(seed: number) {
     this.startPlacement(null);
+    for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
     for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
     for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
     for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
@@ -267,7 +269,7 @@ export class IslandScene extends Phaser.Scene {
       } else if (event.pointerType === 'mouse' && !this.placementKind) {
         const person = this.pickPerson(pos.x, pos.y);
         const object = this.pickObject(pos.x, pos.y);
-        this.hooks.hover(person?.name ?? (object ? SPECIES[object.kind].name : null), pos.x, pos.y);
+        this.hooks.hover(person?.name ?? (object ? objectName(object) : null), pos.x, pos.y);
         canvas.style.cursor = person || object ? 'pointer' : this.selectedPerson ? 'crosshair' : '';
       }
     });
@@ -362,7 +364,7 @@ export class IslandScene extends Phaser.Scene {
     return object.kind==='deer'&&(object.sex==='female'||isJuvenile(object))?`deer-female-${object.variant}`:`${object.kind}-${object.variant}`;
   }
   private syncWildlifeArt() {
-    const sleeping=new Set<string>();
+    const sleeping=new Set<string>(),hearts=new Set<string>();
     for(const agent of this.wildlife.agents) {
       const object=agent.object,p=toWorld(object.x,object.y);
       let sprite=this.sprites.get(object.id);
@@ -372,6 +374,16 @@ export class IslandScene extends Phaser.Scene {
       sprite.setTexture(this.objectTexture(object)).setScale(scale,sy).setPosition(p.x,p.y+21*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
       if(Math.abs(dx)>.01)sprite.setFlipX(dx<0);
       if(agent.state==='attacking')sprite.setTint(0xffbf99);else sprite.clearTint();
+      if(agent.hearts>0&&!sleep) {
+        hearts.add(object.id);let bubble=this.heartBubbles.get(object.id);
+        if(!bubble){
+          const background=this.add.graphics().fillStyle(0xfff0e2,.96).fillRoundedRect(-25,-36,50,33,10).fillTriangle(-10,-4,-5,4,0,-4);
+          const heart=this.add.graphics().fillStyle(0xe66580);
+          heart.fillCircle(-6,-24,7);heart.fillCircle(6,-24,7);heart.fillTriangle(-12,-22,12,-22,0,-9);
+          bubble=this.add.container(p.x,p.y-80*scale,[background,heart]).setDepth(9993);this.heartBubbles.set(object.id,bubble);
+        }
+        bubble.setPosition(p.x,p.y-80*scale).setVisible(!this.hidden.has(object.category));
+      }
       if(sleep) {
         sleeping.add(object.id);let bubble=this.sleepBubbles.get(object.id);
         if(!bubble){
@@ -382,6 +394,7 @@ export class IslandScene extends Phaser.Scene {
         bubble.setPosition(p.x,p.y-45*scale).setVisible(!this.hidden.has(object.category));
       }
     }
+    for(const [id,bubble] of this.heartBubbles)if(!hearts.has(id)){bubble.destroy();this.heartBubbles.delete(id);}
     for(const [id,bubble] of this.sleepBubbles)if(!sleeping.has(id)){bubble.destroy();this.sleepBubbles.delete(id);}
   }
 
@@ -648,7 +661,11 @@ export class IslandScene extends Phaser.Scene {
     const liveIds = new Set(this.world.objects.map(o => o.id));
     let removed = false;
     for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
-    if (removed) { this.wildlife.agents = this.wildlife.agents.filter(a => liveIds.has(a.object.id)); this.drawMinimapBase(); this.hooks.population(); }
+    if (removed) {
+      this.wildlife.agents=this.wildlife.agents.filter(a=>liveIds.has(a.object.id));
+      for(const bubbles of [this.sleepBubbles,this.heartBubbles])for(const [id,bubble] of bubbles)if(!liveIds.has(id)){bubble.destroy();bubbles.delete(id);}
+      this.drawMinimapBase();this.hooks.population();
+    }
     this.healthBars.clear();
     for (const person of this.people) {
       const previousX = person.x, previousY = person.y;
@@ -688,7 +705,7 @@ export class IslandScene extends Phaser.Scene {
         } else if (event.type === 'died' || _time - this.lastWarning > 4000) {
           this.lastWarning = _time;
           const victim = this.people.find(person => person.id === event.victimId)!;
-          this.hooks.message(event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${SPECIES[event.hunter.kind].name} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
+          this.hooks.message(event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
         }
       }
       this.respawnDeadPeople();
@@ -714,10 +731,11 @@ export class IslandScene extends Phaser.Scene {
       const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
       const time=(seconds:number)=>`${Math.floor(Math.ceil(seconds)/60)}:${String(Math.ceil(seconds)%60).padStart(2,'0')}`;
       if(agent) {
-        const object=agent.object,states={wandering:'Prochází se',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera'};
+        const object=agent.object,states={wandering:'Prochází se',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera',mating:'Setkání s partnerem'};
         const age=isJuvenile(object)?`Mládě (${object.sex==='female'?'samička':'sameček'}) · dospěje za ${time(ANIMAL_ADULT_AGE-object.age!)}`:object.sex==='female'?'Dospělá samice':'Dospělý samec';
         const sleep=agent.sleeping>0?` · probudí se za ${time(agent.sleeping)}`:'';
-        this.hooks.activity(`${age} · ${states[agent.state]}${sleep} · zdraví ${object.health}/${object.category==='predators'?100:40}`);
+        const pregnancy=agent.pregnancy!==null?` · ${agent.pregnancy>0?'Mládě za '+time(agent.pregnancy):'Mládě se brzy narodí'}`:'';
+        this.hooks.activity(`${age} · ${states[agent.state]}${sleep}${pregnancy} · zdraví ${object.health}/${object.category==='predators'?100:40}`);
       } else this.hooks.activity('');
     }
   }

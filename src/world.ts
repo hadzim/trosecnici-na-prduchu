@@ -13,6 +13,20 @@ export interface Tile { x: number; y: number; terrain: Terrain; variant: number 
 export interface WorldObject { id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string }
 export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
 
+const ANIMAL_NAMES:Partial<Record<Species,{male:string;female:string;baby:string}>>={
+  deer:{male:'Jelen',female:'Laň',baby:'Kolouch'},
+  sheep:{male:'Beran',female:'Ovečka',baby:'Jehně'},
+  boar:{male:'Divočák',female:'Bachyně',baby:'Sele'},
+  wolf:{male:'Vlk',female:'Vlčice',baby:'Vlče'},
+  bear:{male:'Medvěd',female:'Medvědice',baby:'Medvídě'},
+  tiger:{male:'Tygr',female:'Tygřice',baby:'Tygří mládě'},
+  jaguar:{male:'Jaguár',female:'Samice jaguára',baby:'Mládě jaguára'},
+};
+export function objectName(object:WorldObject) {
+  const names=ANIMAL_NAMES[object.kind];
+  return names?((object.age??ANIMAL_ADULT_AGE)<ANIMAL_ADULT_AGE?names.baby:object.sex==='female'?names.female:names.male):SPECIES[object.kind].name;
+}
+
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
   { id: 'trees', name: 'Stromy', icon: '🌲' },
   { id: 'berries', name: 'Keře s bobulemi', icon: '🫐' },
@@ -36,7 +50,7 @@ export const SPECIES: Record<Species, { name: string; icon: string; description:
   gold: { name: 'Zlatá žíla', icon: '🪙', description: 'Podívej, zlato! Třpytivé valounky jsou na ostrově opravdu vzácné. Co z nich jednou vyrobíme?', resource: 'Vzácný nerost · zlato' },
   sheep: { name: 'Ovečka', icon: '🐑', description: 'Chundelatá obyvatelka ostrova. Zatím se jen klidně prochází a hledá tu nejšťavnatější trávu.', resource: 'Obyvatel ostrova · zvíře' },
   boar: { name: 'Divočák', icon: '🐗', description: 'Malý lesní průzkumník. Čmuchá kolem stromů a rád se schovává v zeleném podrostu.', resource: 'Obyvatel ostrova · zvíře' },
-  deer: { name: 'Jelen', icon: '🦌', description: 'Opatrný jelen s větveným parožím. Nejlépe je mu mezi stromy a na otevřených pasekách.', resource: 'Obyvatel ostrova · zvíře' },
+  deer: { name: 'Jelen', icon: '🦌', description: 'Opatrné lesní zvíře, kterému je nejlépe mezi stromy a na pasekách. Dospělí samci mají větvené paroží, laně a kolouši ho nemají.', resource: 'Obyvatel ostrova · zvíře' },
   wreck: { name: 'Ztroskotaná loď', icon: '⛵', description: 'Moře vyplavilo loď na písečný břeh. Tady začíná příběh osmi trosečníků a jejich nové osady.', resource: 'Místo příběhu · první přistání' },
 };
 

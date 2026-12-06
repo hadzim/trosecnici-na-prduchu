@@ -4,7 +4,7 @@ import { createGame } from './game';
 import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
 import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, type Building, type Settlement } from './settlement';
 import { isProtected, isJuvenile } from './wildlife';
-import { MAP_SIZE, SPECIES, type Category, type World, type WorldObject } from './world';
+import { MAP_SIZE, SPECIES, objectName, type Category, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
@@ -94,7 +94,7 @@ function renderSelection(object: WorldObject | null) {
   if (!object) { if (view.kind === 'object') emptyPanel(); return; }
   view = { kind: 'object', id: object.id };
   const info = SPECIES[object.kind];
-  $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${info.name}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><p class="selection-description">${info.description}</p><p id="wildlife-state" class="section-hint"></p><span class="resource-tag">${info.resource}</span></section>`;
+  $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><p class="selection-description">${info.description}</p><p id="wildlife-state" class="section-hint"></p><span class="resource-tag">${info.resource}</span></section>`;
   if (object.kind === 'wreck') renderStorage(scene.settlement, 'wreck-store', 'Vrak · skladiště');
   if (window.innerWidth <= 760) setSidebar(true);
 }
@@ -158,7 +158,13 @@ const { scene } = createGame(seed, {
   placement:kind=>{for(const button of document.querySelectorAll<HTMLElement>('[data-build-kind]'))button.setAttribute('aria-pressed',String(button.dataset.buildKind===kind));},
   message: message => toast(message),
   population: () => renderLayers(),
-  activity: status => { const element = document.querySelector('#wildlife-state'); if (element) element.textContent = status; },
+  activity: status => {
+    const element=document.querySelector('#wildlife-state');if(element)element.textContent=status;
+    if(view.kind==='object') {
+      const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id),title=document.querySelector('#object-detail h2');
+      if(object&&title)title.textContent=objectName(object);
+    }
+  },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
     if(view.kind==='drop')renderDrop(view.index);
