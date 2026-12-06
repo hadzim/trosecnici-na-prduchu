@@ -2,7 +2,7 @@ import { itemIcon, actionIcon, buildingIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
 import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
-import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, type Building, type Settlement } from './settlement';
+import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, demolitionRefund, type Building, type Settlement } from './settlement';
 import { isProtected, isJuvenile } from './wildlife';
 import { MAP_SIZE, SPECIES, objectName, type Category, type World, type WorldObject } from './world';
 
@@ -122,8 +122,8 @@ function renderDrop(index:number) {
   $('#context-content').innerHTML=`<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${x+1}, ${y+1}]</p><div class="storage-items">${groundItemRows(groundItemsAt(x,y))||'<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
 }
 function renderBuilding(building: Building) {
-  const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id)]);
-  const previous=document.querySelector<HTMLElement>('#building-detail');
+  const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id),scene.settlement.storages.find(s=>s.id===building.id)]);
+  const previous=document.querySelector<HTMLElement>('#building-detail, #storage-detail');
   if(view.kind==='building' && view.id===building.id && previous?.dataset.stamp===stamp) return;
   view={kind:'building',id:building.id};
   const title=BUILDING_NAMES[building.kind];
@@ -131,7 +131,9 @@ function renderBuilding(building: Building) {
   else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
   if(building.kind==='house' && building.progress>=1) for(const person of scene.people.filter(p=>p.sheltered===building.id)) $('#context-content').insertAdjacentHTML('beforeend',`<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`);
-  const detail=document.querySelector<HTMLElement>('#building-detail'); if(detail) detail.dataset.stamp=stamp;
+  const refund=demolitionRefund(building);
+  $('#context-content').insertAdjacentHTML('beforeend',`<div class="demolition-controls"><p class="section-hint">Z bourání získáš:</p><div class="demolition-refund">${refund.map(item=>`<span class="item-label">${itemIcon(item.kind)}${ITEMS[item.kind]} ${item.quantity}</span>`).join('')||'<span>Žádné suroviny.</span>'}</div>${building.kind==='warehouse'&&building.progress>=1?'<p class="section-hint">Zásoby ze skladu zůstanou na zemi.</p>':''}<button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></div>`);
+  const detail=document.querySelector<HTMLElement>('#building-detail, #storage-detail'); if(detail) detail.dataset.stamp=stamp;
 }
 
 function renderTile(x:number,y:number) {
@@ -184,7 +186,7 @@ const { scene } = createGame(seed, {
     if(view.kind==='build-menu')renderBuildMenu();
     if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
-    if(view.kind==='building') { const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id); if(b) renderBuilding(b); }
+    if(view.kind==='building') { const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id); if(b) renderBuilding(b);else emptyPanel(); }
     else if(view.kind==='object') { const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id); if(object?.kind==='wreck') renderStorage(settlement,'wreck-store','Vrak · skladiště'); }
   },
   zoom: percent => { $('#zoom-label').textContent = `${percent} %`; },
@@ -241,6 +243,8 @@ document.addEventListener('click', event => {
   const build=target.closest<HTMLElement>('[data-build-kind]');
   if(build) {scene.startPlacement(build.dataset.buildKind as Building['kind']);setSidebar(false);}
   if(target.closest('#cancel-placement'))scene.startPlacement(null);
+  const demolition=target.closest<HTMLElement>('#demolish-building');
+  if(demolition?.dataset.buildingId)scene.demolishBuilding(demolition.dataset.buildingId);
   if(view.kind==='tile'&&target.closest('#move-to-tile')){scene.movePerson(view.x,view.y);setSidebar(false);}
   const leave=target.closest<HTMLElement>('[data-leave-id]');
   if(leave) { const person=scene.people.find(p=>p.id===leave.dataset.leaveId); if(person){scene.settlement.setAction(person,'move');scene.selectPerson(person.id);} }

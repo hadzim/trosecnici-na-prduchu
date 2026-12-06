@@ -780,6 +780,14 @@ export class IslandScene extends Phaser.Scene {
     if (this.selectedPerson?.action === 'build') this.settlement.targetBuilding(this.selectedPerson, building);
     this.drawSettlement(); this.inspectBuilding(building); return true;
   }
+  demolishBuilding(id:string) {
+    const building=this.settlement.buildings.find(b=>b.id===id);
+    if(!building||!this.settlement.demolish(id))return false;
+    this.drawSettlement();this.drawPlacement();this.notifyPeople();
+    this.hooks.site(building.x,building.y);this.hooks.settlement(this.settlement);this.hooks.population();
+    this.hooks.message('Stavba byla zbourána.');
+    return true;
+  }
   startPlacement(kind:Building['kind']|null) {
     this.placementKind=kind;this.placementPreview?.clear();
     this.hooks.placement?.(kind);
@@ -797,6 +805,10 @@ export class IslandScene extends Phaser.Scene {
     }
   }
   private drawSettlement() {
+    const live=new Set(this.settlement.buildings.map(b=>b.id));
+    for(const [id,art] of this.buildingArt)if(!live.has(id)) {
+      art.destroy();this.buildingArt.delete(id);this.buildingLabels.get(id)?.destroy();this.buildingLabels.delete(id);
+    }
     for (const b of this.settlement.buildings) {
       const size=FOOTPRINTS[b.kind],p = toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
       let g = this.buildingArt.get(b.id);

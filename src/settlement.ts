@@ -16,6 +16,10 @@ function targetSize(target:Cell) {
 }
 export interface Building extends Cell { id: string; kind: 'house' | 'warehouse' | 'tower'; progress: number; materials: Record<string, number> }
 export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; size?:number }
+export function demolitionRefund(building:Building):InventoryItem[] {
+  const materials=building.progress>=1?COSTS[building.kind]:building.materials;
+  return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
+}
 interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : action === 'build' ? 'hammer' : undefined;
 const toolName = (tool:string) => tool==='axe'?'sekeru':tool==='hammer'?'kladivo':'krumpáč';
@@ -38,6 +42,7 @@ export class Settlement {
   private harvestPiles = new Map<string,number>();
   private groundTargets = new Map<string,number>();
   private buildingTargets = new Map<string, string>();
+  private buildingSerial=0;
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
     this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:6,items:{axe:2,pickaxe:2,hammer:2}});
@@ -54,7 +59,7 @@ export class Settlement {
   }
   place(kind: Building['kind'], x: number, y: number): Building | null {
     if (!this.canPlace(x,y,kind)) return null;
-    const building = { id: `building-${this.buildings.length}`, kind, x, y, progress: 0, materials: {} };
+    const building = { id: `building-${this.buildingSerial++}`, kind, x, y, progress: 0, materials: {} };
     this.buildings.push(building);for(const cell of footprint(kind,x,y))this.blocked.add(`${cell.x},${cell.y}`);return building;
   }
   placementCells(kind:Building['kind'],x:number,y:number) {
@@ -62,6 +67,28 @@ export class Settlement {
   }
   canPlace(x:number,y:number,kind:Building['kind']='tower') {
     return this.placementCells(kind,x,y).every(cell=>cell.valid);
+  }
+  demolish(id:string) {
+    const building=this.buildings.find(b=>b.id===id);
+    if(!building)return false;
+    this.dropItems(building,demolitionRefund(building),building.id);
+    const storage=this.storages.find(s=>s.id===id);
+    if(storage) {
+      this.dropItems(building,Object.entries(storage.items).map(([kind,quantity])=>({kind,quantity})),`${id}-storage`);
+      storage.items={};
+    }
+    this.buildings=this.buildings.filter(b=>b.id!==id);
+    this.storages=this.storages.filter(s=>s.id!==id);
+    for(const cell of footprint(building.kind,building.x,building.y))this.blocked.delete(`${cell.x},${cell.y}`);
+    for(const person of this.people) {
+      const job=this.jobs.get(person.id),sheltered=person.sheltered===id,preferred=this.buildingTargets.get(person.id)===id;
+      if(sheltered)person.sheltered=undefined;
+      if(preferred)this.buildingTargets.delete(person.id);
+      if(sheltered||preferred||job?.target===id||job?.goal===id) {
+        this.cancelJob(person);person.workStatus=undefined;
+      }
+    }
+    return true;
   }
   private cellFree(x:number,y:number) {
     return !this.drops.some(d=>d.items.some(i=>i.quantity>0)&&Math.round(d.x)===x&&Math.round(d.y)===y) && walkable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));

@@ -60,6 +60,8 @@ Pro novou parcelu otevřete ikonu kladiva nad levým menu a vyberte Dům, Skladi
 
 Levé tlačítko myši vybírá a zobrazuje informace. S vybraným člověkem pravé tlačítko zadá akci podle cíle: strom = kácet, kámen = těžit kámen, nerost = těžit nerost, běžné zvíře = lovit, parcela = stavět, bedýnka = vyzvednout předměty, volné místo = dojít tam. Pro sekeru nebo krumpáč si postava nejdřív dojde do skladu a potom pokračuje ke konkrétnímu zvolenému cíli. Pravé kliknutí zachová výběr postavy. Bez vybrané postavy nic nezadá.
 
+Kliknutím na parcelu nebo hotovou stavbu otevřete její detail s tlačítkem **Zbourat stavbu** a přesným přehledem vrácených surovin. Bourání proběhne hned a vrátí **polovinu stavebního materiálu**, u rozestavěné budovy pouze polovinu už dodaných kusů. Každý druh se zaokrouhluje dolů: hotový sklad za 3 dřeva a 2 kameny vrátí 1 dřevo a 1 kámen; prázdná parcela nevrátí nic. Materiál zůstane viditelně na zemi na původním políčku stavby. Obsah bouraného skladu se vysype celý, schovaní lidé vyjdou ven a související pracovní úkoly se zruší bez ztráty neseného nákladu. Půdorys se uvolní; vrácené předměty je před novou stavbou potřeba odnést. Vrak se nebourá.
+
 Vybranému člověku klikněte pravým tlačítkem na dokončený dům: dojde k němu a schová se. Dům má dvě místa včetně rezervací pro příchozí. Uvnitř je člověk chráněný před šelmami a nepracuje. V panelu zvolte Vyjít z domu nebo jinou akci, aby vyšel ven.
 
 Dům vychází z dětské LEGO předlohy: světlé kostkové stěny, plochá modrozelená střecha s výstupky a velké hnědé dveře s proskleným horním dílem. Zachovává izometrický pohled a při stavění mu postupně rostou stěny.
