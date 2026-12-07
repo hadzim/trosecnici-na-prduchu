@@ -1,4 +1,7 @@
 import { GameCalendar, formatDuration } from './game-time';
+import { animalJuvenileAge as juvenileAge } from './game-time';
+import { calendarLifeCycle } from './game-time';
+const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
 import { towerZones, inTowerZone, towerCoverage } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory, factoryArtHeight } from './factory-art';
@@ -9,13 +12,31 @@ import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
 import { ShallowWaterEffect } from './shallow-water';
 import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
+import { drawStableShelter } from './stable-art';
 import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
-import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
+import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
-import { Settlement, FOOTPRINTS, type Building } from './settlement';
+import { Settlement, FOOTPRINTS, stableBase, type Building } from './settlement';
 import type { WorkAction } from './settlers';
-import { generateWorld, toTile, toWorld, randomFrom, SPECIES, objectName, TILE_W, TILE_H, ANIMAL_ADULT_AGE, type World, type WorldObject, type Category } from './world';
+import { generateWorld, toTile, toWorld, randomFrom, SPECIES, objectName, TILE_W, TILE_H, BERRY_MAX, type World, type WorldObject, type Category } from './world';
+import { animalTraits as rawAnimalTraits } from './animal-rules';
+
+/** Dynamický stav jednoho vybraného zvířete, předávaný do bočního panelu. */
+export interface AnimalStatus {
+  age: string;
+  state: string;
+  sleep: string;
+  pregnancy: string;
+  health: number;
+  maxHealth: number;
+  hunger: number;
+  thirst: number;
+  fear: number;
+  fatigue: number;
+  endurance: number;
+  strength: number;
+}
 
 export interface MapHooks {
   ready: (world: World) => void;
@@ -27,7 +48,7 @@ export interface MapHooks {
   personSelected: () => void;
   message: (message: string) => void;
   population: () => void;
-  activity: (status: string) => void;
+  activity: (status: AnimalStatus | null) => void;
   site: (x: number, y: number) => void;
   settlement: (settlement: Settlement) => void;
   building: (building: Building) => void;
@@ -69,6 +90,7 @@ export class IslandScene extends Phaser.Scene {
   private heartBubbles=new Map<string,Phaser.GameObjects.Container>();
   private sleepBubbles=new Map<string,Phaser.GameObjects.Container>();
   private animalVisuals=new Map<string,AnimalVisual>();
+  private stableAnimals=new Map<string,Phaser.GameObjects.Image>();
   private lastWarning = -10000;
   private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
@@ -133,6 +155,7 @@ export class IslandScene extends Phaser.Scene {
     for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
     for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
     this.animalVisuals.clear();
+    for(const sprite of this.stableAnimals.values())sprite.destroy();this.stableAnimals.clear();
     for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
     for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
     for (const art of this.buildingArt.values()) art.destroy();
@@ -331,7 +354,7 @@ export class IslandScene extends Phaser.Scene {
         else if (building) this.inspectBuilding(building);
         else {
           const object = this.pickObject(pos.x, pos.y);
-          if (object) this.selectObject(object); else this.hooks.site(tile.x, tile.y);
+          if (object) this.selectObject(object); else { this.selectPerson(null); this.selectObject(null); this.hooks.site(tile.x, tile.y); }
         }
         }
       }
@@ -353,6 +376,12 @@ export class IslandScene extends Phaser.Scene {
   private pickBuilding(x:number,y:number) {
     const point=this.cameras.main.getWorldPoint(x,y);
     return [...this.settlement.buildings].sort((a,b)=>b.x+b.y+2*FOOTPRINTS[b.kind]-a.x-a.y-2*FOOTPRINTS[a.kind]).find(b=>{
+      if(b.kind==='stable') {
+        const tile=toTile(point.x,point.y),cells=[...stableBase(b.x,b.y),...(b.corral??[])];
+        if(cells.some(c=>c.x===tile.x&&c.y===tile.y))return true;
+        const center=toWorld(b.x+1.5,b.y+1);
+        return Math.abs(center.x-point.x)<115&&point.y>center.y-184&&point.y<center.y+35;
+      }
       const size=FOOTPRINTS[b.kind],p=toWorld(b.x+(size-1)/2,b.y+(size-1)/2);
       if(b.progress<=0) {
         const tile=toTile(point.x,point.y);
@@ -370,6 +399,10 @@ export class IslandScene extends Phaser.Scene {
     }
     const object=this.pickObject(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
+    if(object?.category==='animals'&&person.action==='catch') {
+      if(object.kind!=='sheep'){this.hooks.message('Chytit lze zatím jen ovce. Na ostatní zvířata použij akci Zabít zvíře.');return;}
+      this.setAction('catch');this.settlement.target(person,object);this.notifyPeople();return;
+    }
     const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':undefined;
     if(action && object) {
       this.setAction(action);
@@ -405,7 +438,9 @@ export class IslandScene extends Phaser.Scene {
   }
   private objectTexture(object:WorldObject) {
     if(object.category==='minerals')return {key:`mineral-${object.kind}-${object.variant}-${mineralRemaining(object)}`,frame:undefined};
-    return object.category==='animals'||object.category==='predators'?animalTexture(object):{key:`${object.kind}-${object.variant}`,frame:undefined};
+    if(object.category==='animals'||object.category==='predators') return animalTexture(object);
+    if(object.category==='berries') return { key: `berries-${Math.max(0, Math.min(BERRY_MAX, Math.floor(object.berries ?? 0)))}`, frame: undefined };
+    return {key:`${object.kind}-${object.variant}`,frame:undefined};
   }
   private syncWildlifeArt(dt=0) {
     const sleeping=new Set<string>(),hearts=new Set<string>();
@@ -416,7 +451,7 @@ export class IslandScene extends Phaser.Scene {
       const art=animalTexture(object,visual);
       let sprite=this.sprites.get(object.id);
       if(!sprite){sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);this.sprites.set(object.id,sprite);}
-      const scale=.55+.45*Math.min(1,(object.age??ANIMAL_ADULT_AGE)/ANIMAL_ADULT_AGE);
+      const scale=.55+.45*Math.min(1,(object.age??juvenileAge(object.kind))/juvenileAge(object.kind));
       const sleep=agent.state==='sleeping',sy=scale*(visual.rest===1?1+Math.sin(this.simulationTime*1.8)*.008:1);
       sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale,sy).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
       this.wading.apply(sprite,this.world,object,ANIMAL_GROUND_OFFSET,6,this.simulationTime);
@@ -452,12 +487,15 @@ export class IslandScene extends Phaser.Scene {
     for(const id of this.animalVisuals.keys())if(!live.has(id))this.animalVisuals.delete(id);
   }
 
-  private syncMineralArt() {
-    for(const object of this.world.objects)if(object.category==='minerals'||object.category==='rocks') {
+  private syncBerryArt() {
+    for (const object of this.world.objects) {
+      if(!['berries','minerals','rocks'].includes(object.category))continue;
       const sprite=this.sprites.get(object.id);if(!sprite)continue;
-      const key=this.objectTexture(object).key;if(sprite.texture.key!==key)sprite.setTexture(key);
+      const key=this.objectTexture(object).key;
+      if (sprite.texture.key !== key) sprite.setTexture(key);
     }
   }
+
   selectObject(object: WorldObject | null) {
     if (object) this.selectPerson(null);
     this.inspectedTower=null;
@@ -723,7 +761,11 @@ export class IslandScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();
-    this.settlement.update(dt);
+    this.settlement.update(dt,!this.motionPaused);
+    if(this.settlement.released.length) {
+      for(const animal of this.settlement.released.splice(0)) {this.world.objects.push(animal);this.wildlife.adopt(animal);}
+      this.syncWildlifeArt();this.hooks.population();
+    }
     const liveIds = new Set(this.world.objects.map(o => o.id));
     let removed = false;
     for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); this.animalVisuals.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
@@ -771,6 +813,9 @@ export class IslandScene extends Phaser.Scene {
       this.syncWildlifeArt(dt);
       for (const event of events) {
         if(event.type==='born'){this.hooks.population();continue;}
+        if(event.type==='arrived'){this.hooks.population();this.hooks.message(`${objectName(event.animal)} dorazilo z okolí ostrova.`);continue;}
+        if(event.type==='left'){this.hooks.population();this.hooks.message(`${objectName(event.animal)} opustilo ostrov.`);continue;}
+        if(event.type==='starved'){this.hooks.population();this.hooks.message(`${objectName(event.victim)} uhynulo.`);continue;}
         if (event.type === 'eaten') {
           if (this.selected?.id === event.victimId) this.selectObject(null);
           this.sprites.get(event.victimId)?.destroy(); this.sprites.delete(event.victimId);
@@ -800,17 +845,17 @@ export class IslandScene extends Phaser.Scene {
     const frame = Math.floor(_time / 80);
     if (Math.floor(_time / 250) !== this.settlementFrame) { this.settlementFrame = Math.floor(_time / 250); this.drawSettlement(); this.hooks.settlement(this.settlement); }
     if (frame !== this.lastMinimapFrame) {
-      this.syncMineralArt();
-      this.lastMinimapFrame = frame; this.drawMinimap();
+      this.lastMinimapFrame = frame; this.drawMinimap(); this.syncBerryArt();
       const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
       const time=formatDuration;
       if(agent) {
-        const object=agent.object,states={wandering:'Prochází se',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera',mating:'Setkání s partnerem'};
-        const age=isJuvenile(object)?`Mládě (${object.sex==='female'?'samička':'sameček'}) · dospěje za ${time(ANIMAL_ADULT_AGE-object.age!)}`:object.sex==='female'?'Dospělá samice':'Dospělý samec';
+        const object=agent.object,traits=animalTraits(object.kind),adultAge=juvenileAge(object.kind);
+        const states={wandering:'Prochází se',foraging:'Hledá potravu',grazing:'Pase se',drinking:'Pije','going-water':'Jde k vodě',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera',mating:'Setkání s partnerem'};
+        const age=isJuvenile(object)?`Mládě (${object.sex==='female'?'samička':'sameček'}) · dospěje za ${time(adultAge-(object.age??0))}`:object.sex==='female'?'Dospělá samice':'Dospělý samec';
         const sleep=agent.sleeping>0?` · probudí se za ${time(agent.sleeping)}`:'';
         const pregnancy=agent.pregnancy!==null?` · ${agent.pregnancy>0?'Mládě za '+time(agent.pregnancy):'Mládě se brzy narodí'}`:'';
-        this.hooks.activity(`${age} · ${states[agent.state]}${sleep}${pregnancy} · zdraví ${object.health}/${object.category==='predators'?100:40}`);
-      } else this.hooks.activity('');
+        this.hooks.activity({ age, state: states[agent.state], sleep, pregnancy, health: object.health!, maxHealth: traits.maxHealth, hunger: agent.hunger, thirst: agent.thirst, fear: agent.fear, fatigue: agent.fatigue, endurance: traits.endurance, strength: this.wildlife.strength(agent) });
+      } else this.hooks.activity(null);
     }
   }
 
@@ -826,7 +871,12 @@ export class IslandScene extends Phaser.Scene {
     if(!building||!this.settlement.demolish(id))return false;
     this.drawSettlement();this.drawPlacement();this.notifyPeople();
     this.hooks.site(building.x,building.y);this.hooks.settlement(this.settlement);this.hooks.population();
-    this.hooks.message('Stavba byla zbourána.');
+    this.hooks.message(building.kind==='stable'?'Stáj byla zbourána a zvířata se vrátila do divočiny.':'Stavba byla zbourána.');
+    return true;
+  }
+  expandCorral(id:string) {
+    if(!this.settlement.expandCorral(id))return false;
+    this.drawSettlement();this.drawPlacement();this.hooks.settlement(this.settlement);this.hooks.population();
     return true;
   }
   startPlacement(kind:Building['kind']|null) {
@@ -865,14 +915,16 @@ export class IslandScene extends Phaser.Scene {
       art.destroy();this.buildingArt.delete(id);this.buildingLabels.get(id)?.destroy();this.buildingLabels.delete(id);
     }
     for (const b of this.settlement.buildings) {
-      const size=FOOTPRINTS[b.kind],p = toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
+      const stable=b.kind==='stable',size=FOOTPRINTS[b.kind];
+      const p=stable?toWorld(b.x+1.5,b.y+1):toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
       let g = this.buildingArt.get(b.id);
       if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, new BuildingLabel(this)); }
-      g.setScale(size).setDepth(p.y+(size-1)*20);
+      g.setScale(stable?1:size).setDepth(p.y+(size-1)*20);
       const stages=Math.ceil(b.progress*6);
-      const top=b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
+      const top=stable?(b.progress<=0?30:b.progress>=1?184:Math.round(130*b.progress+25)):b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
       this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):top)-12);
       g.clear();
+      if(stable) { this.drawStable(g,b); continue; }
       if(b.progress<1)drawFoundation(g,size);
       if(isFactory(b.kind)){drawFactory(g,b.kind,b.progress);continue;}
       if(b.kind==='warehouse'){drawWarehouse(g,b.progress);continue;}
@@ -882,6 +934,56 @@ export class IslandScene extends Phaser.Scene {
 
     }
     this.syncGroundItems();
+    this.syncStableAnimals();
+  }
+  private drawStable(g:Phaser.GameObjects.Graphics,b:Building) {
+    const anchor={x:b.x+1.5,y:b.y+1};
+    const local=(cell:Cell)=>({x:((cell.x-anchor.x)-(cell.y-anchor.y))*40,y:((cell.x-anchor.x)+(cell.y-anchor.y))*20});
+    for(const cell of [...stableBase(b.x,b.y),...(b.corral??[])]) {
+      const q=local(cell);
+      poly(g,[q.x,q.y-20,q.x+40,q.y,q.x,q.y+20,q.x-40,q.y],0x9a8a66,.5);
+      g.lineStyle(1,0x7e7255,.55);g.strokePoints([{x:q.x,y:q.y-20},{x:q.x+40,y:q.y},{x:q.x,y:q.y+20},{x:q.x-40,y:q.y}],true);
+    }
+    if(b.progress>=1) {
+      const corral=b.corral??[],occupied=new Set(corral.map(c=>`${c.x},${c.y}`));
+      const neighbours=[[1,0],[0,1],[-1,0],[0,-1]],posts=new Set<string>();
+      for(const cell of corral) {
+        const q=local(cell),corners=[{x:q.x,y:q.y-20},{x:q.x+40,y:q.y},{x:q.x,y:q.y+20},{x:q.x-40,y:q.y}];
+        for(let i=0;i<4;i++) {
+          const [dx,dy]=neighbours[i];if(occupied.has(`${cell.x+dx},${cell.y+dy}`))continue;
+          const a=corners[i],c=corners[(i+1)%4];
+          g.lineStyle(3,0x8a6a43);g.lineBetween(a.x,a.y-10,c.x,c.y-10);g.lineBetween(a.x,a.y-4,c.x,c.y-4);
+          for(const post of [a,c]) {
+            const key=`${post.x},${post.y}`;if(posts.has(key))continue;posts.add(key);
+            g.fillStyle(0x6f5436);g.fillRect(post.x-2,post.y-16,4,17);g.fillStyle(0xb08a55);g.fillRect(post.x-1,post.y-16,2,17);
+          }
+        }
+        g.fillStyle(0xc9a45c);g.fillEllipse(q.x,q.y-2,20,9);
+        g.fillStyle(0xe0c27c);g.fillEllipse(q.x,q.y-6,20,8);
+      }
+    }
+    drawStableShelter(g,b.progress);
+  }
+  private syncStableAnimals() {
+    const live=new Set<string>();
+    for(const b of this.settlement.buildings) {
+      if(b.kind!=='stable'||b.progress<1)continue;
+      const cells=b.corral??[];
+      (b.animals??[]).forEach((animal,index)=>{
+        const cell=cells[index%cells.length];if(!cell)return;
+        live.add(animal.id);
+        const p=toWorld(cell.x,cell.y);
+        const art=animalTexture({id:animal.id,kind:animal.kind,category:'animals',x:cell.x,y:cell.y,variant:animal.variant??0,sex:animal.sex,age:animal.age});
+        let sprite=this.stableAnimals.get(animal.id);
+        if(!sprite) {
+          sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);
+          this.stableAnimals.set(animal.id,sprite);
+        } else sprite.setTexture(art.key,art.frame);
+        const scale=.64;
+        sprite.setScale(scale).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*scale).setDepth(p.y+40).setVisible(true);
+      });
+    }
+    for(const [id,sprite] of this.stableAnimals)if(!live.has(id)){sprite.destroy();this.stableAnimals.delete(id);}
   }
 }
 

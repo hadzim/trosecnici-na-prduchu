@@ -17,7 +17,7 @@ test('strom vytvoří pět klád na zemi a dřevorubec se sekerou nosí po jedn�
   });
   expect(result.afterHarvest.inventory).toEqual([{kind:'axe',quantity:1}]);
   expect(result.afterHarvest.drops).toEqual([{ownerId:'tree',x:5,y:2,items:[{kind:'wood',quantity:5}]}]);
-  expect(result.max).toBe(2);expect(result.carried).toBe(1);expect(result.stock.wood).toBe(3);expect(result.ground).toBe(2);
+  expect(result.max).toBe(2);expect(result.carried).toBe(1);expect(result.stock.wood).toBe(5);expect(result.ground).toBe(0);
   expect(result.inventory).toEqual([{kind:'axe',quantity:1}]);
 });
 
@@ -130,7 +130,7 @@ for(const full of [false,true])test(`nosič odloží nástroje ${full?'na zem':'
     const p=structuredClone((window as any).prduch.people[0]);Object.assign(p,{x:2,y:2,path:[],inventory:[{kind:'axe',quantity:1},{kind:'pickaxe',quantity:1}]});
     const world={objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<16?{x,y,terrain:'grass'}:undefined};
     const drops:any[]=[{ownerId:'tree',x:4,y:2,items:[{kind:'wood',quantity:5}]},{ownerId:'rock',x:4,y:3,items:[{kind:'stone',quantity:1}]}];
-    const sim=new Settlement(world,[p],new Set(['1,1']),drops);sim.storages[0].items=full?{gold:5}:{};
+    const sim=new Settlement(world,[p],new Set(['1,1']),drops);sim.storages[0].items=full?{gold:7}:{};
     const house=sim.place('house',8,3);sim.setAction(p,'carry');let max=0,twoLogs=false,conserved=true;
     for(let i=0;i<1200;i++){
       sim.update(.1);max=Math.max(max,inventoryCount(p));twoLogs ||= p.inventory.some((i:any)=>i.kind==='wood'&&i.quantity===2);
@@ -143,5 +143,5 @@ for(const full of [false,true])test(`nosič odloží nástroje ${full?'na zem':'
     return{max,twoLogs,conserved,materials:house.materials,stock:sim.stock,groundTools:drops.flatMap(d=>d.items).filter(i=>['axe','pickaxe'].includes(i.kind)).reduce((n,i)=>n+i.quantity,0)};
   },full);
   expect(result.max).toBe(2);expect(result.twoLogs).toBe(true);expect(result.conserved).toBe(true);expect(result.materials).toEqual({wood:2,stone:1});
-  if(full){expect(result.groundTools).toBe(2);expect(result.stock.gold).toBe(5);}else{expect(result.groundTools).toBe(0);expect(result.stock.axe).toBe(1);expect(result.stock.pickaxe).toBe(1);}
+  if(full){expect(result.groundTools).toBe(2);expect(result.stock.gold).toBe(7);}else{expect(result.groundTools).toBe(0);expect(result.stock.axe).toBe(1);expect(result.stock.pickaxe).toBe(1);}
 });

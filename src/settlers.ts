@@ -5,9 +5,9 @@ import type { World } from './world';
 export interface Cell { x: number; y: number }
 export interface InventoryItem { kind: string; quantity: number }
 export interface DeathSite extends Cell { ownerId: string; items: InventoryItem[] }
-export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'mine' | 'build' | 'carry' | 'auto';
+export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'catch' | 'mine' | 'build' | 'carry' | 'auto';
 export const CARRY_CAPACITY=2;
-export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
+export const TOOL_KINDS=['axe','pickaxe','hammer','rope'] as const;
 export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress';
 export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; equipment?: InventoryItem[]; tower?:string; towerExit?:Cell; action?: WorkAction; sheltered?: string; workStatus?: string }
@@ -24,15 +24,18 @@ const SETTLER_PROFILES = [
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
 export function walkable(world: World, blocked: Set<string>, cell: Cell, size=1.5) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;
-  return (terrain === 'grass' || terrain === 'sand') && (!blocked.has(key(cell)) || fitsUnderTree(world,cell,size));
+  return (terrain === 'grass' || terrain === 'sand' || terrain === 'shallows') && (!blocked.has(key(cell)) || fitsUnderTree(world,cell,size));
 }
+/** Buildable land excludes shallow water: foundations need dry ground. */
 export function buildable(world: World, blocked: Set<string>, cell: Cell) {
-  const terrain=world.tileAt(cell.x,cell.y)?.terrain;
-  return terrain==='grass'&&!blocked.has(key(cell));
+  const terrain = world.tileAt(cell.x, cell.y)?.terrain;
+  return terrain === 'grass' && !blocked.has(key(cell));
 }
 /** Four neighbours prevent cutting diagonally through trees or across water. */
-export function findPath(world: World, blocked: Set<string>, start: Cell, goal: Cell, size=bodySize(start as Cell & {size?:number;kind?:string})): Cell[] | null {
+export function findPath(world: World, blocked: Set<string>, from: Cell, goal: Cell, size=bodySize(from as Cell & {size?:number;kind?:string})): Cell[] | null {
   if (!walkable(world, blocked, goal, size)) return null;
+  // Animals travel between tiles; round their position so the search starts on a real tile.
+  const start = { x: Math.round(from.x), y: Math.round(from.y) };
   const queue = [start];
   const parents = new Map<string, Cell | null>([[key(start), null]]);
   for (let i = 0; i < queue.length; i++) {

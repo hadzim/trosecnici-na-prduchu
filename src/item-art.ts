@@ -48,6 +48,12 @@ function smallItem(g:G,kind:string) {
   }
 }
 function heldTool(g:G,kind:string) {
+  if(kind==='rope') {
+    g.lineStyle(5,0xc9a46a);g.strokeEllipse(48,44,34,22);
+    g.lineStyle(3,0x8b6a43);g.strokeEllipse(48,44,20,12);
+    g.lineStyle(3.4,0xb08a55);g.lineBetween(64,34,74,24);
+    return;
+  }
   g.lineStyle(6,0x705238);g.lineBetween(40,85,54,30);
   g.lineStyle(3,0xbe965e);g.lineBetween(39,84,53,30);
   if(kind==='axe') {

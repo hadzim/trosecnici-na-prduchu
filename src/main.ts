@@ -1,4 +1,6 @@
 import { formatDuration } from './game-time';
+import { calendarLifeCycle } from './game-time';
+const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
 import { hasBow, towerZones, inTowerZone } from './tower-defense';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory } from './production';
@@ -7,9 +9,10 @@ import { itemIcon, actionIcon, buildingIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
 import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
-import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, demolitionRefund, type Building, type Settlement } from './settlement';
+import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, CORRAL_COST, demolitionRefund, type Building, type Livestock, type Settlement } from './settlement';
 import { isProtected, isJuvenile } from './wildlife';
-import { MAP_SIZE, SPECIES, objectName, type Category, type World, type WorldObject } from './world';
+import { animalTraits as rawAnimalTraits } from './animal-rules';
+import { MAP_SIZE, SPECIES, objectName, BERRY_MAX, type Category, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
@@ -137,7 +140,13 @@ function renderSelection(object: WorldObject | null) {
   if (!object) { if (view.kind === 'object') emptyPanel(); return; }
   view = { kind: 'object', id: object.id };
   const info = SPECIES[object.kind];
-  $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><p class="selection-description">${info.description}</p><p id="wildlife-state" class="section-hint"></p><span class="resource-tag">${info.resource}</span></section>`;
+  const clock=formatDuration;
+  const traits=object.category==='animals'||object.category==='predators'?animalTraits(object.kind):null;
+  if (traits) {
+    $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><div class="detail-tabs" role="tablist" aria-label="Informace o zvířeti"><button class="detail-tab" role="tab" aria-selected="true" aria-controls="tab-stav" data-tab="stav">Stav</button><button class="detail-tab" role="tab" aria-selected="false" aria-controls="tab-vlastnosti" data-tab="vlastnosti">Vlastnosti</button></div><div id="tab-stav" class="detail-pane" role="tabpanel"><p id="wildlife-state" class="section-hint"></p><p class="health-status">Zdraví <strong id="wildlife-health"></strong></p><meter id="wildlife-health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví zvířete"></meter><div class="storage-items wildlife-needs"><div><span>Hlad</span><strong id="wildlife-hunger"></strong></div><div><span>Žízeň</span><strong id="wildlife-thirst"></strong></div><div><span>Strach</span><strong id="wildlife-fear"></strong></div><div><span>Únava</span><strong id="wildlife-fatigue"></strong></div><div><span>Síla</span><strong id="wildlife-strength"></strong></div></div></div><div id="tab-vlastnosti" class="detail-pane" role="tabpanel" hidden><p class="selection-description">${info.description}</p><div class="storage-items wildlife-traits"><div><span>Březost</span><strong>${clock(traits.gestation)}</strong></div><div><span>Mládě</span><strong>${clock(traits.juvenile)}</strong></div><div><span>Další březost</span><strong>${clock(traits.breedRecovery)}</strong></div><div><span>Max. rychlost</span><strong>${traits.speed.toFixed(1)}</strong></div><div><span>Plachost</span><strong>${traits.shyness}</strong></div><div><span>Vytrvalost</span><strong>${traits.endurance}</strong></div><div><span>Síla</span><strong>${traits.strength}</strong></div></div><span class="resource-tag">${info.resource}</span></div></section>`;
+  } else {
+    $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><p class="selection-description">${info.description}</p>${object.category==='berries'?`<p class="health-status">Bobule <strong id="berry-count"></strong></p><meter id="berry-meter" min="0" max="${BERRY_MAX}" low="3" high="7" optimum="10" aria-label="Počet bobulí"></meter>`:''}<span class="resource-tag">${info.resource}</span></section>`;
+  }
   if(object.category==='minerals')$('#object-detail').insertAdjacentHTML('beforeend',`<p id="ore-count" class="health-status">Zbývá ${mineralRemaining(object)} / ${MINERAL_MAX} kusů · neobnovuje se</p>`);
   if (object.kind === 'wreck') renderStorage(scene.settlement, 'wreck-store', 'Vrak · skladiště');
   if (window.innerWidth <= 760) setSidebar(true);
@@ -165,6 +174,22 @@ function renderDrop(index:number) {
   const x=Math.round(pile.x),y=Math.round(pile.y);
   $('#context-content').innerHTML=`<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${x+1}, ${y+1}]</p><div class="storage-items">${groundItemRows(groundItemsAt(x,y))||'<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
 }
+function stableNeeds(animal: Livestock) {
+  return `hlad ${Math.round(animal.hunger??0)} · žízeň ${Math.round(animal.thirst??0)}${animal.pregnancy!=null?` · březí ${formatDuration(animal.pregnancy)}`:''}`;
+}
+function refreshStablePanel(building: Building) {
+  if(building.kind!=='stable'||building.progress<1)return;
+  const count=document.querySelector<HTMLElement>('#stable-count');
+  if(count)count.textContent=`Obsazeno ${building.animals?.length??0} / ${building.corral?.length??0} zvířat`;
+  for(const animal of building.animals??[]) {
+    const name=document.querySelector<HTMLElement>(`[data-animal-name="${animal.id}"]`);
+    if(name)name.textContent=objectName({kind:animal.kind,sex:animal.sex,age:animal.age} as WorldObject);
+    const needs=document.querySelector<HTMLElement>(`[data-animal-needs="${animal.id}"]`);
+    if(needs)needs.textContent=stableNeeds(animal);
+    const health=document.querySelector<HTMLElement>(`[data-animal-health="${animal.id}"]`);
+    if(health)health.textContent=`zdraví ${Math.round(animal.health)}`;
+  }
+}
 function renderFactory(building:Building) {
   const store=scene.settlement.storages.find(s=>s.id===building.id);
   const recipes=Object.entries(RECIPES).filter(([,r])=>r.building===building.kind);
@@ -178,7 +203,12 @@ function renderTower(building:Building) {
   $('#context-content').innerHTML=`<section id="building-detail"><h2>${buildingIcon('tower')}Strážní věž</h2><p>Obsazeno ${guards.length} / 1</p><p id="tower-range">${zone?`Ochrana okolí: ${zone.radius} políček`:'Bez lučištníka okolí nechrání.'}</p><p class="section-hint">Jeden lučištník chrání okolí 12 políček. Postava musí mít luk v ruce.</p>${guards.map(p=>`<button class="person-stop" data-descend="${p.id}">${p.name} · sestoupit</button>`).join('')}<h3>Poslat lučištníka</h3>${scene.people.filter(p=>guards.length<1&&p.health>0&&!p.tower&&!p.sheltered&&hasBow(p)).map(p=>`<button class="person-stop" data-station="${p.id}" data-tower="${building.id}" ${guards.length>=1?'disabled':''}>${p.name} · na věž</button>`).join('')||(guards.length>=1?'<p>Věž je plně obsazená.</p>':'<p>Nejprve dej postavě do ruky luk. Pak ji pošli sem tlačítkem nebo pravým kliknutím na věž.</p>')}<button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
 }
 function renderBuilding(building: Building) {
-  const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id),scene.settlement.storages.find(s=>s.id===building.id)]);
+  const structural=building.kind==='stable'?{
+    id:building.id,progress:building.progress,materials:building.materials,corral:building.corral?.length??0,
+    animals:building.animals?.map(animal=>animal.id)??[],expand:scene.settlement.canExpandCorral(building),
+    wood:scene.settlement.stock.wood??0,
+  }:building;
+  const stamp=JSON.stringify([structural,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id),scene.settlement.storages.find(s=>s.id===building.id)]);
   const previous=document.querySelector<HTMLElement>('#building-detail, #storage-detail');
   if(view.kind==='building' && view.id===building.id && previous?.dataset.stamp===stamp) return;
   view={kind:'building',id:building.id};
@@ -186,7 +216,7 @@ function renderBuilding(building: Building) {
   if(building.progress>=1&&isFactory(building.kind)){renderFactory(building);return;}
   if(building.kind==='tower'&&building.progress>=1){renderTower(building);return;}
   if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title,building.kind);
-  else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
+  else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':building.kind==='stable'?(()=>{const capacity=building.corral?.length??2,animals=building.animals??[],canExpand=scene.settlement.canExpandCorral(building),wood=scene.settlement.stock.wood??0;return`<h3>Ohrada</h3><p id="stable-count">Obsazeno ${animals.length} / ${capacity} zvířat</p><div class="storage-items">${animals.map(a=>`<div><span class="item-label animal-label">🐑 <span data-animal-name="${a.id}">${objectName({kind:a.kind,sex:a.sex,age:a.age} as WorldObject)}</span><small data-animal-needs="${a.id}">${stableNeeds(a)}</small></span><strong data-animal-health="${a.id}">zdraví ${Math.round(a.health)}</strong></div>`).join('')||'<p>Ohrada je prázdná. Vyber trosečníka, zvol akci Chytit zvíře a klikni pravým tlačítkem na ovci.</p>'}</div><p class="section-hint">Zvířata v ohradě jsou v bezpečí před šelmami. Každé zvětšení stojí ${CORRAL_COST} dřeva a pojme jedno zvíře navíc.</p><button id="expand-corral" class="person-stop" data-building-id="${building.id}" ${canExpand&&wood>=CORRAL_COST?'':'disabled'}>Zvětšit ohradu · ${CORRAL_COST} dřeva</button>${!canExpand?'<p class="section-hint">Další políčko ohrady je obsazené, mimo souš nebo na cestě.</p>':wood<CORRAL_COST?'<p class="section-hint">Ve skladech chybí dřevo.</p>':''}`;})():`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
   if(building.kind==='house' && building.progress>=1) for(const person of scene.people.filter(p=>p.sheltered===building.id)) $('#context-content').insertAdjacentHTML('beforeend',`<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`);
   const refund=demolitionRefund(building);
@@ -197,17 +227,17 @@ function renderBuilding(building: Building) {
 function renderTile(x:number,y:number) {
   const tile=world.tileAt(x,y);
   const items=groundItemsAt(x,y);
-  const stamp=JSON.stringify([x,y,tile?.terrain,scene.selectedPerson?.id,items]);
+  const stamp=JSON.stringify([x,y,tile?.terrain,items]);
   if(view.kind==='tile'&&document.querySelector<HTMLElement>('#tile-detail')?.dataset.stamp===stamp)return;
   view={kind:'tile',x,y};
-  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':'Vodní plocha'}</p><section id="ground-detail"><h3>Předměty na zemi</h3><div class="storage-items">${groundItemRows(items)||'<p>Na zemi nic neleží.</p>'}</div></section><p class="section-hint">Stavby vybereš ikonou kladiva nad levým menu.</p>${scene.selectedPerson?`<button id="move-to-tile" class="person-stop">Poslat sem: ${scene.selectedPerson.name}</button>`:''}</section>`;
+  $('#context-content').innerHTML=`<section id="tile-detail"><h2>Políčko [${x+1}, ${y+1}]</h2><p>${tile?.terrain==='grass'?'Travnatá plocha':tile?.terrain==='sand'?'Písečná pláž':tile?.terrain==='shallows'?'Mělká voda':tile?.terrain==='pond'?'Jezírko':'Moře'}</p><section id="ground-detail"><h3>Předměty na zemi</h3><div class="storage-items">${groundItemRows(items)||'<p>Na zemi nic neleží.</p>'}</div></section><p class="section-hint">Stavby vybereš ikonou kladiva nad levým menu.</p></section>`;
   $('#tile-detail').dataset.stamp=stamp;
 }
 function renderBuildMenu() {
   const stamp=JSON.stringify(scene.settlement.buildings.map(b=>[b.kind,b.progress>=1]));
   if(view.kind==='build-menu'&&document.querySelector<HTMLElement>('#build-menu')?.dataset.stamp===stamp)return;
   view={kind:'build-menu'};
-  $('#context-content').innerHTML=`<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom místo na trávě. Červená políčka označují překážku.</p><div class="build-grid">${(Object.keys(BUILDING_NAMES) as Building['kind'][]).map(kind=>`<button class="build-choice" title="${blurb}" data-build-kind="${kind}" aria-pressed="${scene.placementKind===kind}"><strong>${buildingIcon(kind)}<span class="build-name">${BUILDING_NAMES[kind]}</span></strong><span class="build-size">${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]}</span><span class="build-cost" aria-label="${COSTS[kind].wood} dřeva, ${COSTS[kind].stone} ${stone}"><span>${itemIcon('wood')}${COSTS[kind].wood}</span><span>${itemIcon('stone')}${COSTS[kind].stone}</span></span><small>${kind==='house'?'Úkryt pro 2 trosečníky':kind==='warehouse'?'Kapacita 50 předmětů':isFactory(kind)?'Výroba · 5 míst pro každou vstupní surovinu':'Strážní ochoz se žlutou vlajkou'} · postaveno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress>=1).length} / rozestavěno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress<1).length}</small></button>`).join('')}</div><p class="section-hint">Umístění zrušíš pravým tlačítkem nebo Escape.</p><button id="cancel-placement" class="person-stop">Zrušit umisťování</button></section>`;
+  $('#context-content').innerHTML=`<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom místo na trávě. Červená políčka označují překážku.</p><div class="build-grid">${(Object.keys(BUILDING_NAMES) as Building['kind'][]).map(kind=>{const size=kind==='stable'?'3 × 2 + 1 × 2':`${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]}`;const stone=COSTS[kind].stone===1?'kámen':COSTS[kind].stone<5?'kameny':'kamenů';const blurb=kind==='house'?'Úkryt pro 2 trosečníky':kind==='warehouse'?'Kapacita 50 předmětů':kind==='tower'?'Strážní ochoz se žlutou vlajkou':isFactory(kind)?'Výroba · 5 míst pro každou vstupní surovinu':'Bezpečná ohrada pro 2 zvířata (lze rozšířit)';return`<button class="build-choice" title="${blurb}" data-build-kind="${kind}" aria-pressed="${scene.placementKind===kind}"><strong>${buildingIcon(kind)}<span class="build-name">${BUILDING_NAMES[kind]}</span></strong><span class="build-size">${size}</span><span class="build-cost" aria-label="${COSTS[kind].wood} dřeva, ${COSTS[kind].stone} ${stone}"><span>${itemIcon('wood')}${COSTS[kind].wood}</span><span>${itemIcon('stone')}${COSTS[kind].stone}</span></span><small>${blurb} · postaveno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress>=1).length} / rozestavěno ${scene.settlement.buildings.filter(b=>b.kind===kind&&b.progress<1).length}</small></button>`;}).join('')}</div><p class="section-hint">Umístění zrušíš pravým tlačítkem nebo Escape.</p><button id="cancel-placement" class="person-stop">Zrušit umisťování</button></section>`;
   $('#build-menu').dataset.stamp=stamp;
 }
 
@@ -236,11 +266,27 @@ const { scene } = createGame(seed, {
       const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id),label=document.querySelector('#ore-count');
       if(object&&label){if(object.category==='minerals')label.textContent=`Zbývá ${mineralRemaining(object)} / ${MINERAL_MAX} kusů · neobnovuje se`;else renderSelection(object);}
     }
-    const element=document.querySelector('#wildlife-state');if(element)element.textContent=status;
-    if(view.kind==='object') {
+    if (view.kind === 'object') {
       const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id),title=document.querySelector('#object-detail h2');
       if(object&&title)title.textContent=objectName(object);
+      if(object?.category==='berries') {
+        const count=Math.floor(object.berries??0);
+        const label=document.querySelector('#berry-count');if(label)label.textContent=`${count} / ${BERRY_MAX}`;
+        const meter=document.querySelector<HTMLMeterElement>('#berry-meter');if(meter)meter.value=count;
+      }
     }
+    const state=document.querySelector('#wildlife-state');
+    if (status) {
+      if(state)state.textContent=`${status.age} · ${status.state}${status.sleep}${status.pregnancy}`;
+      const set=(id:string,value:string)=>{const el=document.querySelector('#'+id);if(el)el.textContent=value;};
+      set('wildlife-health',`${Math.round(status.health)} / ${status.maxHealth}`);
+      const meter=document.querySelector<HTMLMeterElement>('#wildlife-health-meter');if(meter){meter.max=status.maxHealth;meter.value=status.health;}
+      set('wildlife-hunger',`${Math.round(status.hunger)} %`);
+      set('wildlife-thirst',`${Math.round(status.thirst)} %`);
+      set('wildlife-fear',`${Math.round(status.fear)} %`);
+      set('wildlife-fatigue',`${Math.round(status.fatigue)} / ${Math.round(status.endurance)}`);
+      set('wildlife-strength',`${Math.round(status.strength)}`);
+    } else if (state) state.textContent='';
   },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
@@ -248,7 +294,10 @@ const { scene } = createGame(seed, {
     if(view.kind==='build-menu')renderBuildMenu();
     if(view.kind==='map') renderMapInfo();
     if(view.kind==='tile') renderTile(view.x,view.y);
-    if(view.kind==='building') { const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id); if(b) renderBuilding(b);else emptyPanel(); }
+    if(view.kind==='building') {
+      const b=settlement.buildings.find(b=>view.kind==='building'&&b.id===view.id);
+      if(b){renderBuilding(b);refreshStablePanel(b);}else emptyPanel();
+    }
     else if(view.kind==='object') { const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id); if(object?.kind==='wreck') renderStorage(settlement,'wreck-store','Vrak · skladiště'); }
   },
   zoom: percent => { $('#zoom-label').textContent = `${percent} %`; },
@@ -333,12 +382,21 @@ document.addEventListener('click', event => {
   if(person) scene.selectPerson(person.dataset.selectPerson!);
   const action=target.closest<HTMLElement>('[data-action]');
   if(action) scene.setAction(action.dataset.action as WorkAction);
+  const tab=target.closest<HTMLElement>('.detail-tab');
+  if(tab?.dataset.tab) {
+    for(const button of document.querySelectorAll<HTMLElement>('.detail-tab')) button.setAttribute('aria-selected', String(button===tab));
+    for(const pane of document.querySelectorAll<HTMLElement>('.detail-pane')) pane.hidden = pane.id !== `tab-${tab.dataset.tab}`;
+  }
   const build=target.closest<HTMLElement>('[data-build-kind]');
   if(build) {scene.startPlacement(build.dataset.buildKind as Building['kind']);setSidebar(false);}
   if(target.closest('#cancel-placement'))scene.startPlacement(null);
   const demolition=target.closest<HTMLElement>('#demolish-building');
   if(demolition?.dataset.buildingId)scene.demolishBuilding(demolition.dataset.buildingId);
-  if(view.kind==='tile'&&target.closest('#move-to-tile')){scene.movePerson(view.x,view.y);setSidebar(false);}
+  const expand=target.closest<HTMLElement>('#expand-corral');
+  if(expand?.dataset.buildingId) {
+    if(scene.expandCorral(expand.dataset.buildingId)) toast(`Ohrada se zvětšila · −${CORRAL_COST} dřeva.`);
+    else toast(`Ohradu nelze zvětšit: chybí ${CORRAL_COST} dřeva nebo volné místo.`);
+  }
   const leave=target.closest<HTMLElement>('[data-leave-id]');
   if(leave) { const person=scene.people.find(p=>p.id===leave.dataset.leaveId); if(person){scene.settlement.setAction(person,'move');scene.selectPerson(person.id);} }
 

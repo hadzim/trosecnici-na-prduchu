@@ -1,9 +1,11 @@
+import { animalJuvenileAge as juvenileAge } from './game-time';
 import Phaser from 'phaser';
-import { ANIMAL_ADULT_AGE, type WorldObject } from './world';
+
+import type { WorldObject } from './world';
 import type { WildlifeAgent } from './wildlife';
 
 type V = [number, number, number];
-type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
+type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
 type Pose = 'idle' | 'walk' | 'run' | 'rest';
 interface Face { points: V[]; color: string; depth: number }
 export interface AnimalVisual {
@@ -11,7 +13,7 @@ export interface AnimalVisual {
 }
 const WIDTH = 144, HEIGHT = 152, GROUND = 123;
 export const ANIMAL_GROUND_OFFSET=HEIGHT-GROUND;
-const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'wolf', 'bear', 'tiger', 'jaguar'];
+const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'hare', 'wolf', 'bear', 'tiger', 'jaguar'];
 const POSES: [Pose, number][] = [['idle', 1], ['walk', 6], ['run', 6], ['rest', 5]];
 // Reflection pairs three of the eight compass directions.
 const DIRECTIONS = [0, 1, 3, 4, 5];
@@ -88,6 +90,7 @@ const ANATOMY: Record<string, Anatomy> = {
   sheep: { length: 39, width: 25, height: 24, leg: 14, fur: 0xe7e1c4, pale: 0xfff3d9, dark: 0x68675b },
   deer: { length: 42, width: 18, height: 19, leg: 28, fur: 0xbb8652, pale: 0xe9c896, dark: 0x6a523e },
   boar: { length: 41, width: 25, height: 25, leg: 13, fur: 0x88715b, pale: 0xae9070, dark: 0x514b40 },
+  hare: { length: 25, width: 14, height: 13, leg: 10, fur: 0xb08a63, pale: 0xd9c2a4, dark: 0x6f5a45 },
   wolf: { length: 43, width: 18, height: 20, leg: 22, fur: 0x95a6ad, pale: 0xd4d8c6, dark: 0x5b7280 },
   bear: { length: 47, width: 29, height: 31, leg: 20, fur: 0x98734f, pale: 0xc3a077, dark: 0x644d38 },
   tiger: { length: 45, width: 20, height: 20, leg: 22, fur: 0xe3a14f, pale: 0xf6dfad, dark: 0x574636 },
@@ -96,7 +99,7 @@ const ANATOMY: Record<string, Anatomy> = {
 
 function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const kind = style.split('-')[0], a = ANATOMY[kind], m = new Model(direction);
-  const deer = kind === 'deer', sheep = kind === 'sheep', bear = kind === 'bear', wolf = kind === 'wolf', boar = kind === 'boar';
+  const deer = kind === 'deer', sheep = kind === 'sheep', bear = kind === 'bear', wolf = kind === 'wolf', boar = kind === 'boar', hare = kind === 'hare';
   const cat = kind === 'tiger' || kind === 'jaguar', moving = pose === 'walk' || pose === 'run', running = pose === 'run';
   const phase = frame / 6 * Math.PI * 2, rest = pose === 'rest' ? (frame + 1) / 5 : 0;
   const settle = rest * rest * (3 - 2 * rest), closed = rest > .6;
@@ -112,7 +115,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     const hip: V = [front * a.length * .32, side * a.width * .35, a.leg + 3 - drop + bob];
     const foot: V = [hip[0] + swing + front * 6 * settle, side * a.width * (.35 + .09 * settle), 2 + lift];
     const knee: V = [(hip[0] + foot[0]) / 2 + front * (deer ? -2 : 2) + 5 * settle, foot[1], (hip[2] + foot[2]) / 2];
-    const thickness = bear ? 9 : deer ? 3.7 : sheep ? 4.3 : 5;
+    const thickness = bear ? 9 : deer ? 3.7 : sheep ? 4.3 : hare ? 2.6 : 5;
     m.bone(hip, knee, thickness + (bear ? 2 : 0), thickness, a.fur);
     m.bone(knee, foot, thickness * .78, thickness * .8, deer || sheep ? a.dark : a.fur);
     m.block([foot[0] + 1.5, foot[1], foot[2]], [thickness + 2.5, thickness + 1, 3.5], deer || sheep || boar ? a.dark : a.fur, .32);
@@ -127,7 +130,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     const tip: V = [-a.length / 2 - 22, 0, z + (wolf ? -9 : 13) + wag];
     m.bone(tailStart, middle, wolf ? 7 : 3.5, wolf ? 7 : 3.5, a.fur);
     m.bone(middle, tip, wolf ? 5 : 3, wolf ? 5 : 3, wolf ? a.pale : a.dark);
-  } else m.bone(tailStart, add(tailStart, [-5, 0, boar ? 4 : -3]), sheep ? 6 : 3, sheep ? 6 : 3, sheep || deer ? a.pale : a.fur);
+  } else m.bone(tailStart, add(tailStart, [-5, 0, boar ? 4 : hare ? 2 : -3]), sheep ? 6 : hare ? 4 : 3, sheep ? 6 : hare ? 4 : 3, sheep || deer || hare ? a.pale : a.fur);
   if (sheep) {
     for (const x of [-12, 0, 12]) for (const side of [-1, 1]) B([x, side * 8, 8], [14, 14, 12], a.pale, .6);
     for (const x of [-10, 4, 14]) B([x, 11, -1], [12, 8, 12], a.fur, .5);
@@ -135,21 +138,21 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   if (boar) for (let i = 0; i < 5; i++) B([-13 + i * 6, 0, 13 + (i % 2)], [5, 8, 6], a.dark, .2);
   if (wolf) { B([-4, 0, 8], [30, 11, 6], a.dark, .5); B([17, 0, 5], [16, 23, 24], a.pale, .4); B([18, 0, 10], [11, 19, 17], a.fur, .4); }
   if (bear) B([9, 0, 9], [25, 27, 24], a.fur, .5);
-  const neckRise = deer ? 18 : wolf ? 8 : bear ? 4 : sheep ? 3 : cat ? 6 : 0;
-  const headX = a.length / 2 + (deer ? 8 : bear ? 9 : 6) + 3 * settle;
+  const neckRise = deer ? 18 : wolf ? 8 : bear ? 4 : sheep ? 3 : hare ? 4 : cat ? 6 : 0;
+  const headX = a.length / 2 + (deer ? 8 : bear ? 9 : hare ? 4 : 6) + 3 * settle;
   const headZ = z + neckRise + 6 - settle * (deer ? 7 : 5) + (moving ? Math.sin(phase)*.6 : 0);
   if (deer) B([17, 0, 14 - 3 * settle], [12, 12, 29], a.fur, .35, .26);
   const head: V = [headX, 0, headZ];
   const H = (offset: V, size: V, color = a.fur, bevel = .35, pitch = 0) => m.block(add(head, offset), size, color, bevel, pitch);
-  const headSize: V = bear ? [20, 22, 19] : sheep ? [16, 13, 17] : deer ? [17, 11, 13] : boar ? [20, 18, 19] : [17, 16, 17];
-  H([0, 0, 0], headSize, sheep ? a.dark : a.fur);
+  const headSize: V = bear ? [20, 22, 19] : sheep ? [16, 13, 17] : deer ? [17, 11, 13] : boar ? [20, 18, 19] : hare ? [12, 10, 11] : [17, 16, 17];
+  H([0, 0, 0], headSize, sheep || hare ? a.dark : a.fur);
   if (deer) H([-4, 0, -10], [7, 9, 17], a.pale);
-  const muzzleX = headSize[0] / 2 + 3;
-  H([muzzleX, 0, -4], [deer || wolf || boar ? 13 : 10, headSize[1] * .76, 8], sheep ? 0x858270 : a.pale, .4);
-  H([muzzleX + (deer || wolf || boar ? 6 : 4), 0, -3], [3, headSize[1] * .42, 4], boar ? 0xb18a75 : 0x394746);
+  const muzzleX = headSize[0] / 2 + 3, longMuzzle = deer || wolf || boar;
+  H([muzzleX, 0, -4], [longMuzzle ? 13 : hare ? 6 : 10, headSize[1] * .76, hare ? 6 : 8], sheep ? 0x858270 : a.pale, .4);
+  H([muzzleX + (longMuzzle ? 6 : hare ? 2 : 4), 0, -3], [hare ? 2 : 3, headSize[1] * .42, hare ? 3 : 4], boar ? 0xb18a75 : 0x394746);
   for (const side of [-1, 1]) {
-    const earHeight = deer || wolf ? 10 : bear ? 6 : boar ? 8 : 6;
-    m.block(add(head,[-3, side * headSize[1] * .42, headSize[2] / 2 + 2]), [deer ? 5 : 6, deer ? 4 : 5, earHeight], sheep ? a.dark : a.fur, .35, deer || wolf ? -.25 : .1, deer||wolf||boar?.5:0);
+    const earHeight = hare ? 21 : deer || wolf ? 10 : bear ? 6 : boar ? 8 : 6;
+    m.block(add(head,[-3, side * headSize[1] * .42, headSize[2] / 2 + 2]), [hare ? 3.4 : deer ? 5 : 6, hare ? 3 : deer ? 4 : 5, earHeight], sheep || hare ? a.dark : a.fur, .35, hare ? -.28 : deer || wolf ? -.25 : .1, hare ? .35 : deer||wolf||boar?.5:0);
     H([-1, side * (headSize[1] * .42 + 1), headSize[2] / 2 + 3], [2, 2, earHeight * .55], bear ? a.dark : 0xd3ad91, .3);
     H([4, side * (headSize[1] / 2 + .4), 2], [3.3, 1.2, closed ? .9 : 3.3], 0x293d3b, .1);
     if (!closed) H([4.7, side * (headSize[1] / 2 + 1.1), 2.8], [1, .6, 1], 0xffefb8, .1);
@@ -180,7 +183,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
 }
 
 export function animalStyle(object: WorldObject): Style {
-  const young = (object.age ?? ANIMAL_ADULT_AGE) < ANIMAL_ADULT_AGE;
+  const young = (object.age ?? juvenileAge(object.kind)) < juvenileAge(object.kind);
   if (object.kind === 'deer' && (young || object.sex === 'female')) return 'deer-female';
   if (object.kind === 'sheep' && !young && object.sex === 'male') return 'sheep-male';
   return object.kind as Style;

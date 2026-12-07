@@ -1,7 +1,7 @@
 import { MINERAL_MAX } from './minerals';
 import { equipped } from './equipment';
 import Phaser from 'phaser';
-import { type Species } from './world';
+import { BERRY_MAX, type Species } from './world';
 import type { Settler } from './settlers';
 import { createAnimalTextures } from './animal-art';
 
@@ -44,13 +44,15 @@ function oak(g: G, variant: number) {
   brick(g, x, bottom - 99, 52, 30, 30, 0xb5d478, 0x86b359, 0x679d4c);
 }
 
-function berries(g: G) {
+const BERRY_SPOTS: [number, number][] = [[-18, -21], [-3, -37], [13, -22], [8, -31], [-6, -16], [-14, -12], [3, -15], [17, -14], [-10, -27], [18, -27]];
+function berries(g: G, count: number) {
   const x = 80, y = 149;
   shadow(g, x, y, 49);
   brick(g, x - 10, y - 20, 32, 21, 17, 0x82a956, 0x5d8c46, 0x437741, true);
   brick(g, x + 12, y - 20, 31, 20, 16, 0x95b85d, 0x6b994b, 0x4d8244, true);
   brick(g, x, y - 35, 29, 18, 19, 0xa6c66b, 0x779f4b, 0x5e8b44, true);
-  for (const [dx, dy] of [[-18, -21], [-3, -37], [13, -22], [8, -31], [-6, -16]]) {
+  for (let i = 0; i < Math.min(count, BERRY_SPOTS.length); i++) {
+    const [dx, dy] = BERRY_SPOTS[i];
     g.fillStyle(0x943e46); g.fillCircle(x + dx, y + dy, 3.8);
     g.fillStyle(0xea8b7b); g.fillCircle(x + dx - 1, y + dy - 1, 1.4);
   }
@@ -95,14 +97,17 @@ export function createArt(scene: Phaser.Scene) {
   brick(g,12,8,18,12,10,0xc3cbbd,0x889a92,0xa0b0a7);
   g.generateTexture('material-stone',24,24);g.clear();
   const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'wreck'];
-  for (const kind of kinds) for (let variant = 0; variant < 3; variant++) {
-    g.clear();
-    if (kind === 'pine') pine(g, variant);
-    else if (kind === 'oak') oak(g, variant);
-    else if (kind === 'berries') berries(g);
-    else if (kind === 'wreck') wreck(g);
-    else rock(g, kind, variant);
-    g.generateTexture(`${kind}-${variant}`, 160, 172);
+  for (const kind of kinds) {
+    const variants = kind === 'berries' ? BERRY_MAX + 1 : 3;
+    for (let variant = 0; variant < variants; variant++) {
+      g.clear();
+      if (kind === 'pine') pine(g, variant);
+      else if (kind === 'oak') oak(g, variant);
+      else if (kind === 'berries') berries(g, variant);
+      else if (kind === 'wreck') wreck(g);
+      else rock(g, kind, variant);
+      g.generateTexture(`${kind}-${variant}`, 160, 172);
+    }
   }
   for(const kind of ['iron','coal','gold'] as const)for(let variant=0;variant<3;variant++)for(let count=0;count<=MINERAL_MAX;count++) {
     g.clear();rock(g,kind,variant,count);g.generateTexture(`mineral-${kind}-${variant}-${count}`,160,172);

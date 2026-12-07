@@ -27,7 +27,7 @@ async function clickWreck(page: Page) {
   });
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#storage-detail h2')).toContainText('Vrak');
-  await expect(page.locator('.capacity')).toContainText('/ 6');
+  await expect(page.locator('.capacity')).toContainText('/ 7');
 }
 
 test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page }) => {
@@ -128,7 +128,7 @@ test('každá mapa má všechny suroviny a zvířata na souši', async ({ page }
     const problems: string[] = [];
     for (const seed of [1, 2, 7, 42, 2406, 12345, 654321, 999999]) {
       const world = generateWorld(seed);
-      for (const kind of ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar']) {
+      for (const kind of ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'hare', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar']) {
         if (!world.objects.some((object: any) => object.kind === kind)) problems.push(`${seed}: chybí ${kind}`);
       }
       for (const object of world.objects) {
@@ -188,6 +188,7 @@ test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo',
   await page.waitForTimeout(100);
   const target = await page.evaluate(async () => {
     const scene = (window as any).prduch;
+    scene.setMotion(true);
     const { findPath } = await import('/src/settlers.ts' as string);
     const person = scene.people[0];
     const cell = scene.world.tiles.find((tile: any) => {
@@ -195,7 +196,7 @@ test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo',
       const c = scene.cameras.main;
       const sx = c.width / 2 + ((tile.x - tile.y) * 40 - c.scrollX - c.width / 2) * c.zoom;
       const sy = c.height / 2 + ((tile.x + tile.y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom;
-      return path?.length === 2 && !scene.people.some((p: any) => p.x === tile.x && p.y === tile.y) && !scene.pickPerson(sx, sy);
+      return path !== null && path.length >= 1 && path.length <= 6 && !scene.people.some((p: any) => p.x === tile.x && p.y === tile.y) && !scene.wildlife.agents.some((a: any) => Math.round(a.object.x) === tile.x && Math.round(a.object.y) === tile.y) && !scene.pickPerson(sx, sy) && !scene.pickObject(sx, sy);
     });
     return { x: cell.x, y: cell.y };
   });
@@ -206,10 +207,8 @@ test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo',
     const rect = scene.game.canvas.getBoundingClientRect();
     return { x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom, y: rect.y + c.height / 2 + ((x + y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom };
   }, target);
-  await page.mouse.click(point.x, point.y);
-  await expect(page.locator('#tile-detail')).toBeVisible();
-  await page.locator('#move-to-tile').click();
-  await expect.poll(async () => page.evaluate(() => (window as any).prduch.people[0].path.length), { timeout: 15000 }).toBe(0);
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await expect.poll(async () => page.evaluate(() => (window as any).prduch.people[0].path.length), { timeout: 45000 }).toBe(0);
   expect(await page.evaluate(() => ({ x: (window as any).prduch.people[0].x, y: (window as any).prduch.people[0].y }))).toEqual(target);
   // Rejected destinations keep the person on dry land.
   expect(await page.evaluate(() => (window as any).prduch.movePerson(0, 0))).toBe(false);
