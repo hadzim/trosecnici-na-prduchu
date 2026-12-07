@@ -7,12 +7,12 @@ test('poloměr určuje počet živých lučištníků na dokončené věži',asy
     const b={id:'tower',kind:'tower',x:20,y:20,progress:1,materials:{}},p=s.people[0],q=s.people[1];
     Object.assign(p,{tower:b.id,inventory:[{kind:'bow',quantity:2}]});Object.assign(q,{tower:b.id,inventory:[]});
     const one=towerZones([b],[p,q]);q.inventory=[{kind:'bow',quantity:1}];const two=towerZones([b],[p,q]);q.health=0;const dead=towerZones([b],[p,q]);p.inventory=[];const empty=towerZones([b],[p,q]);p.inventory=[{kind:'bow',quantity:1}];b.progress=.9;
-    return{one:one[0].radius,two:two[0].radius,dead:dead[0].radius,empty,incomplete:towerZones([b],[p,q]),edge:inTowerZone({x:30,y:20},one),outside:inTowerZone({x:30.01,y:20},one),extended:inTowerZone({x:32,y:20},two)};
+    return{one:one[0].radius,two:two[0].radius,dead:dead[0].radius,empty,incomplete:towerZones([b],[p,q]),edge:inTowerZone({x:32,y:20},one),outside:inTowerZone({x:32.01,y:20},one),extended:inTowerZone({x:32,y:20},two)};
   });
-  expect(r).toEqual({one:10,two:12,dead:10,empty:[],incomplete:[],edge:true,outside:false,extended:true});
+  expect(r).toEqual({one:12,two:12,dead:12,empty:[],incomplete:[],edge:true,outside:false,extended:true});
 });
 
-test('lučištníci musí přijít, rezervují jen dvě místa a při zbourání bezpečně sestoupí',async({page})=>{
+test('lučištníci musí přijít, rezervují jen jedno místo a při zbourání bezpečně sestoupí',async({page})=>{
   const r=await page.evaluate(async()=>{
     const {Settlement}=await import('/src/settlement.ts' as string),{advanceSettler}=await import('/src/settlers.ts' as string),{towerZones}=await import('/src/tower-defense.ts' as string);
     const tiles=Array.from({length:400},(_,i)=>({x:i%20,y:Math.floor(i/20),terrain:'grass'}));
@@ -25,7 +25,7 @@ test('lučištníci musí přijít, rezervují jen dvě místa a při zbourání
     const exit={...people[0].towerExit};sim.setAction(people[0],'move');const left={x:people[0].x,y:people[0].y,tower:people[0].tower??null};sim.demolish(b.id);
     return{noBow,a,c,third,before,stationed,range,bows,exit,left,remaining:people.filter((p:any)=>p.tower).length};
   });
-  expect(r.noBow).toBe(false);expect(r.a&&r.c).toBe(true);expect(r.third).toBe(false);expect(r.before).toEqual([]);expect(r.stationed).toBe(2);expect(r.range).toBe(12);expect(r.bows).toBe(true);expect(r.left).toEqual({...r.exit,tower:null});expect(r.remaining).toBe(0);
+  expect(r.noBow).toBe(false);expect(r.a).toBe(true);expect(r.c).toBe(false);expect(r.third).toBe(false);expect(r.before).toEqual([]);expect(r.stationed).toBe(1);expect(r.range).toBe(12);expect(r.bows).toBe(true);expect(r.left).toEqual({...r.exit,tower:null});expect(r.remaining).toBe(0);
 });
 
 test('všechny šelmy respektují ochranu a nově obsazený prostor opustí bez teleportování',async({page})=>{
@@ -33,7 +33,7 @@ test('všechny šelmy respektují ochranu a nově obsazený prostor opustí bez 
     const {WildlifeSimulation}=await import('/src/wildlife.ts' as string),{towerZones,inTowerZone}=await import('/src/tower-defense.ts' as string);
     const tiles=Array.from({length:3600},(_,i)=>({x:i%60,y:Math.floor(i/60),terrain:'grass',variant:0}));
     const prey:any={id:'prey',kind:'hare',category:'animals',x:30,y:25,variant:0,age:9999};
-    const objects=[prey,...['wolf','bear','tiger','jaguar'].map((kind,i)=>({id:kind,kind,category:'predators',x:36,y:25+i,variant:0,age:9999}))];
+    const objects=[prey,...['wolf','bear','tiger','jaguar'].map((kind,i)=>({id:kind,kind,category:'predators',x:38,y:25+i,variant:0,age:9999}))];
     const world={seed:2406,tiles,objects,tileAt:(x:number,y:number)=>tiles.find(t=>t.x===x&&t.y===y)},b={id:'guard',kind:'tower',x:25,y:25,progress:1,materials:{}};
     const people=(window as any).prduch.people.slice(0,2).map((p:any,i:number)=>({...p,x:i?35:25,y:25,inventory:i?[]:[{kind:'bow',quantity:1}],tower:i?undefined:b.id,equipment:[],path:[]}));
     const zones=()=>towerZones([b],people),sim=new WildlifeSimulation(world,people,new Set(['25,25']),zones);
@@ -64,6 +64,23 @@ test('věž má ovládání posádky a lučištník se vykreslí nahoře s lukem
     const image=s.peopleSprites.get(p.id),ground=(p.x+p.y)*20-1660;
     return{tower:p.tower,raised:image.y<ground-100,visible:image.visible,depth:image.depth>s.buildingArt.get(b.id).depth,bow:s.heldItems.get(p.id).some((i:any)=>i.visible&&i.texture.key==='held-bow')};
   });
-  expect(r.tower).toBeTruthy();expect(r.raised&&r.visible&&r.depth&&r.bow).toBe(true);await expect(page.locator('#tower-range')).toContainText('10 políček');
+  expect(r.tower).toBeTruthy();expect(r.raised&&r.visible&&r.depth&&r.bow).toBe(true);await expect(page.locator('#tower-range')).toContainText('12 políček');
   await page.locator('[data-descend="settler-0"]').click();expect(await page.evaluate(()=>(window as any).prduch.people[0].tower??null)).toBeNull();
+});
+
+test('tower coverage follows placement and selection and clears afterwards',async({page})=>{
+  const r=await page.evaluate(async()=>{
+    const {towerCoverage}=await import('/src/tower-defense.ts' as string),s=(window as any).prduch;
+    const tile=s.world.tiles.find((t:any)=>s.settlement.canPlace(t.x,t.y,'tower')),b=s.settlement.place('tower',tile.x,tile.y);
+    s.inspectBuilding(b);const selected=s.coverageKey,drawn=s.towerCoverageArt.commandBuffer.length;
+    s.selectPerson(s.people[0].id);s.drawPlacement();const cleared=s.towerCoverageArt.commandBuffer.length;
+    s.cameras.main.centerOn((tile.x-tile.y)*40,(tile.x+tile.y)*20-1660);
+    s.placementPointer={x:s.cameras.main.width/2,y:s.cameras.main.height/2};s.startPlacement('tower');s.drawPlacement();const preview=s.coverageKey,previewDrawn=s.towerCoverageArt.commandBuffer.length;
+    s.placementPointer=null;s.drawPlacement();const left=s.coverageKey;
+    s.startPlacement(null);s.inspectBuilding(b);s.settlement.demolish(b.id);s.drawPlacement();const demolished=s.coverageKey;
+    const world={tiles:Array.from({length:31*31},(_,i)=>({x:i%31,y:Math.floor(i/31)}))};
+    const cells=towerCoverage(world as any,{x:15,y:15});
+    return{selected,expected:`${tile.x},${tile.y}`,drawn,cleared,preview,previewDrawn,left,demolished,edge:cells.some((c:any)=>c.x===27&&c.y===15),outside:cells.some((c:any)=>Math.hypot(c.x-15,c.y-15)>12)};
+  });
+  expect(r.selected).toBe(r.expected);expect(r.drawn).toBeGreaterThan(0);expect(r.cleared).toBe(0);expect(r.preview).toBe(r.expected);expect(r.previewDrawn).toBeGreaterThan(0);expect(r.left).toBe('');expect(r.demolished).toBe('');expect(r.edge).toBe(true);expect(r.outside).toBe(false);
 });

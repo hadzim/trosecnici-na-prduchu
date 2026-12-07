@@ -1,5 +1,5 @@
 import { GameCalendar, formatDuration } from './game-time';
-import { towerZones, inTowerZone } from './tower-defense';
+import { towerZones, inTowerZone, towerCoverage } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import { isFactory } from './production';
@@ -45,6 +45,9 @@ export class IslandScene extends Phaser.Scene {
   private groundItems=new Map<string,Phaser.GameObjects.Image>();
   private heldItems=new Map<string,Phaser.GameObjects.Image[]>();
   private groundSignature='';
+  private towerCoverageArt!: Phaser.GameObjects.Graphics;
+  private inspectedTower:string|null=null;
+  private coverageKey='';
   private placementPreview!: Phaser.GameObjects.Graphics;
   placementKind:Building['kind']|null=null;
   private placementPointer:{x:number;y:number}|null=null;
@@ -107,6 +110,7 @@ export class IslandScene extends Phaser.Scene {
     this.selection = this.add.graphics().setDepth(10000);
     this.healthBars = this.add.graphics().setDepth(9997);
     this.placementPreview=this.add.graphics().setDepth(9994);
+    this.towerCoverageArt=this.add.graphics().setDepth(-9998);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
@@ -456,13 +460,14 @@ export class IslandScene extends Phaser.Scene {
   }
   selectObject(object: WorldObject | null) {
     if (object) this.selectPerson(null);
+    this.inspectedTower=null;
     this.selected = object;
     this.selectedTile = object ? `${Math.round(object.x)},${Math.round(object.y)}` : '';
     this.hooks.select(object);
     this.drawSelection();
   }
   inspectBuilding(building: Building) {
-    this.selectPerson(null); this.selected=null; this.selection.clear(); this.hooks.building(building);
+    this.selectPerson(null); this.selected=null; this.selection.clear(); this.inspectedTower=building.kind==='tower'?building.id:null;this.drawPlacement(); this.hooks.building(building);
   }
 
   private drawSelection() {
@@ -537,6 +542,7 @@ export class IslandScene extends Phaser.Scene {
   setMotion(paused: boolean) { this.motionPaused = paused; }
 
   selectPerson(id: string | null, focus = false) {
+    this.inspectedTower=null;
     this.selectedPerson = this.people.find(person => person.id === id) ?? null;
     if (this.selectedPerson) {
       this.selected = null;
@@ -825,12 +831,26 @@ export class IslandScene extends Phaser.Scene {
   }
   startPlacement(kind:Building['kind']|null) {
     this.placementKind=kind;this.placementPreview?.clear();
+    if(kind)this.inspectedTower=null;
+    this.coverageKey='';this.towerCoverageArt?.clear();
+    if(this.settlement)this.drawPlacement();
     this.hooks.placement?.(kind);
     this.game.canvas.style.cursor=kind?'crosshair':'';
     this.hooks.hover(null);
   }
   private drawPlacement() {
     this.placementPreview.clear();
+    const selected=this.settlement.buildings.find(b=>b.id===this.inspectedTower);
+    const pointer=this.placementPointer?this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y):null;
+    const hovered=this.placementKind==='tower'&&pointer?toTile(pointer.x,pointer.y):null;
+    const center=hovered??(!this.placementKind?selected:null),key=center?`${center.x},${center.y}`:'';
+    if(key!==this.coverageKey){
+      this.coverageKey=key;this.towerCoverageArt.clear();
+      if(center)for(const cell of towerCoverage(this.world,center)){
+        const p=toWorld(cell.x,cell.y);
+        poly(this.towerCoverageArt,[p.x,p.y-19,p.x+38,p.y,p.x,p.y+19,p.x-38,p.y],0xf49b38,.27);
+      }
+    }
     if(!this.placementKind||!this.placementPointer)return;
     const point=this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y),tile=toTile(point.x,point.y);
     for(const cell of this.settlement.placementCells(this.placementKind,tile.x,tile.y)) {

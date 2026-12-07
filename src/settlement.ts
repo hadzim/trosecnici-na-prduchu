@@ -1,5 +1,5 @@
 import { days, POSTPARTUM } from './game-time';
-import { hasBow, leaveTower } from './tower-defense';
+import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
@@ -192,7 +192,7 @@ export class Settlement {
     if(building.kind!=='house'&&building.kind!=='tower')return false;
     if(building.kind==='tower'&&!hasBow(person))return false;
     const occupied=this.people.filter(p=>p.sheltered===building.id||p.tower===building.id||(this.jobs.get(p.id)?.kind==='shelter'&&this.jobs.get(p.id)?.target===building.id)).length;
-    if(occupied>=2)return false;
+    if(occupied>=(building.kind==='tower'?TOWER_CAPACITY:2))return false;
     this.setAction(person,'move');return this.assign(person,'shelter',building.id,building);
   }
   target(person: Settler, object: WorldObject) {
@@ -330,7 +330,7 @@ export class Settlement {
         }
         drop!.items=drop!.items.filter(i=>i.quantity>0);this.jobs.delete(person.id);this.nextScan.set(person.id,0);
       } else if(job.kind==='shelter') {
-        if(this.people.filter(p=>p.sheltered===building!.id||p.tower===building!.id).length<2) {
+        if(this.people.filter(p=>p.sheltered===building!.id||p.tower===building!.id).length<(building!.kind==='tower'?TOWER_CAPACITY:2)) {
           if(building!.kind==='tower') {
             if(!hasBow(person)){this.jobs.delete(person.id);continue;}
             person.towerExit={x:person.x,y:person.y};person.x=building!.x;person.y=building!.y;person.tower=building!.id;person.path=[];person.action='move';

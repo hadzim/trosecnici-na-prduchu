@@ -3,11 +3,16 @@ import {walkable,key,type Cell,type Settler} from './settlers';
 import type {World,WorldObject} from './world';
 import {bodySize} from './body-size';
 export interface TowerZone extends Cell {radius:number;id:string}
+export const TOWER_RADIUS=12;
+export const TOWER_CAPACITY=1;
+export function towerCoverage(world:World,center:Cell){
+  return world.tiles.filter(tile=>Math.hypot(tile.x-center.x,tile.y-center.y)<=TOWER_RADIUS);
+}
 export const hasBow=(person:Settler)=>person.inventory.some(i=>i.kind==='bow'&&i.quantity>0);
 export function towerZones(buildings:Building[],people:Settler[]):TowerZone[] {
   return buildings.filter(b=>b.kind==='tower'&&b.progress>=1).flatMap(b=>{
     const guards=people.filter(p=>p.health>0&&p.tower===b.id&&hasBow(p)).length;
-    return guards?[{id:b.id,x:b.x,y:b.y,radius:guards>=2?12:10}]:[];
+    return guards?[{id:b.id,x:b.x,y:b.y,radius:TOWER_RADIUS}]:[];
   });
 }
 export const inTowerZone=(cell:Cell,zones:TowerZone[])=>zones.some(z=>Math.hypot(cell.x-z.x,cell.y-z.y)<=z.radius);
