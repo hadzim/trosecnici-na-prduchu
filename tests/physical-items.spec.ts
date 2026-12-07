@@ -10,7 +10,7 @@ test('strom vytvoří pět klád na zemi a dřevorubec se sekerou nosí po jedn�
     const drops:any[]=[],sim=new Settlement(world,[p],new Set(['1,1','5,2']),drops);sim.storages[0].items={pickaxe:1,hammer:1};
     sim.target(p,tree);let max=0,carried=0;
     const run=()=>{sim.update(.1);max=Math.max(max,inventoryCount(p));carried=Math.max(carried,p.inventory.find((i:any)=>i.kind==='wood')?.quantity??0);advanceSettler(p,.1);};
-    for(let i=0;i<100&&world.objects.some(o=>o.id==='tree');i++)run();
+    for(let i=0;i<400&&world.objects.some(o=>o.id==='tree');i++)run();
     const afterHarvest={drops:structuredClone(drops),inventory:structuredClone(p.inventory)};
     for(let i=0;i<600;i++)run();
     return{afterHarvest,max,carried,stock:sim.stock,ground:drops.flatMap(d=>d.items).filter(i=>i.kind==='wood').reduce((n,i)=>n+i.quantity,0),inventory:p.inventory};

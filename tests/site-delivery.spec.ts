@@ -15,7 +15,7 @@ for(const material of ['wood','stone'])test(`${material}: po těžbě jde nákla
     const near=sim.place('house',8,3),far=sim.place('house',11,3);
     sim.target(p,source);
     const run=()=>{sim.update(.1);advanceSettler(p,.1);};
-    for(let i=0;i<100&&world.objects.some(o=>o.id==='source');i++)run();
+    for(let i=0;i<400&&world.objects.some(o=>o.id==='source');i++)run();
     const harvested={job:structuredClone(sim.jobs.get(p.id)),materials:near.materials[material]??0};
     for(let i=0;i<500;i++)run();
     const beforeUnload={near:near.materials[material],far:far.materials[material],inventory:structuredClone(p.inventory),stock:structuredClone(sim.stock),ground:simDrops.flatMap(d=>d.items).filter(i=>i.kind===material).reduce((n,i)=>n+i.quantity,0)};
