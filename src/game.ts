@@ -1,6 +1,7 @@
 import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
+import { ShallowWaterEffect } from './shallow-water';
 import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
@@ -44,6 +45,7 @@ export class IslandScene extends Phaser.Scene {
   private settlementFrame = -1;
   selectedPerson: Settler | null = null;
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
+  private wading = new ShallowWaterEffect();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
   private peopleSignature = '';
   private hooks: MapHooks;
@@ -402,6 +404,7 @@ export class IslandScene extends Phaser.Scene {
       const scale=.55+.45*Math.min(1,(object.age??ANIMAL_ADULT_AGE)/ANIMAL_ADULT_AGE);
       const sleep=agent.state==='sleeping',sy=scale*(visual.rest===1?1+Math.sin(this.simulationTime*1.8)*.008:1);
       sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale,sy).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
+      this.wading.apply(sprite,this.world,object,ANIMAL_GROUND_OFFSET,6,this.simulationTime);
       const artTop=(sprite.frame.customData as {silhouetteTop:number}).silhouetteTop;
       const bubbleY=sprite.y-(sprite.height-artTop)*sy-8;
       if(agent.state==='attacking')sprite.setTint(0xffbf99);
@@ -580,7 +583,7 @@ export class IslandScene extends Phaser.Scene {
       if (person.health <= 0 || person.sheltered || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
-      if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172) continue;
+      if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172 || !this.wading.isAboveWater(sprite,localY)) continue;
       if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, sprite.texture.key) ?? 0) > 100) return person;
     }
     return null;
@@ -589,7 +592,7 @@ export class IslandScene extends Phaser.Scene {
     if(!image.visible||!image.getBounds().contains(x,y))return false;
     const local=image.getWorldTransformMatrix().applyInverse(x,y);
     let px=Math.floor(local.x+image.displayOriginX),py=Math.floor(local.y+image.displayOriginY);
-    if(px<0||py<0||px>=image.width||py>=image.height)return false;
+    if(px<0||py<0||px>=image.width||py>=image.height||!this.wading.isAboveWater(image,py))return false;
     if(image.flipX)px=image.width-1-px;
     return (this.textures.getPixelAlpha(px,py,image.texture.key,image.frame.name)??0)>100;
   }
@@ -712,12 +715,13 @@ export class IslandScene extends Phaser.Scene {
       sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
+      const sink=this.wading.apply(sprite,this.world,person,21,8,_time/1000);
       this.syncHeldItems(person,_time);
-      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
+      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118 + sink).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
       else if (person.health < 100 || this.selectedPerson?.id === person.id) {
-        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112, 38, 5);
-        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111, 36 * person.health / 100, 3);
+        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112 + sink, 38, 5);
+        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111 + sink, 36 * person.health / 100, 3);
       }
     }
     this.syncGroundItems();
