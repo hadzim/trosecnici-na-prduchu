@@ -1,3 +1,4 @@
+import { bodySize, trunkHeight } from './body-size';
 import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
@@ -144,6 +145,7 @@ export class IslandScene extends Phaser.Scene {
       const pos = toWorld(object.x, object.y);
       const art=this.objectTexture(object);
       const sprite = this.add.image(pos.x, pos.y + 21, art.key, art.frame).setOrigin(.5, 1).setDepth(pos.y);
+      if(object.category==='trees')sprite.setDepth(pos.y+.5);
       sprite.setVisible(!this.hidden.has(object.category));
       this.sprites.set(object.id, sprite);
       if (object.category !== 'animals' && object.category !== 'predators') this.blocked.add(`${object.x},${object.y}`);
@@ -385,6 +387,10 @@ export class IslandScene extends Phaser.Scene {
     const objects = [...this.world.objects].sort((a, b) => this.sprites.get(b.id)!.depth - this.sprites.get(a.id)!.depth);
     for (const object of objects) {
       const sprite = this.sprites.get(object.id)!;
+      if(object.category==='trees'&&sprite.alpha<1) {
+        const occupant=this.world.objects.find(o=>(o.category==='animals'||o.category==='predators')&&Math.round(o.x)===object.x&&Math.round(o.y)===object.y&&this.imageHit(this.sprites.get(o.id)!,pos.x,pos.y));
+        if(occupant)return occupant;
+      }
       if(this.imageHit(sprite,pos.x,pos.y))return object;
     }
     return null;
@@ -539,7 +545,7 @@ export class IslandScene extends Phaser.Scene {
     // Finish the current edge when redirecting, so a new order never cuts a corner.
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
-    const route = findPath(this.world, this.blocked, start, { x, y });
+    const route = findPath(this.world, this.blocked, start, { x, y }, bodySize(person));
     if (!route) { this.hooks.message('Tudy to nejde. Vyber volné místo na dostupné souši.'); return false; }
     this.settlement.setAction(person, 'move');
     person.path = moving ? [start, ...route] : route;
@@ -580,7 +586,7 @@ export class IslandScene extends Phaser.Scene {
     const object = this.pickObject(x, y);
     for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
       const sprite = this.peopleSprites.get(person.id)!;
-      if (person.health <= 0 || person.sheltered || (object && this.sprites.get(object.id)!.depth > sprite.depth)) continue;
+      if (person.health <= 0 || person.sheltered || (object && !(object.category==='trees'&&Math.round(person.x)===object.x&&Math.round(person.y)===object.y)&&this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172 || !this.wading.isAboveWater(sprite,localY)) continue;
@@ -723,6 +729,10 @@ export class IslandScene extends Phaser.Scene {
         this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112 + sink, 38, 5);
         this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111 + sink, 36 * person.health / 100, 3);
       }
+    }
+    for(const tree of this.world.objects)if(tree.category==='trees') {
+      const occupied=this.people.some(p=>!p.sheltered&&Math.round(p.x)===tree.x&&Math.round(p.y)===tree.y)||this.wildlife.agents.some(a=>Math.round(a.object.x)===tree.x&&Math.round(a.object.y)===tree.y);
+      this.sprites.get(tree.id)?.setAlpha(occupied?.45:1);
     }
     this.syncGroundItems();
     this.notifyPeople();

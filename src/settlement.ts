@@ -104,7 +104,7 @@ export class Settlement {
       if(dx>=0&&dx<size&&dy>=0&&dy<size&&size>1)continue;
       const cell = { x: Math.round(target.x) + dx, y: Math.round(target.y) + dy };
       if (dist(cell, target) > 1.15) continue;
-      const path = findPath(this.world, this.blocked, start, cell);
+      const path = findPath(this.world, this.blocked, start, cell, person.size??1.5);
       if (path && (!best || path.length < best.length)) best = path;
     }
     if (!best) return false;

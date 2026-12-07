@@ -1,3 +1,4 @@
+import { bodySize, fitsUnderTree } from './body-size';
 import type { World } from './world';
 
 export interface Cell { x: number; y: number }
@@ -8,7 +9,7 @@ export const CARRY_CAPACITY=2;
 export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
 export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress';
-export interface Settler extends Cell { id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
+export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0xe1d4b2, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
   { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
@@ -20,13 +21,17 @@ const SETTLER_PROFILES = [
   { name: 'Lída', appearance: 'pink-dress', color: 0xe993bf, description: 'Pečlivá sběratelka mušlí a ostrovních pokladů. V růžových šatech hledá nejkrásnější místo pro zahrádku, kde jednou porostou jahody pro celou osadu.' },
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
-export function walkable(world: World, blocked: Set<string>, cell: Cell) {
+export function walkable(world: World, blocked: Set<string>, cell: Cell, size=1.5) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;
-  return (terrain === 'grass' || terrain === 'sand') && !blocked.has(key(cell));
+  return (terrain === 'grass' || terrain === 'sand') && (!blocked.has(key(cell)) || fitsUnderTree(world,cell,size));
+}
+export function buildable(world: World, blocked: Set<string>, cell: Cell) {
+  const terrain=world.tileAt(cell.x,cell.y)?.terrain;
+  return (terrain==='grass'||terrain==='sand')&&!blocked.has(key(cell));
 }
 /** Four neighbours prevent cutting diagonally through trees or across water. */
-export function findPath(world: World, blocked: Set<string>, start: Cell, goal: Cell): Cell[] | null {
-  if (!walkable(world, blocked, goal)) return null;
+export function findPath(world: World, blocked: Set<string>, start: Cell, goal: Cell, size=bodySize(start as Cell & {size?:number;kind?:string})): Cell[] | null {
+  if (!walkable(world, blocked, goal, size)) return null;
   const queue = [start];
   const parents = new Map<string, Cell | null>([[key(start), null]]);
   for (let i = 0; i < queue.length; i++) {
@@ -39,7 +44,7 @@ export function findPath(world: World, blocked: Set<string>, start: Cell, goal: 
     }
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const next = { x: current.x + dx, y: current.y + dy };
-      if (!parents.has(key(next)) && walkable(world, blocked, next)) { parents.set(key(next), current); queue.push(next); }
+      if (!parents.has(key(next)) && walkable(world, blocked, next, size)) { parents.set(key(next), current); queue.push(next); }
     }
   }
   return null;
@@ -54,7 +59,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === SETTLER_PROFILES.length) break;
     }
     if (cells.length < SETTLER_PROFILES.length) continue;
-    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: [], path: [], health: 100 }));
+    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, size:1.5, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: [], path: [], health: 100 }));
   }
   throw new Error('Na ostrově chybí místo pro celou posádku.');
 }

@@ -1,3 +1,4 @@
+import { bodySize, trunkHeight } from './body-size';
 export const MAP_SCALE = 2;
 export const MAP_SIZE = 42 * MAP_SCALE;
 export const TILE_W = 80;
@@ -10,7 +11,7 @@ export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
 export const ANIMAL_ADULT_AGE=120;
 export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'wreck' | PredatorKind;
 export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
-export interface WorldObject { id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string }
+export interface WorldObject { size?:number; trunkHeight?:number; id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string }
 export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
 
 const ANIMAL_NAMES:Partial<Record<Species,{male:string;female:string;baby:string}>>={
@@ -106,6 +107,8 @@ export function generateWorld(seed: number): World {
   const add = (tile: Tile, kind: Species, category: Category) => {
     const object:WorldObject={id:`${kind}-${tile.x}-${tile.y}`,kind,category,x:tile.x,y:tile.y,variant:Math.floor(random()*3)};
     if(category==='animals'||category==='predators'){object.sex=objects.filter(o=>o.kind===kind).length%2?'female':'male';object.age=ANIMAL_ADULT_AGE;}
+    if(category==='trees')object.trunkHeight=trunkHeight(object);
+    if(category==='animals'||category==='predators')object.size=bodySize(object);
     objects.push(object);return object;
   };
   const grasses = tiles.filter(tile => tile.terrain === 'grass');
