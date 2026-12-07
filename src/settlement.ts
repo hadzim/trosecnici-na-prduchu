@@ -1,7 +1,7 @@
 import { days, POSTPARTUM } from './game-time';
 import { hasBow, leaveTower } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
-import { FACTORIES, RECIPES, factoryInputs, isFactory, type FactoryKind } from './production';
+import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
 import { findPath, walkable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import type { World, WorldObject } from './world';
@@ -59,13 +59,10 @@ export class Settlement {
       let store=this.storages.find(s=>s.id===building.id);
       if(!store){store={id:building.id,x:building.x,y:building.y,size:FOOTPRINTS[building.kind],capacity:factoryInputs(building.kind).length*5,items:{},factory:building.kind};this.storages.push(store);}
       building.production??=[];
-      if(building.kind==='foundry'&&!building.production.length)this.queueProduction(building.id,'steel');
       const current=building.production[0];if(!current)continue;
       current.remaining=Math.max(0,current.remaining-dt);
       if(current.remaining===0) {
-        const size=FOOTPRINTS[building.kind],cells:Cell[]=[];
-        for(let i=0;i<size;i++)cells.push({x:building.x+i,y:building.y-1},{x:building.x-1,y:building.y+i},{x:building.x+size,y:building.y+i},{x:building.x+i,y:building.y+size});
-        const position=cells.find(c=>walkable(this.world,this.blocked,c))??building;
+        const position=factoryEntrance(building);
         this.dropItems(position,[{kind:current.item,quantity:1}],building.id);building.production.shift();
       }
     }

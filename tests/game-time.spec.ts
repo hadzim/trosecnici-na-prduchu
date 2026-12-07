@@ -25,7 +25,7 @@ test('rození a dospívání používají nové dny a výroba nezobrazuje sekund
   });
   expect(r.gestation).toBe(180);expect(r.juvenile).toBe(360);expect(r.rest).toBe(300);expect(r.mining).toBe(15);expect(r.recipes.every(s=>s>=15&&s%15===0)).toBe(true);
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'test-shop',kind:'toolshop',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
-  await expect(page.locator('[data-produce=axe]')).toContainText('1 den');await expect(page.locator('[data-produce=pickaxe]')).toContainText('2 dny');
+  await expect(page.locator('.production-row:has([data-produce=axe])')).toContainText('1 den');await expect(page.locator('.production-row:has([data-produce=pickaxe])')).toContainText('2 dny');
   await expect(page.locator('#building-detail')).not.toContainText(/d+ s/);
 });
 

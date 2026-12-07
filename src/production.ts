@@ -15,3 +15,5 @@ export const RECIPES:Record<string,Recipe>={
 };
 export const factoryInputs=(kind:string)=>kind==='foundry'?['iron','coal']:kind==='toolshop'?['wood','steel']:['rope','wood','steel'];
 export const isFactory=(kind:string):kind is FactoryKind=>kind in FACTORIES;
+/** Tile immediately outside the left/front doorway of the 3×3 workshops. */
+export const factoryEntrance=(building:{x:number;y:number})=>({x:building.x+1,y:building.y+3});
