@@ -44,3 +44,33 @@ test('armored character health is shown against 300 in the list and detail',asyn
  await expect(page.locator('#health-meter')).toHaveJSProperty('low',105);await expect(page.locator('#health-meter')).toHaveJSProperty('value',90);
  await page.locator('#people-menu-button').click();await expect(page.locator('[data-select-person="settler-1"]')).toHaveAttribute('data-health','low');
 });
+
+for(const source of ['ground','storage'])test(`armor from ${source} can be worn with both hands full after walking to it`,async({page})=>{
+ await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+ const r=await page.evaluate(async source=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{advanceSettler,actorMaxHealth}=await import('/src/settlers.ts' as string);
+  const tiles=Array.from({length:400},(_,i)=>({x:i%20,y:Math.floor(i/20),terrain:'grass',variant:0}));
+  const world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:10,y:10,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<20&&y<20?tiles[y*20+x]:undefined};
+  const p={id:'worker',size:1.5,x:2,y:2,health:40,path:[],equipment:[],inventory:[{kind:'sword',quantity:1},{kind:'shield',quantity:1}],action:'move'} as any;
+  const drops=source==='ground'?[{x:10,y:10,ownerId:'armor',items:[{kind:'armor',quantity:1}]}]:[],sim=new Settlement(world,[p],new Set(['10,10']),drops);
+  sim.storages[0].items=source==='storage'?{armor:1}:{};
+  const requested=sim.requestArmor(p),first={job:sim.jobs.get(p.id)?.kind,moving:p.path.length>0,body:p.equipment.length};
+  for(let i=0;i<500&&!p.equipment.length;i++){sim.update(.1);advanceSettler(p,.1,world);}
+  return{requested,first,equipment:p.equipment,inventory:p.inventory,health:p.health,max:actorMaxHealth(p),
+   left:(sim.stock.armor??0)+drops.reduce((n,d)=>n+d.items.filter(i=>i.kind==='armor').reduce((n,i)=>n+i.quantity,0),0)};
+ },source);
+ expect(r.requested).toBe(true);expect(r.first).toEqual({job:'equip',moving:true,body:0});expect(r.equipment).toEqual([{kind:'armor',quantity:1}]);
+ expect(r.inventory).toEqual([{kind:'sword',quantity:1},{kind:'shield',quantity:1}]);expect(r.health).toBe(120);expect(r.max).toBe(300);expect(r.left).toBe(0);
+});
+
+test('a knight can take armor off and immediately put it back on from the visible top control',async({page})=>{
+ await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:30000});
+ await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.scene.pause();s.selectPerson(s.people[1].id);});
+ await expect(page.locator('#person-armor [data-unequip=armor]')).toBeVisible();await page.locator('#person-armor [data-unequip=armor]').click();
+ await expect(page.locator('#person-health')).toHaveText('Zdraví 100 / 100');await expect(page.locator('#person-armor [data-wear-armor]')).toBeEnabled();
+ await page.locator('#person-armor [data-wear-armor]').click();
+ const r=await page.evaluate(()=>{const s=(window as any).prduch;s.update(2000,0);const p=s.people[1];return{body:p.equipment,inventory:p.inventory,health:p.health,ground:s.deathSites.flatMap((d:any)=>d.items).filter((i:any)=>i.kind==='armor').reduce((n:number,i:any)=>n+i.quantity,0)};});
+ expect(r.body).toEqual([{kind:'armor',quantity:1}]);expect(r.health).toBe(300);expect(r.ground).toBe(0);expect(r.inventory).toEqual([{kind:'sword',quantity:1},{kind:'shield',quantity:1}]);
+ await expect(page.locator('#person-armor [data-unequip=armor]')).toBeVisible();
+  await expect(page.locator('[data-unequip=armor]')).toHaveCount(1);await expect(page.locator('#person-equipment')).toContainText('Tělo Brnění');
+});

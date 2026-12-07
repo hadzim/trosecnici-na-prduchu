@@ -400,18 +400,25 @@ function renderPeople(people: Settler[], selected: string | null) {
   const detail=$('#person-detail');
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${icons.search}<span>Najít</span></button></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
+    detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
     $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="${isCarrier(person)?'Činnost nosiče':'Akce trosečníka'}">${Object.entries(ACTIONS).filter(([id])=>!isCarrier(person)||id==='carry').map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
 
   }
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) button.setAttribute('aria-pressed',String(button.dataset.action===(person.action??'move')));
+  const armor=$('#person-armor'),worn=person.equipment?.some(i=>i.kind==='armor'&&i.quantity>0)??false;
+  const dressing=scene.settlement.jobs.get(person.id)?.kind==='equip',canDress=scene.settlement.canWearArmor(person);
+  const armorStamp=JSON.stringify([isCarrier(person),worn,dressing,canDress]);
+  if(armor.dataset.stamp!==armorStamp){
+    armor.dataset.stamp=armorStamp;
+    armor.innerHTML=isCarrier(person)?'':`<button class="armor-toggle" ${worn?'data-unequip="armor"':'data-wear-armor="true"'} ${!worn&&(!canDress||dressing)?'disabled':''} title="${worn?'Sundat brnění. Při plných rukou zůstane na zemi.':canDress?'Obléct brnění z ruky, ze země nebo ze skladu. 300 zdraví, poloviční rychlost.':'Brnění není k dispozici.'}">${itemIcon('armor')}<span>${worn?'Sundat brnění':dressing?'Jde si obléct brnění':'Obléct brnění'}</span></button>`;
+  }
   $('#person-cargo').innerHTML = `${isCarrier(person)?'Brašny':'Náklad'} ${inventoryCount(person)}/${CARRY_CAPACITY}: ` + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
   const gear=$('#person-equipment');
   const gearStamp=JSON.stringify([person.inventory,person.equipment,scene.settlement.stock]);
   if(gear.dataset.stamp!==gearStamp) {
     gear.dataset.stamp=gearStamp;
     if(isCarrier(person))gear.innerHTML=`<div class="equipment-controls">${person.inventory.map(item=>`<button data-drop-held="${item.kind}">${itemIcon(item.kind)}Položit</button>`).join('')}</div>`;
-    else gear.innerHTML=`<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment??[]).map(i=>ITEMS[i.kind]).join(', ')||'volné'}</p><div class="equipment-controls">${(person.equipment??[]).map(i=>`<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`).join('')}${person.inventory.filter(i=>i.kind==='armor').map(i=>`<button data-equip="${i.kind}" ${(person.equipment??[]).length?'disabled':''}>${itemIcon(i.kind)}Obléct brnění</button>`).join('')}${person.inventory.map(i=>`<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(k=>(scene.settlement.stock[k]??0)>0).map(k=>`<button data-take-gear="${k}" ${inventoryCount(person)>=2?'disabled':''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`).join('')}</div>`;
+    else gear.innerHTML=`<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment??[]).map(i=>ITEMS[i.kind]).join(', ')||'volné'}</p><div class="equipment-controls">${(person.equipment??[]).filter(i=>i.kind!=='armor').map(i=>`<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`).join('')}${person.inventory.map(i=>`<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(k=>k!=='armor'&&(scene.settlement.stock[k]??0)>0).map(k=>`<button data-take-gear="${k}" ${inventoryCount(person)>=2?'disabled':''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`).join('')}</div>`;
   }
   $('#leave-house').hidden = !person.sheltered&&!person.tower;
   $('#leave-house').textContent=person.tower?'Sestoupit z věže':'Vyjít z domu';
@@ -445,9 +452,10 @@ document.addEventListener('click', event => {
   if(production){scene.settlement.queueProduction(production.dataset.factory!,production.dataset.produce!);const b=scene.settlement.buildings.find(b=>b.id===production.dataset.factory);if(b)renderFactory(b);}
   const cancelProduction=target.closest<HTMLElement>('[data-cancel-produce]');
   if(cancelProduction){scene.settlement.cancelProduction(cancelProduction.dataset.factory!,cancelProduction.dataset.cancelProduce!);const b=scene.settlement.buildings.find(b=>b.id===cancelProduction.dataset.factory);if(b)renderFactory(b);}
-  const equipment=target.closest<HTMLElement>('[data-equip], [data-unequip], [data-drop-held], [data-take-gear]');
+  const equipment=target.closest<HTMLElement>('[data-equip], [data-unequip], [data-drop-held], [data-take-gear], [data-wear-armor]');
   if(equipment&&scene.selectedPerson) {
     const p=scene.selectedPerson;
+    if(equipment.dataset.wearArmor&&!scene.settlement.requestArmor(p))toast('K brnění se nelze dostat.');
     if(equipment.dataset.equip)scene.settlement.equip(p,equipment.dataset.equip);
     if(equipment.dataset.unequip)scene.settlement.unequip(p,equipment.dataset.unequip);
     if(equipment.dataset.dropHeld)scene.settlement.dropHeld(p,equipment.dataset.dropHeld);

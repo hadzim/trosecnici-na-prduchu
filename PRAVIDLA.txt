@@ -207,6 +207,11 @@ Na těle je samostatné místo pro brnění; toto místo nezabírá ruce.
 Meče, štíty a brnění jsou skutečné předměty, ne pouze vzhled postav.
 Oblečené brnění zpomaluje chůzi na polovinu, ale zvyšuje maximum
 zdraví ze 100 na 300. Brnění pouze nesené v rukou tento účinek nemá.
+Hned pod jménem člověka je tlačítko „Sundat brnění“ nebo „Obléct
+brnění“. Při plných rukou zůstane sundané brnění na zemi. Pro opětovné
+oblečení není nutné uvolňovat ruce: postava si k brnění na zemi nebo
+ve skladu fyzicky dojde a nasadí si je přímo na tělo. Brnění v rukou
+oblékne rovnou. Pokud není dostupný žádný volný kus, tlačítko se vypne.
 Při oblékání a sundávání zůstává zachované procento zdraví:
 50/100 se změní na 150/300 a po sundání opět na 50/100.
 Zpomalení se násobí se zpomalením vody, takže obrněný člověk jde

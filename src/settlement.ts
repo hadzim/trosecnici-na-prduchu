@@ -52,7 +52,7 @@ export function demolitionRefund(building:Building):InventoryItem[] {
   } else materials=building.materials;
   return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
 }
-interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean; reserve?:boolean }
+interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool' | 'equip'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean; reserve?:boolean; source?:'ground'|'storage' }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : action === 'build' ? 'hammer' : action === 'catch' ? 'rope' : undefined;
 const toolName = (tool:string) => tool==='axe'?'sekeru':tool==='hammer'?'kladivo':tool==='rope'?'lano':'krumpáč';
 const isTool=(kind:string)=>(TOOL_KINDS as readonly string[]).includes(kind)||isEquipment(kind);
@@ -255,9 +255,28 @@ export class Settlement {
   equip(person:Settler,kind:string) {
     if(isCarrier(person)||kind!=='armor'||(person.equipment??[]).length)return false;
     const item=person.inventory.find(i=>i.kind===kind&&i.quantity>0);if(!item)return false;
-    const oldMax=actorMaxHealth(person);
-    item.quantity--;person.equipment=[{kind,quantity:1}];this.clean(person);
-    person.health=Math.max(0,Math.min(actorMaxHealth(person),person.health*actorMaxHealth(person)/oldMax));return true;
+    item.quantity--;this.clean(person);this.putOnArmor(person);return true;
+  }
+  private putOnArmor(person:Settler) {
+    const oldMax=actorMaxHealth(person);person.equipment=[{kind:'armor',quantity:1}];
+    person.health=Math.max(0,Math.min(actorMaxHealth(person),person.health*actorMaxHealth(person)/oldMax));
+  }
+  canWearArmor(person:Settler) {
+    return !isCarrier(person)&&person.health>0&&!(person.equipment?.length)&&(
+      this.has(person,'armor')||this.storages.some(s=>!s.factory&&(s.items.armor??0)>0)||this.drops.some(d=>d.items.some(i=>i.kind==='armor'&&i.quantity>0)));
+  }
+  requestArmor(person:Settler) {
+    if(!this.canWearArmor(person))return false;
+    if(this.has(person,'armor'))return this.equip(person,'armor');
+    const sources=[
+      ...this.stores(person).filter(s=>(s.items.armor??0)>0).map(store=>({position:store,target:store.id,source:'storage' as const})),
+      ...this.drops.flatMap((drop,index)=>drop.items.some(i=>i.kind==='armor'&&i.quantity>0)?[{position:drop,target:String(index),source:'ground' as const}]:[]),
+    ].sort((a,b)=>dist(person,a.position)-dist(person,b.position));
+    this.setAction(person,'move');
+    for(const source of sources)if(this.assign(person,'equip',source.target,source.position)){
+      this.jobs.get(person.id)!.source=source.source;person.workStatus='Jde si obléct brnění';return true;
+    }
+    return false;
   }
   unequip(person:Settler,kind:string) {
     if(isCarrier(person))return false;
@@ -600,17 +619,23 @@ export class Settlement {
         if(!job) {person.workStatus??=person.action&&person.action!=='move'?'Čeká na dostupnou práci':'Čeká na pokyn';continue;}
       }
       const building=this.buildings.find(b=>b.id===job!.target),storage=this.storages.find(s=>s.id===job!.target);
-      const object=this.world.objects.find(o=>o.id===job!.target),drop=job.kind==='loot'?this.drops[Number(job.target)]:undefined;
+      const object=this.world.objects.find(o=>o.id===job!.target),drop=job.kind==='loot'||(job.kind==='equip'&&job.source==='ground')?this.drops[Number(job.target)]:undefined;
       const target=building??storage??object??drop;
       const goal=job.goal?this.buildings.find(b=>b.id===job!.goal):undefined;
       if(!target||(job.goal&&(!goal||!this.missing(goal,job.item!)))) {this.cancelJob(person);continue;}
+      if(job.kind==='equip'&&((person.equipment?.length??0)>0||(job.source==='storage'?(storage?.items.armor??0)<1:!drop?.items.some(i=>i.kind==='armor'&&i.quantity>0)))){this.cancelJob(person);continue;}
       if(job.kind==='resource'&&job.item&&object&&resourceProduct(object)!==job.item){this.cancelJob(person);continue;}
       if(job.kind==='supply'&&!this.needsCargo(building!,person)) {this.cancelJob(person);continue;}
+      if(job.kind==='equip'&&person.path.length){person.workStatus='Jde si obléct brnění';continue;}
       if(person.path.length) {
         person.workStatus=job.kind==='supply'?'Nese materiál na stavbu':job.kind==='deposit'?(job.onlyTools?'Vrací nástroje do skladu':'Nese náklad do skladu'):job.kind==='tool'?`Jde pro ${toolName(job.tool!)}`:job.kind==='loot'?'Jde vyzvednout předměty':job.kind==='withdraw'?'Jde pro materiál do skladu':'Jde k úkolu';continue;
       }
       if(dist(person,target)>1.15) {if(!this.approach(person,target))this.jobs.delete(person.id);continue;}
-      if(job.kind==='supply') {
+      if(job.kind==='equip') {
+        if(job.source==='storage')storage!.items.armor--;
+        else {drop!.items.find(i=>i.kind==='armor'&&i.quantity>0)!.quantity--;drop!.items=drop!.items.filter(i=>i.quantity>0);}
+        this.putOnArmor(person);this.jobs.delete(person.id);person.workStatus='Oblékl si brnění';
+      } else if(job.kind==='supply') {
         for(const item of person.inventory) {const amount=Math.min(item.quantity,this.missing(building!,item.kind));if(amount){building!.materials[item.kind]=(building!.materials[item.kind]??0)+amount;item.quantity-=amount;}}
         this.clean(person);this.jobs.delete(person.id);this.choose(person);
       } else if(job.kind==='deposit') {

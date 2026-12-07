@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+.armor-toggle{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:32px;padding:5px 8px;margin:0 0 7px;background:#24474b;color:#d8eaaa;border:1px solid #ffffff25;border-radius:6px;font-size:12px;cursor:pointer}.armor-toggle .game-icon{width:20px;height:20px}.armor-toggle:hover{background:#365e56}.armor-toggle:disabled{opacity:.5;cursor:default}
+
 .person-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.person-heading h3{margin:0!important}.person-find{flex-shrink:0;padding:5px 10px;min-height:32px;background:#24474b;color:#d8eaaa;border:1px solid #ffffff25;border-radius:6px;font-size:12px;cursor:pointer}.person-find:hover{background:#365e56}
 
 .release-animal{width:26px;height:26px;padding:4px;border:1px solid #ffffff25;border-radius:6px;background:#24474b;color:#d8eaaa;cursor:pointer;display:grid;place-items:center}.release-animal:hover{background:#365e56}.release-animal svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
