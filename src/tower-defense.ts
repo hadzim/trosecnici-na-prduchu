@@ -2,6 +2,7 @@ import type {Building} from './settlement';
 import {walkable,key,type Cell,type Settler} from './settlers';
 import type {World,WorldObject} from './world';
 import {bodySize} from './body-size';
+import {tileBoundary} from './tile-boundary';
 export interface TowerZone extends Cell {radius:number;id:string}
 export const TOWER_RADIUS=12;
 export const TOWER_CAPACITY=1;
@@ -16,6 +17,7 @@ export function towerZones(buildings:Building[],people:Settler[]):TowerZone[] {
   });
 }
 export const inTowerZone=(cell:Cell,zones:TowerZone[])=>zones.some(z=>Math.hypot(cell.x-z.x,cell.y-z.y)<=z.radius);
+export const towerPerimeter=(world:World,zones:TowerZone[])=>tileBoundary(world.tiles.filter(tile=>inTowerZone(tile,zones)));
 export function blockTowerZones(blocked:Set<string>,world:World,zones:TowerZone[]) {
   for(const zone of zones)for(let y=Math.floor(zone.y-zone.radius-1);y<=Math.ceil(zone.y+zone.radius+1);y++)for(let x=Math.floor(zone.x-zone.radius-1);x<=Math.ceil(zone.x+zone.radius+1);x++) {
     if(Math.hypot(x-zone.x,y-zone.y)<=zone.radius+.75)blocked.add(`${x},${y}`);

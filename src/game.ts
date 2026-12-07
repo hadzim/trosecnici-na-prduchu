@@ -4,7 +4,7 @@ import { GameCalendar, formatDuration } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
 import { calendarLifeCycle } from './game-time';
 const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
-import { towerZones, inTowerZone, towerCoverage } from './tower-defense';
+import { towerZones, inTowerZone, towerCoverage, towerPerimeter } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import { isFactory } from './production';
@@ -69,6 +69,8 @@ export class IslandScene extends Phaser.Scene {
   private heldItems=new Map<string,Phaser.GameObjects.Image[]>();
   private groundSignature='';
   private towerCoverageArt!: Phaser.GameObjects.Graphics;
+  private towerBoundaryArt!: Phaser.GameObjects.Graphics;
+  private towerBoundaryKey='';
   private inspectedTower:string|null=null;
   private coverageKey='';
   private placementPreview!: Phaser.GameObjects.Graphics;
@@ -140,6 +142,7 @@ export class IslandScene extends Phaser.Scene {
     this.healthBars = this.add.graphics().setDepth(9997);
     this.placementPreview=this.add.graphics().setDepth(9994);
     this.towerCoverageArt=this.add.graphics().setDepth(-9998);
+    this.towerBoundaryArt=this.add.graphics().setDepth(-9996);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
@@ -900,6 +903,7 @@ export class IslandScene extends Phaser.Scene {
     this.hooks.hover(null);
   }
   private drawPlacement() {
+    this.drawTowerBoundary();
     this.placementPreview.clear();
     const selected=this.settlement.buildings.find(b=>b.id===this.inspectedTower);
     const pointer=this.placementPointer?this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y):null;
@@ -918,6 +922,18 @@ export class IslandScene extends Phaser.Scene {
       const p=toWorld(cell.x,cell.y),color=cell.valid?0x9bd06e:0xf05e58;
       poly(this.placementPreview,[p.x,p.y-19,p.x+38,p.y,p.x,p.y+19,p.x-38,p.y],color,.55);
       this.placementPreview.lineStyle(2,color).strokePoints([{x:p.x,y:p.y-19},{x:p.x+38,y:p.y},{x:p.x,y:p.y+19},{x:p.x-38,y:p.y}],true);
+    }
+  }
+  private drawTowerBoundary(){
+    const zones=towerZones(this.settlement.buildings,this.people),zoom=this.cameras.main.zoom;
+    const key=JSON.stringify([this.world.seed,zoom,zones]);
+    if(key===this.towerBoundaryKey)return;
+    this.towerBoundaryKey=key;this.towerBoundaryArt.clear();
+    if(!zones.length)return;
+    this.towerBoundaryArt.lineStyle(2/zoom,0xf9a33d,.95);
+    for(const edge of towerPerimeter(this.world,zones)){
+      const a=toWorld(edge.a.x,edge.a.y),b=toWorld(edge.b.x,edge.b.y);
+      this.towerBoundaryArt.lineBetween(a.x,a.y,b.x,b.y);
     }
   }
   private drawSettlement() {
