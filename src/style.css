@@ -45,3 +45,11 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 .people-choice[data-health=low] .people-health{color:#ffa69a}
 .people-activity{display:block;color:#a8beb3;font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:700px){.people-list{gap:3px}.people-choice{padding:6px 9px}}
+
+.people-work{display:flex;align-items:center;gap:6px;min-height:20px;margin-top:3px}
+.people-work .people-activity{flex:1;min-width:0;margin-top:0}
+.people-cargo{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.people-held{display:inline-flex;align-items:center;gap:2px;color:#d8eaaa;font-size:10px;font-variant-numeric:tabular-nums}
+.people-held svg{width:18px;height:18px}
+
+@media(max-height:700px){.people-work{min-height:16px;margin-top:1px}.people-held svg{width:16px;height:16px}}

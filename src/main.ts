@@ -84,7 +84,7 @@ function renderPeopleList(people: Settler[]) {
       row.type='button';
       row.className='people-choice';
       row.dataset.selectPerson=person.id;
-      row.innerHTML='<span class="people-summary"><strong></strong><span class="people-health"></span></span><small class="people-activity"></small>';
+      row.innerHTML='<span class="people-summary"><strong></strong><span class="people-health"></span></span><span class="people-work"><small class="people-activity"></small><span class="people-cargo"></span></span>';
       $('#people-menu .people-list').append(row);
     }
   }
@@ -96,8 +96,16 @@ function renderPeopleList(people: Settler[]) {
     row.querySelector('.people-health')!.textContent=health;
     row.querySelector('.people-activity')!.textContent=activity;
     row.dataset.health=person.health<=35?'low':person.health<=70?'medium':'high';
-    row.title=activity;
-    row.setAttribute('aria-label',`${person.name}, zdraví ${health}, ${activity}`);
+    const carried=person.inventory.filter(item=>item.quantity>0);
+    const cargoLabel=carried.map(item=>`${ITEMS[item.kind]??item.kind} ×${item.quantity}`).join(', ')||'prázdné ruce';
+    const cargoStamp=JSON.stringify(carried);
+    if(row.dataset.cargo!==cargoStamp) {
+      row.querySelector('.people-cargo')!.innerHTML=carried.map(item=>`<span class="people-held" title="${ITEMS[item.kind]??item.kind} ×${item.quantity}">${itemIcon(item.kind)}<span>${item.quantity}</span></span>`).join('');
+      row.dataset.cargo=cargoStamp;
+    }
+    row.querySelector('.people-cargo')!.setAttribute('aria-label',`V rukou: ${cargoLabel}`);
+    row.title=`${activity} · V rukou: ${cargoLabel}`;
+    row.setAttribute('aria-label',`${person.name}, zdraví ${health}, ${activity}, v rukou: ${cargoLabel}`);
   }
 }
 function renderMapInfo() {
