@@ -69,14 +69,19 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
   }
   throw new Error('Na ostrově chybí místo pro celou posádku.');
 }
-export function advanceSettler(person: Settler, delta: number) {
+export function terrainSpeed(world:Pick<World,'tileAt'>|undefined,position:Cell) {
+  const terrain=world?.tileAt(Math.round(position.x),Math.round(position.y))?.terrain;
+  return terrain==='shallows'||terrain==='pond'||terrain==='sea' ? .5 : 1;
+}
+export function advanceSettler(person: Settler, delta: number, world?:Pick<World,'tileAt'>) {
   if (person.health <= 0) { person.path = []; return; }
-  let distance = delta * 1.65;
-  while (person.path.length && distance > 0) {
+  let remaining = delta;
+  while (person.path.length && remaining > 0) {
+    const speed=1.65*terrainSpeed(world,person),distance=remaining*speed;
     const next = person.path[0], dx = next.x - person.x, dy = next.y - person.y;
     const length = Math.hypot(dx, dy);
-    if (distance >= length) { person.x = next.x; person.y = next.y; person.path.shift(); distance -= length; }
-    else { person.x += dx / length * distance; person.y += dy / length * distance; distance = 0; }
+    if (distance >= length) { person.x = next.x; person.y = next.y; person.path.shift(); remaining -= length/speed; }
+    else { person.x += dx / length * distance; person.y += dy / length * distance; remaining = 0; }
   }
 }
 

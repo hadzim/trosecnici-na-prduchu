@@ -820,7 +820,7 @@ export class IslandScene extends Phaser.Scene {
     this.healthBars.clear();
     for (const person of this.people) {
       const previousX = person.x, previousY = person.y;
-      advanceSettler(person, dt);
+      advanceSettler(person, dt, this.world);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
       const carrier=isCarrier(person);
       if(carrier){

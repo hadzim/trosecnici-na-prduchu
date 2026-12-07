@@ -19,6 +19,8 @@ test('přechod mezi břehem a mělčinou je plynulý a souš se neponořuje', as
 test('postava se skutečně ponoří, skryté boty nejdou vybrat a nářadí následuje ruce', async ({ page }) => {
   const result=await page.evaluate(() => {
     const s=(window as any).prduch,p=s.people[0],sprite=s.peopleSprites.get(p.id);
+    // This test controls movement directly; automatic deliveries must not assign paths.
+    s.settlement.update=()=>{};
     // Controlled neighbouring tiles, clear of other objects, for a real walk into water.
     const land=s.world.tiles.find((t:any)=>t.terrain==='sand'&&s.world.tileAt(t.x+1,t.y)?.terrain==='shallows');
     Object.assign(p,{x:land.x,y:land.y,path:[],inventory:[{kind:'axe',quantity:1}],action:'move'});
@@ -89,5 +91,5 @@ test('ponořují se i zvířata, mláďata a šelmy v různých animačních sn�
     return {issues,species:seen.size};
   });
   expect(result.issues).toEqual([]);
-  expect(result.species).toBe(8);
+  expect(result.species).toBe(10);
 });

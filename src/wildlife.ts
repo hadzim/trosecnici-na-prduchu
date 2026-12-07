@@ -4,7 +4,7 @@ import { calendarLifeCycle } from './game-time';
 const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
 import { inTowerZone, blockTowerZones, fleeTower, type TowerZone } from './tower-defense';
 import { bodySize } from './body-size';
-import { findPath, walkable, isCarrier, type Cell, type Settler } from './settlers';
+import { findPath, walkable, terrainSpeed, isCarrier, type Cell, type Settler } from './settlers';
 import { BERRY_GROWTH_SECONDS, BERRY_HUNGER, BERRY_MAX, randomFrom, type PredatorKind as WorldPredatorKind, type World, type WorldObject } from './world';
 import { ANIMAL_KINDS, HERBIVORE_KINDS, animalTraits as rawAnimalTraits, isPredatorKind, type AnimalKind } from './animal-rules';
 
@@ -359,7 +359,7 @@ export class WildlifeSimulation {
     const object = agent.object, traits = animalTraits(object.kind);
     const dx = target.x - object.x, dy = target.y - object.y, length = Math.hypot(dx, dy);
     if (length < .001) return;
-    const sprint = this.canSprint(agent), speed = sprint ? traits.speed : traits.walkSpeed, step = Math.min(dt * speed, length);
+    const sprint = this.canSprint(agent), speed = (sprint ? traits.speed : traits.walkSpeed)*terrainSpeed(this.world,object), step = Math.min(dt * speed, length);
     const next = { x: object.x + dx / length * step, y: object.y + dy / length * step };
     if (!walkable(this.world, blocked, rounded(next),bodySize(object))) {
       const route = findPath(this.world, blocked, object, rounded(target));
@@ -446,7 +446,7 @@ export class WildlifeSimulation {
     if (!agent.path.length) return;
     const object = agent.object, traits = animalTraits(object.kind);
     const sprint = running && this.canSprint(agent);
-    const speed = sprint ? traits.speed : traits.walkSpeed;
+    const speed = (sprint ? traits.speed : traits.walkSpeed)*terrainSpeed(this.world,object);
     agent.fatigue = sprint ? Math.min(traits.endurance, agent.fatigue + dt * 16) : Math.max(0, agent.fatigue - dt * 10);
     const next = agent.path[0], dx = next.x - object.x, dy = next.y - object.y, length = Math.hypot(dx, dy), step = dt * speed;
     if (length <= step) { object.x = next.x; object.y = next.y; agent.path.shift(); }
