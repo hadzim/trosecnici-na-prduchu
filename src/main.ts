@@ -29,6 +29,7 @@ $('#brand-icon').innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path 
 $('#menu-toggle').innerHTML = icons.menu;
 $('#sidebar-map-button').innerHTML=icons.grid;
 $('#build-menu-button').innerHTML=actionIcon('build');
+$('#people-menu-button').innerHTML=icons.people;
 $('#help-button').innerHTML = `${icons.help}<span>Jak hrát</span>`;
 $('#zoom-in').innerHTML = icons.plus;
 $('#zoom-out').innerHTML = icons.minus;
@@ -63,12 +64,41 @@ function setSidebar(open: boolean, nonModal = false) {
 $('#menu-toggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
 $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
-type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | {kind:'drop';index:number} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
+type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | {kind:'people'} | {kind:'drop';index:number} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
 let view: View = { kind: 'none' };
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
   view = { kind: 'none' };
   $('#context-content').innerHTML = '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
+}
+function personActivity(person: Settler) {
+  return person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
+}
+function renderPeopleList(people: Settler[]) {
+  const ids=JSON.stringify(people.map(person=>person.id));
+  if(document.querySelector<HTMLElement>('#people-menu')?.dataset.ids!==ids) {
+    $('#context-content').innerHTML='<section id="people-menu"><h2>Postavičky</h2><p class="section-hint">Kliknutím vybereš postavu.</p><div class="people-list" role="group" aria-label="Postavičky na ostrově"></div></section>';
+    $('#people-menu').dataset.ids=ids;
+    for(const person of people) {
+      const row=document.createElement('button');
+      row.type='button';
+      row.className='people-choice';
+      row.dataset.selectPerson=person.id;
+      row.innerHTML='<span class="people-summary"><strong></strong><span class="people-health"></span></span><small class="people-activity"></small>';
+      $('#people-menu .people-list').append(row);
+    }
+  }
+  for(const [index,person] of people.entries()) {
+    const row=$('#people-menu .people-list').children[index] as HTMLButtonElement;
+    const health=`${Math.round(person.health)} / 100`;
+    const activity=personActivity(person);
+    row.querySelector('strong')!.textContent=person.name;
+    row.querySelector('.people-health')!.textContent=health;
+    row.querySelector('.people-activity')!.textContent=activity;
+    row.dataset.health=person.health<=35?'low':person.health<=70?'medium':'high';
+    row.title=activity;
+    row.setAttribute('aria-label',`${person.name}, zdraví ${health}, ${activity}`);
+  }
 }
 function renderMapInfo() {
   view={kind:'map'};
@@ -208,11 +238,18 @@ function openMapInfo() {
 }
 $('#map-info-button').addEventListener('click',openMapInfo);
 $('#sidebar-map-button').addEventListener('click',openMapInfo);
+$('#people-menu-button').addEventListener('click',()=>{
+  if(!world)return;
+  scene.startPlacement(null);scene.selectPerson(null);scene.selectObject(null);
+  view={kind:'people'};renderPeopleList(scene.people);
+  if(window.innerWidth<=760)setSidebar(true);
+});
 $('#build-menu-button').addEventListener('click',()=>{
   scene.startPlacement(null);renderBuildMenu();if(window.innerWidth<=760)setSidebar(true,true);
 });
 
 function renderPeople(people: Settler[], selected: string | null) {
+  if(view.kind==='people') { renderPeopleList(people); return; }
   if(view.kind!=='person') return;
   const person=people.find(p=>p.id===selected);
   if(!person) { emptyPanel(); return; }
@@ -228,7 +265,7 @@ function renderPeople(people: Settler[], selected: string | null) {
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) button.setAttribute('aria-pressed',String(button.dataset.action===(person.action??'move')));
   $('#person-cargo').innerHTML = `Náklad ${inventoryCount(person)}/${CARRY_CAPACITY}: ` + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
   $('#leave-house').hidden = !person.sheltered;
-  $('#person-state').textContent = person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
+  $('#person-state').textContent = personActivity(person);
   $('#person-health').textContent = `Zdraví ${person.health} / 100`;
   (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
   $('#person-protection').textContent = person.sheltered ? 'V bezpečí uvnitř domu' : person.health <= 0 ? 'Za chvíli bude opět u lodi.' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
@@ -238,6 +275,8 @@ function renderPeople(people: Settler[], selected: string | null) {
 }
 document.addEventListener('click', event => {
   const target = event.target as HTMLElement;
+  const person=target.closest<HTMLElement>('[data-select-person]');
+  if(person) scene.selectPerson(person.dataset.selectPerson!);
   const action=target.closest<HTMLElement>('[data-action]');
   if(action) scene.setAction(action.dataset.action as WorkAction);
   const build=target.closest<HTMLElement>('[data-build-kind]');

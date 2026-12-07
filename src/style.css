@@ -32,3 +32,16 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 
 .build-choice[aria-pressed=true]{border-color:#d8eaaa;background:#31584c}
 .demolition-controls{margin-top:16px;padding-top:10px;border-top:1px solid #ffffff20}.demolition-refund{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:#e5dab4}.demolish-button{background:#633f37;color:#ffe2c6;border-color:#b77c6066}
+
+.sidebar:has(#people-menu) #people-menu-button{background:#d8eaaa;color:#243b2c}
+.sidebar:has(#people-menu) .context-heading{display:none}
+.people-list{display:flex;flex-direction:column;gap:5px}
+.people-choice{width:100%;text-align:left;background:#ffffff06;border:1px solid #ffffff15;border-radius:8px;padding:9px 10px;min-width:0}
+.people-choice:hover{background:#d8eaaa16;border-color:#d8eaaa55}
+.people-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.people-summary strong{font-size:14px;font-weight:600}
+.people-health{font-size:12px;font-variant-numeric:tabular-nums;color:#d8eaaa;white-space:nowrap}
+.people-choice[data-health=medium] .people-health{color:#f5dc8a}
+.people-choice[data-health=low] .people-health{color:#ffa69a}
+.people-activity{display:block;color:#a8beb3;font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-height:700px){.people-list{gap:3px}.people-choice{padding:6px 9px}}
