@@ -66,8 +66,7 @@ function rock(g: G, kind: Species, variant: number, count=MINERAL_MAX) {
     const c = { iron: [0xd69466, 0x996547, 0xb67c53], coal: [0x586365, 0x303f43, 0x405052], gold: [0xf8da78, 0xd29b45, 0xe9b650] }[kind as 'iron' | 'coal' | 'gold'];
     const spots=[[-24,-20],[-14,-18],[0,-26],[11,-22],[23,-27],[7,-44],[18,-47],[24,-38],[5,-34],[29,-16]];
     for(const [dx,dy] of spots.slice(0,count)) {
-      g.fillStyle(c[1]);g.fillCircle(x+dx,y+dy,3.8);
-      g.fillStyle(c[0]);g.fillCircle(x+dx-.5,y+dy-1,2.7);
+      brick(g,x+dx,y+dy-2,6,4,4,c[0],c[1],c[2]);
     }
   }
 }
