@@ -368,6 +368,7 @@ Pohled postavy se mění podle směru chůze. Nářadí a náklad sledují
 polohu rukou; pracovní pohyb nástroje při kácení, těžbě a stavění
 zůstává zachovaný. Každá z osmi postav si zachovává vlastní barvy,
 účes a oblečení, včetně brnění, ninjovy kapuce a dlouhých šatů.
+Mirunka má krátké hnědé vlasy střižené na mikádo, které zakrývá uši.
 
 Hra má horní limit 30 FPS. Ukazatel v horní liště počítá skutečné
 snímky hry; 30 FPS je maximum, nikoli zaručená minimální rychlost.

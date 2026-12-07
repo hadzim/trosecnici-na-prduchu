@@ -41,6 +41,7 @@ function model(person:Settler,direction:number,phase:number,moving:boolean) {
   const ninja=person.appearance==='ninja',shorts=person.appearance==='brown-shorts';
   const dress=['blue-dress','red-dress','pink-dress'].includes(person.appearance),longDress=dress&&person.appearance!=='red-dress';
   const longHair=shorts||longDress,brownHair=shorts||person.appearance==='red-dress';
+  const bobHair=person.appearance==='red-dress';
   const hair=brownHair?0x805436:0xe9c579,hairLight=brownHair?0xa4764b:0xffe1a0;
   const skin=0xf5cc48,skinLight=0xffdb64,pants=ninja?0x343b40:shorts?0x537a92:0x425f74;
   const bob=moving?Math.abs(Math.sin(phase*2))*1.2:0,lean=moving?Math.sin(phase)*.7:0;
@@ -116,7 +117,12 @@ function model(person:Settler,direction:number,phase:number,moving:boolean) {
     E([-1,0,83],[25,26,13],hair);
     if(!longHair)E([-8,0,76],[10,25,20],hair);
     for(const side of [-1,1]){
-      E([0,side*12,74],[5,4,8],skin);
+      if(bobHair){
+        // Jaw-length side panels cover the ears while leaving the face open.
+        B([-2,side*11.5,73],[20,8,24],hair,.65);
+        E([2,side*15.5,75],[1.5,1.5,17],hairLight);
+        E([-3,side*15.5,74],[1.2,1.5,15],hairLight);
+      }else E([0,side*12,74],[5,4,8],skin);
       B([11,side*4.5,76],[1.5,2.5,3],0x2c3c36,.3);
       if(longHair){E([-1,side*12,63],[8,6,34],hair);E([0,side*13,66],[3,2,25],hairLight);}
     }
