@@ -178,9 +178,17 @@ function smithyB(m:Mesh){
   m.box(2.16,2.61,.17,.4,.32,.5,DARK);panel(m,[[2.2,2.96,.28],[2.5,2.96,.37],[2.5,2.96,.59],[2.2,2.96,.54]],0xa78354);
 }
 function smithyC(m:Mesh){
-  m.box(.18,.15,.16,2.5,1.45,1.68,0xe4d6b2);
+  const plaster=0xe4d6b2;
+  m.box(.18,.15,.16,2.5,.12,1.68,plaster);m.box(.18,.15,.16,.12,1.45,1.68,plaster);
+  m.box(.18,1.48,.16,2.5,.12,1.68,plaster);
+  // Unlit interior visible through the opening, well behind the thick jambs.
+  m.box(.3,.27,.17,.015,1.2,1.5,0x443d32);m.box(.31,.27,.17,2.24,1.2,.015,0x61513b);
+  m.box(2.56,.27,.16,.12,1.21,.81,plaster);m.box(2.56,.27,1.54,.12,1.21,.3,plaster);
+  m.box(2.56,.27,.97,.12,.3,.57,plaster);m.box(2.56,1.12,.97,.12,.36,.57,plaster);
+  for(const z of [.92,1.54])m.box(2.55,.52,z,.17,.65,.05,LIGHT);
+  for(const y of [.52,1.12])m.box(2.55,y,.97,.17,.05,.57,LIGHT);
   for(const x of [.18,1.4,2.57])post(m,x,1.55,.16,1.68);m.box(.17,1.6,.25,2.52,.08,.13,DARK);m.box(.17,1.6,1.62,2.52,.08,.1,DARK);
-  m.beam([.32,1.7,.4],[1.31,1.7,1.58],.065,WOOD);windowX(m,2.73,.57,.97,.55,.57);
+  m.beam([.32,1.7,.4],[1.31,1.7,1.58],.065,WOOD);
   gable(m,.04,.02,2.83,1.77,1.97,.64,0x9d7950,'y');
   for(const x of [.16,2.65])post(m,x,2.85,.16,1.52);leanRoof(m,.03,1.62,2.83,1.43,1.88,1.57,0xb0925f);
   hearth(m,2.02,1.9,.65,.65);chimney(m,2.09,1.73,.63,.4,2.25,true);anvil(m,1.07,2.2);forgeRack(m,.25,1.91);

@@ -1,21 +1,44 @@
-import type Phaser from 'phaser';
-import {brick,poly,drawFoundation} from './art';
-export function drawFactory(g:Phaser.GameObjects.Graphics,kind:string,progress:number) {
-  drawFoundation(g,3);if(progress<=0)return;
-  const h=48*progress;
-  brick(g,0,-h,66,34,h,0xc3b99e,0x897d6a,0xa99a80);
-  g.lineStyle(.7,0x625e51,.4);for(let y=10;y<h;y+=10){g.lineBetween(-33,17-y,0,34-y);g.lineBetween(0,34-y,33,17-y);}
-  if(progress<1)return;
-  brick(g,0,-52,76,40,5,0x94734c,0x614d38,0x785c40);
-  poly(g,[-38,-52,0,-78,38,-52,0,-32],kind==='foundry'?0x716e64:kind==='smithy'?0x9b6246:0x9d8457);
-  poly(g,[-38,-52,0,-78,0,-58,0,-32],0x72583d);
-  poly(g,[-24,-12,-8,-4,-8,17,-24,9],0x3e3730);
-  if(kind!=='toolshop') {
-    brick(g,22,-91,13,12,43,0xa5967e,0x756b5c,0x8c7d68);
-    brick(g,22,-94,17,15,4,0xb7aa8c,0x70695c,0x978970);
-    g.fillStyle(0xefaa47,.9);g.fillEllipse(-16,2,10,9);g.fillStyle(0xffdf84);g.fillTriangle(-19,4,-15,-5,-12,7);
-  } else {
-    brick(g,22,17,25,14,12,0xc49b63,0x78583a,0x9f754a);
-    g.lineStyle(2,0xcbd6d1);g.lineBetween(17,8,24,0);g.lineBetween(23,0,29,4);
+﻿import Phaser from 'phaser';
+import {factoryDesignMesh,type DesignKind} from './factory-designs';
+import {BuildingMesh,type V} from './isometric-building-art';
+const WIDTH=320,HEIGHT=320,RESOLUTION=2,STEPS=24;
+const images=new WeakMap<Phaser.GameObjects.Graphics,Phaser.GameObjects.Image>();
+const heights=new Map<string,number>();
+export function factoryArtHeight(kind:string,progress:number){
+  if(progress<=0)return 64;
+  const stage=Math.max(1,Math.min(STEPS,Math.ceil(progress*STEPS))),key=`${kind}-${stage}`;
+  if(!heights.has(key))heights.set(key,Math.max(64,...factoryConstructionMesh(kind as DesignKind,stage/STEPS).faces.flatMap(f=>f.points.map(([x,y,z])=>60-(x+y)*20+z*48))));
+  return heights.get(key)!;
+}
+/** The selected models rise progressively from their foundations. */
+export function factoryConstructionMesh(kind:DesignKind,progress:number){
+  const full=factoryDesignMesh(kind,'C');
+  if(progress>=1)return full;
+  const mesh=new BuildingMesh(),height=.16+Math.max(0,progress)*3.6;
+  for(const face of full.faces){
+    const points:V[]=[];
+    for(let i=0;i<face.points.length;i++){
+      const a=face.points[i],b=face.points[(i+1)%face.points.length];
+      if(a[2]<=height)points.push(a);
+      if((a[2]<=height)!==(b[2]<=height)){
+        const t=(height-a[2])/(b[2]-a[2]);points.push(a.map((v,j)=>v+(b[j]-v)*t) as V);
+      }
+    }
+    if(points.length>=3)mesh.faces.push({points,color:face.color});
   }
+  return mesh;
+}
+export function drawFactory(g:Phaser.GameObjects.Graphics,kind:string,progress:number){
+  let image=images.get(g);
+  if(progress<=0){image?.setVisible(false);return;}
+  const stage=Math.max(1,Math.min(STEPS,Math.ceil(progress*STEPS))),key=`factory-c-open-window-${kind}-${stage}`;
+  if(!g.scene.textures.exists(key)){
+    const texture=g.scene.textures.createCanvas(key,WIDTH*RESOLUTION,HEIGHT*RESOLUTION)!;
+    factoryConstructionMesh(kind as DesignKind,stage/STEPS).bake(texture.context,{width:WIDTH,height:HEIGHT,resolution:RESOLUTION,originX:WIDTH/2,originY:HEIGHT*.75-60});texture.refresh();
+  }
+  if(!image){
+    image=g.scene.add.image(g.x,g.y,key).setOrigin(.5,.75);images.set(g,image);
+    g.once(Phaser.GameObjects.Events.DESTROY,()=>image!.destroy());
+  }
+  image.setTexture(key).setPosition(g.x,g.y).setScale(g.scaleX/(3*RESOLUTION),g.scaleY/(3*RESOLUTION)).setDepth(g.depth+.1).setVisible(g.visible);
 }

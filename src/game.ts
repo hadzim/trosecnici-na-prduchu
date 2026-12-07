@@ -1,7 +1,7 @@
 import { GameCalendar, formatDuration } from './game-time';
 import { towerZones, inTowerZone } from './tower-defense';
 import { mineralRemaining } from './minerals';
-import { drawFactory } from './factory-art';
+import { drawFactory, factoryArtHeight } from './factory-art';
 import { isFactory } from './production';
 import { bodySize, trunkHeight } from './body-size';
 import { BuildingLabel } from './building-label';
@@ -354,7 +354,7 @@ export class IslandScene extends Phaser.Scene {
         const tile=toTile(point.x,point.y);
         return (tile.x>=b.x&&tile.x<b.x+size&&tile.y>=b.y&&tile.y<b.y+size)||!!this.buildingLabels.get(b.id)?.getBounds().contains(point.x,point.y);
       }
-      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
+      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
     });
   }
   private commandAt(x:number,y:number) {
@@ -851,7 +851,7 @@ export class IslandScene extends Phaser.Scene {
       g.setScale(size).setDepth(p.y+(size-1)*20);
       const stages=Math.ceil(b.progress*6);
       const top=b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
-      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):top)-12);
+      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):top)-12);
       g.clear();
       if(b.progress<1)drawFoundation(g,size);
       if(isFactory(b.kind)){drawFactory(g,b.kind,b.progress);continue;}
