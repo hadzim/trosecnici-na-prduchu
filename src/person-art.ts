@@ -104,7 +104,11 @@ function model(person:Settler,direction:number,phase:number,moving:boolean) {
   }else if(ninja){
     E([0,0,75],[26,28,30],0xeaf0e9);
     B([12,0,75],[2.5,19,10],skin,.35);
-    for(const side of [-1,1])B([13.5,side*4.5,76],[1,2.4,3],0x24352f,.2);
+    // Printed eyes sit on the hood opening, above its large shaded face.
+    for(const side of [-1,1]){
+      const y=side*4.5,z=76+bob;
+      m.panel([[13.6+lean,y-1.2,z-1.5],[13.6+lean,y+1.2,z-1.5],[13.6+lean,y+1.2,z+1.5],[13.6+lean,y-1.2,z+1.5]],0x24352f,8);
+    }
     B([12,0,81],[3,22,4],0xf8faf3,.4);
     E([1,0,65],[27,30,11],0xd6e0d9);E([3,0,68],[25,28,8],0xf5f6ea);
   }else{

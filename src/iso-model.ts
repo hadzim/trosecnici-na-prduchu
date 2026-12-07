@@ -63,7 +63,10 @@ export class IsoModel {
     const rotated=this.rotate([x,y,z]);
     return{x:(rotated[0]-rotated[1])*.9,y:(rotated[0]+rotated[1])*.45-rotated[2]};
   }
-  panel(points:V[],color:number){this.face(points,color);}
+  panel(points:V[],color:number,depthBias=0){
+    const before=this.faces.length;this.face(points,color);
+    if(this.faces.length>before)this.faces[this.faces.length-1].depth+=depthBias;
+  }
   rod(a:V,b:V,width:number,depth:number,color:number) {
     const length=Math.hypot(...sub(b,a));if(length<.00001)return;
     const axis=normal(sub(b,a)),u=normal(cross(axis,Math.abs(axis[2])<.9?[0,0,1]:[0,1,0])),v=cross(axis,u);
