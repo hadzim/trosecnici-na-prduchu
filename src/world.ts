@@ -21,7 +21,7 @@ export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
 export type Category = 'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
 export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
 export const ANIMAL_ADULT_AGE=JUVENILE;
-export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'hare' | 'wreck' | PredatorKind;
+export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'hare' | 'horse' | 'donkey' | 'wreck' | PredatorKind;
 export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
 export interface WorldObject { ore?:number; size?:number; trunkHeight?:number; id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string; berries?:number }
 export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
@@ -29,6 +29,8 @@ export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; ti
 const ANIMAL_NAMES:Partial<Record<Species,{male:string;female:string;baby:string}>>={
   deer:{male:'Jelen',female:'Laň',baby:'Kolouch'},
   sheep:{male:'Beran',female:'Ovečka',baby:'Jehně'},
+  horse:{male:'Hřebec',female:'Klisna',baby:'Hříbě'},
+  donkey:{male:'Osel',female:'Oslice',baby:'Oslátko'},
   boar:{male:'Divočák',female:'Bachyně',baby:'Sele'},
   hare:{male:'Zajíc',female:'Zaječice',baby:'Zajíček'},
   wolf:{male:'Vlk',female:'Vlčice',baby:'Vlče'},
@@ -53,6 +55,8 @@ export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
 ];
 
 export const SPECIES: Record<Species, { name: string; icon: string; description: string; resource: string }> = {
+  horse: { name: 'Kůň', icon: '🐎', description: 'Rychlý obyvatel travnatých plání s dlouhou hřívou. S lanem si získáš jeho důvěru a dovedeš ho do volné ohrady ve stáji.', resource: 'Divoké zvíře · lze ochočit lanem' },
+  donkey: { name: 'Oslík', icon: '🫏', description: 'Vytrvalý šedý ušáček s tmavou hřívou. Rád se pase a odpočívá. Trosečník s lanem ho může ochočit a umístit do stáje.', resource: 'Divoké zvíře · lze ochočit lanem' },
   wolf: { name: 'Vlk', icon: '🐺', description: 'Šedý lovec s bystrým čenichem. Loví ostrovní zvířata a troufne si i na osamoceného člověka. Dva živí trosečníci do tří políček od sebe ho odradí.', resource: 'Šelma · nebezpečí pro samotáře' },
   bear: { name: 'Medvěd', icon: '🐻', description: 'Mohutný hnědý chlupáč s pořádnými tlapami. Na lov vyráží pomalu, ale jeho útok bolí nejvíc. Držte trosečníky alespoň ve dvojici do tří políček.', resource: 'Šelma · silný útok' },
   tiger: { name: 'Tygr', icon: '🐯', description: 'Pruhovaný lovec, který se umí rychle rozběhnout za kořistí. Zvířata před ním utíkají. Na lidi ve skupince dvou a více do tří políček si netroufne.', resource: 'Šelma · rychlý lovec' },
@@ -256,11 +260,11 @@ export function generateWorld(seed: number): World {
   }
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() > .975) add(tile, (['sheep', 'boar', 'deer', 'hare', 'hare'] as const)[Math.floor(random() * 5)], 'animals');
+    if (random() > .975) add(tile, (['sheep', 'boar', 'deer', 'hare', 'hare', 'horse', 'donkey'] as const)[Math.floor(random() * 7)], 'animals');
   }
 
   // Every map contains all resources and animals, including unlucky random seeds.
-  const required: [Species, Category, number][] = [['pine', 'trees', 5], ['oak', 'trees', 5], ['berries', 'berries', 8], ['stone', 'rocks', 8], ['iron', 'minerals', 3], ['coal', 'minerals', 3], ['gold', 'minerals', 2], ['sheep', 'animals', 4], ['boar', 'animals', 3], ['deer', 'animals', 3], ['hare', 'animals', 6]];
+  const required: [Species, Category, number][] = [['pine', 'trees', 5], ['oak', 'trees', 5], ['berries', 'berries', 8], ['stone', 'rocks', 8], ['iron', 'minerals', 3], ['coal', 'minerals', 3], ['gold', 'minerals', 2], ['sheep', 'animals', 4], ['boar', 'animals', 3], ['deer', 'animals', 3], ['hare', 'animals', 6], ['horse', 'animals', 4], ['donkey', 'animals', 4]];
   for (const [kind, category, minimum] of required) {
     let count = objects.filter(object => object.kind === kind).length;
     for (let attempt = 0; count < minimum && attempt < grasses.length * 2; attempt++) {

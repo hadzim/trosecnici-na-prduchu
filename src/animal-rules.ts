@@ -1,6 +1,6 @@
 import type { Species } from './world';
 
-export type HerbivoreKind = 'sheep' | 'boar' | 'deer' | 'hare';
+export type HerbivoreKind = 'sheep' | 'boar' | 'deer' | 'hare' | 'horse' | 'donkey';
 export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
 export type AnimalKind = HerbivoreKind | PredatorKind;
 
@@ -35,6 +35,8 @@ export interface AnimalTraits {
 }
 
 export const ANIMAL_TRAITS: Record<AnimalKind, AnimalTraits> = {
+  horse: { gestation: 100, juvenile: 160, breedRecovery: 300, speed: 3.2, walkSpeed: .8, shyness: 70, endurance: 170, strength: 40, maxHealth: 90, hungerRate: .4, thirstRate: .5, sight: 9, capacity: 12 },
+  donkey: { gestation: 100, juvenile: 160, breedRecovery: 300, speed: 2, walkSpeed: .58, shyness: 50, endurance: 150, strength: 30, maxHealth: 75, hungerRate: .32, thirstRate: .4, sight: 8, capacity: 12 },
   hare: { gestation: 35, juvenile: 60, breedRecovery: 120, speed: 3, walkSpeed: 1, shyness: 90, endurance: 55, strength: 5, maxHealth: 24, hungerRate: .55, thirstRate: .7, sight: 9, capacity: 36 },
   sheep: { gestation: 60, juvenile: 120, breedRecovery: 240, speed: 1.4, walkSpeed: .42, shyness: 65, endurance: 80, strength: 12, maxHealth: 40, hungerRate: .4, thirstRate: .5, sight: 7, capacity: 20 },
   boar: { gestation: 70, juvenile: 140, breedRecovery: 240, speed: 1.7, walkSpeed: .55, shyness: 45, endurance: 110, strength: 32, maxHealth: 70, hungerRate: .38, thirstRate: .45, sight: 6, capacity: 16 },
@@ -45,7 +47,8 @@ export const ANIMAL_TRAITS: Record<AnimalKind, AnimalTraits> = {
   bear: { gestation: 120, juvenile: 180, breedRecovery: 360, speed: 1.8, walkSpeed: .6, shyness: 0, endurance: 210, strength: 100, maxHealth: 130, hungerRate: .24, thirstRate: .1, sight: 10, capacity: 4 },
 };
 
-export const HERBIVORE_KINDS: HerbivoreKind[] = ['sheep', 'boar', 'deer', 'hare'];
+export const HERBIVORE_KINDS: HerbivoreKind[] = ['sheep', 'boar', 'deer', 'hare', 'horse', 'donkey'];
+export const canTame=(kind:Species)=>kind==='sheep'||kind==='horse'||kind==='donkey';
 export const PREDATOR_KINDS: PredatorKind[] = ['wolf', 'bear', 'tiger', 'jaguar'];
 export const ANIMAL_KINDS: AnimalKind[] = [...HERBIVORE_KINDS, ...PREDATOR_KINDS];
 

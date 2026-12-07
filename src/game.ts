@@ -1,3 +1,4 @@
+import { canTame } from './animal-rules';
 import { GameCalendar, formatDuration } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
 import { calendarLifeCycle } from './game-time';
@@ -400,7 +401,7 @@ export class IslandScene extends Phaser.Scene {
     const object=this.pickObject(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
     if(object?.category==='animals'&&person.action==='catch') {
-      if(object.kind!=='sheep'){this.hooks.message('Chytit lze zatím jen ovce. Na ostatní zvířata použij akci Zabít zvíře.');return;}
+      if(!canTame(object.kind)){this.hooks.message('Ochočit lze ovce, koně a oslíky.');return;}
       this.setAction('catch');this.settlement.target(person,object);this.notifyPeople();return;
     }
     const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':undefined;

@@ -7,7 +7,7 @@ import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
 import { findPath, walkable, buildable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
-import { animalTraits as rawAnimalTraits, type AnimalTraits } from './animal-rules';
+import { animalTraits as rawAnimalTraits, canTame, type AnimalTraits } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
 
 export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', catch: 'Chytit zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
@@ -61,7 +61,7 @@ const dist = (a: Cell, b: Cell) => {
   const size=targetSize(b);
   return Math.hypot(a.x-Math.max(b.x,Math.min(a.x,b.x+size-1)),a.y-Math.max(b.y,Math.min(a.y,b.y+size-1)));
 };
-const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? false : action === 'catch' ? object.category === 'animals' && object.kind === 'sheep' : action === 'mine' ? object.category === 'minerals' : false;
+const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? false : action === 'catch' ? object.category === 'animals' && canTame(object.kind) : action === 'mine' ? object.category === 'minerals' : false;
 
 export class Settlement {
   buildings: Building[] = [];

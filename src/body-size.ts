@@ -10,7 +10,7 @@ export function fitsUnderTree(world:World,cell:{x:number;y:number},size:number) 
   return !!tree&&trunkHeight(tree)>=size;
 }
 /** Metres; gameplay clearance stays constant throughout an animal's lifetime. */
-export const BODY_SIZES: Record<string,number>={hare:.3,sheep:.8,boar:.9,deer:1.6,wolf:.95,bear:1.8,tiger:1.1,jaguar:1};
+export const BODY_SIZES: Record<string,number>={horse:1.8,donkey:1.4,hare:.3,sheep:.8,boar:.9,deer:1.6,wolf:.95,bear:1.8,tiger:1.1,jaguar:1};
 export function bodySize(actor:{size?:number;kind?:string}) { return actor.size??BODY_SIZES[actor.kind??'']??1.5; }
 export function trunkHeight(tree:{trunkHeight?:number;kind?:string;variant?:number}) {
   return tree.trunkHeight??(tree.kind==='pine'?[.5,1.2,1.9]:[.7,1.4,2.1])[tree.variant??0];

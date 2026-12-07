@@ -5,7 +5,7 @@ import type { WorldObject } from './world';
 import type { WildlifeAgent } from './wildlife';
 
 type V = [number, number, number];
-type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
+type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'horse' | 'donkey' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
 type Pose = 'idle' | 'walk' | 'run' | 'rest';
 interface Face { points: V[]; color: string; depth: number }
 export interface AnimalVisual {
@@ -13,7 +13,7 @@ export interface AnimalVisual {
 }
 const WIDTH = 144, HEIGHT = 152, GROUND = 123;
 export const ANIMAL_GROUND_OFFSET=HEIGHT-GROUND;
-const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'hare', 'wolf', 'bear', 'tiger', 'jaguar'];
+const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'hare', 'horse', 'donkey', 'wolf', 'bear', 'tiger', 'jaguar'];
 const POSES: [Pose, number][] = [['idle', 1], ['walk', 6], ['run', 6], ['rest', 5]];
 // Reflection pairs three of the eight compass directions.
 const DIRECTIONS = [0, 1, 3, 4, 5];
@@ -87,6 +87,8 @@ class Model {
 
 interface Anatomy { length: number; width: number; height: number; leg: number; fur: number; pale: number; dark: number }
 const ANATOMY: Record<string, Anatomy> = {
+  horse: { length: 46, width: 23, height: 24, leg: 29, fur: 0xa36941, pale: 0xc68e60, dark: 0x403b35 },
+  donkey: { length: 38, width: 21, height: 22, leg: 23, fur: 0x96948a, pale: 0xd5cfb9, dark: 0x494941 },
   sheep: { length: 39, width: 25, height: 24, leg: 14, fur: 0xe7e1c4, pale: 0xfff3d9, dark: 0x68675b },
   deer: { length: 42, width: 18, height: 19, leg: 28, fur: 0xbb8652, pale: 0xe9c896, dark: 0x6a523e },
   boar: { length: 41, width: 25, height: 25, leg: 13, fur: 0x88715b, pale: 0xae9070, dark: 0x514b40 },
@@ -100,6 +102,7 @@ const ANATOMY: Record<string, Anatomy> = {
 function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const kind = style.split('-')[0], a = ANATOMY[kind], m = new Model(direction);
   const deer = kind === 'deer', sheep = kind === 'sheep', bear = kind === 'bear', wolf = kind === 'wolf', boar = kind === 'boar', hare = kind === 'hare';
+  const equine=kind==='horse'||kind==='donkey',donkey=kind==='donkey';
   const cat = kind === 'tiger' || kind === 'jaguar', moving = pose === 'walk' || pose === 'run', running = pose === 'run';
   const phase = frame / 6 * Math.PI * 2, rest = pose === 'rest' ? (frame + 1) / 5 : 0;
   const settle = rest * rest * (3 - 2 * rest), closed = rest > .6;
@@ -115,17 +118,22 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     const hip: V = [front * a.length * .32, side * a.width * .35, a.leg + 3 - drop + bob];
     const foot: V = [hip[0] + swing + front * 6 * settle, side * a.width * (.35 + .09 * settle), 2 + lift];
     const knee: V = [(hip[0] + foot[0]) / 2 + front * (deer ? -2 : 2) + 5 * settle, foot[1], (hip[2] + foot[2]) / 2];
-    const thickness = bear ? 9 : deer ? 3.7 : sheep ? 4.3 : hare ? 2.6 : 5;
+    const thickness = bear ? 9 : deer ? 3.7 : equine ? 4.5 : sheep ? 4.3 : hare ? 2.6 : 5;
     m.bone(hip, knee, thickness + (bear ? 2 : 0), thickness, a.fur);
-    m.bone(knee, foot, thickness * .78, thickness * .8, deer || sheep ? a.dark : a.fur);
-    m.block([foot[0] + 1.5, foot[1], foot[2]], [thickness + 2.5, thickness + 1, 3.5], deer || sheep || boar ? a.dark : a.fur, .32);
+    m.bone(knee, foot, thickness * .78, thickness * .8, deer || sheep || equine ? a.dark : a.fur);
+    m.block([foot[0] + 1.5, foot[1], foot[2]], [thickness + 2.5, thickness + 1, 3.5], deer || sheep || boar || equine ? a.dark : a.fur, .32);
   }
   B([0, 0, 0], [a.length, a.width, a.height]);
   B([-a.length * .27, 0, .6], [a.length * .42, a.width * .98, a.height * .95], a.fur, .55);
   B([a.length * .29, 0, 1], [a.length * .35, a.width * .96, a.height * 1.06], a.fur, .45);
   if (!bear && !boar) B([3, 0, -a.height * .34], [a.length * .65, a.width * .9, a.height * .32], a.pale, .4);
   const tailStart: V = [-a.length / 2, 0, z + a.height * .2], wag = moving ? Math.sin(phase) * 2 : 0;
-  if (cat || wolf) {
+  if(equine){
+    const middle=add(tailStart,[-4,wag,-8]),tip=add(tailStart,[-7,wag*1.5,-(donkey?19:27)]);
+    m.bone(tailStart,middle,donkey?2.5:5,donkey?2.5:5,a.dark);m.bone(middle,tip,donkey?3:6,donkey?3:6,a.dark);
+    B([-5,0,a.height/2+.5],[26,donkey?3:5,3],a.dark,.2);
+    if(donkey)B([5,0,a.height/2+1],[4,a.width,2],a.dark,.2);
+  } else if (cat || wolf) {
     const middle: V = [-a.length / 2 - 12, 0, z + (wolf ? -3 : 6) + wag];
     const tip: V = [-a.length / 2 - 22, 0, z + (wolf ? -9 : 13) + wag];
     m.bone(tailStart, middle, wolf ? 7 : 3.5, wolf ? 7 : 3.5, a.fur);
@@ -138,26 +146,31 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   if (boar) for (let i = 0; i < 5; i++) B([-13 + i * 6, 0, 13 + (i % 2)], [5, 8, 6], a.dark, .2);
   if (wolf) { B([-4, 0, 8], [30, 11, 6], a.dark, .5); B([17, 0, 5], [16, 23, 24], a.pale, .4); B([18, 0, 10], [11, 19, 17], a.fur, .4); }
   if (bear) B([9, 0, 9], [25, 27, 24], a.fur, .5);
-  const neckRise = deer ? 18 : wolf ? 8 : bear ? 4 : sheep ? 3 : hare ? 4 : cat ? 6 : 0;
+  const neckRise = equine ? 20 : deer ? 18 : wolf ? 8 : bear ? 4 : sheep ? 3 : hare ? 4 : cat ? 6 : 0;
   const headX = a.length / 2 + (deer ? 8 : bear ? 9 : hare ? 4 : 6) + 3 * settle;
   const headZ = z + neckRise + 6 - settle * (deer ? 7 : 5) + (moving ? Math.sin(phase)*.6 : 0);
+  if(equine){B([19,0,15-3*settle],[14,13,31],a.fur,.4,.32);B([12,0,22-3*settle],[5,14,25],a.dark,.25,.32);}
   if (deer) B([17, 0, 14 - 3 * settle], [12, 12, 29], a.fur, .35, .26);
   const head: V = [headX, 0, headZ];
   const H = (offset: V, size: V, color = a.fur, bevel = .35, pitch = 0) => m.block(add(head, offset), size, color, bevel, pitch);
-  const headSize: V = bear ? [20, 22, 19] : sheep ? [16, 13, 17] : deer ? [17, 11, 13] : boar ? [20, 18, 19] : hare ? [12, 10, 11] : [17, 16, 17];
+  const headSize: V = equine ? [20,13,19] : bear ? [20, 22, 19] : sheep ? [16, 13, 17] : deer ? [17, 11, 13] : boar ? [20, 18, 19] : hare ? [12, 10, 11] : [17, 16, 17];
   H([0, 0, 0], headSize, sheep || hare ? a.dark : a.fur);
   if (deer) H([-4, 0, -10], [7, 9, 17], a.pale);
-  const muzzleX = headSize[0] / 2 + 3, longMuzzle = deer || wolf || boar;
+  const muzzleX = headSize[0] / 2 + 3, longMuzzle = deer || wolf || boar || equine;
   H([muzzleX, 0, -4], [longMuzzle ? 13 : hare ? 6 : 10, headSize[1] * .76, hare ? 6 : 8], sheep ? 0x858270 : a.pale, .4);
   H([muzzleX + (longMuzzle ? 6 : hare ? 2 : 4), 0, -3], [hare ? 2 : 3, headSize[1] * .42, hare ? 3 : 4], boar ? 0xb18a75 : 0x394746);
   for (const side of [-1, 1]) {
-    const earHeight = hare ? 21 : deer || wolf ? 10 : bear ? 6 : boar ? 8 : 6;
+    const earHeight = donkey ? 22 : equine ? 11 : hare ? 21 : deer || wolf ? 10 : bear ? 6 : boar ? 8 : 6;
     m.block(add(head,[-3, side * headSize[1] * .42, headSize[2] / 2 + 2]), [hare ? 3.4 : deer ? 5 : 6, hare ? 3 : deer ? 4 : 5, earHeight], sheep || hare ? a.dark : a.fur, .35, hare ? -.28 : deer || wolf ? -.25 : .1, hare ? .35 : deer||wolf||boar?.5:0);
     H([-1, side * (headSize[1] * .42 + 1), headSize[2] / 2 + 3], [2, 2, earHeight * .55], bear ? a.dark : 0xd3ad91, .3);
     H([4, side * (headSize[1] / 2 + .4), 2], [3.3, 1.2, closed ? .9 : 3.3], 0x293d3b, .1);
     if (!closed) H([4.7, side * (headSize[1] / 2 + 1.1), 2.8], [1, .6, 1], 0xffefb8, .1);
     if (boar) H([10, side * 6, -6], [3, 2.6, 8], 0xe5d6b1, .3, .3);
     if (boar) H([muzzleX+7.7,side*2,-3], [.6,1.3,1.3], a.dark, .1);
+  }
+  if(equine){
+    H([3,0,6],[9,donkey?4:8,5],a.dark,.3);
+    if(!donkey)H([10,0,0],[1.5,4,12],0xe8d8ba,.2,.1);
   }
   if (style === 'sheep-male') for (const side of [-1, 1]) {
     H([-5, side * 8, 6], [8, 5, 6], 0xc0a16c, .35); H([-7, side * 9, 2], [5, 5, 9], 0xab8d5d, .4); H([-4, side * 9, -1], [6, 5, 4], 0xd3b784, .35);
