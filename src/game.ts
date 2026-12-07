@@ -5,7 +5,7 @@ import { GameCalendar, formatDuration } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
 import { calendarLifeCycle } from './game-time';
 const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
-import { towerZones, inTowerZone, towerCoverage, towerPerimeter } from './tower-defense';
+import { towerZones, inTowerZone, towerPerimeter, TOWER_RADIUS } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import { isFactory } from './production';
@@ -74,6 +74,7 @@ export class IslandScene extends Phaser.Scene {
   private towerBoundaryKey='';
   private inspectedTower:string|null=null;
   private coverageKey='';
+  private coverageRenderKey='';
   private placementPreview!: Phaser.GameObjects.Graphics;
   placementKind:Building['kind']|null=null;
   private placementPointer:{x:number;y:number}|null=null;
@@ -943,7 +944,7 @@ export class IslandScene extends Phaser.Scene {
   startPlacement(kind:Building['kind']|null) {
     this.placementKind=kind;this.placementPreview?.clear();
     if(kind)this.inspectedTower=null;
-    this.coverageKey='';this.towerCoverageArt?.clear();
+    this.coverageKey='';this.coverageRenderKey='';this.towerCoverageArt?.clear();
     if(this.settlement)this.drawPlacement();
     this.hooks.placement?.(kind);
     this.game.canvas.style.cursor=kind?'crosshair':'';
@@ -956,11 +957,20 @@ export class IslandScene extends Phaser.Scene {
     const pointer=this.placementPointer?this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y):null;
     const hovered=this.placementKind==='tower'&&pointer?toTile(pointer.x,pointer.y):null;
     const center=hovered??(!this.placementKind?selected:null),key=center?`${center.x},${center.y}`:'';
-    if(key!==this.coverageKey){
-      this.coverageKey=key;this.towerCoverageArt.clear();
-      if(center)for(const cell of towerCoverage(this.world,center)){
-        const p=toWorld(cell.x,cell.y);
-        poly(this.towerCoverageArt,[p.x,p.y-19,p.x+38,p.y,p.x,p.y+19,p.x-38,p.y],0xf49b38,.27);
+    const zones=towerZones(this.settlement.buildings,this.people),zoom=this.cameras.main.zoom;
+    if(center)zones.push({id:'tower-preview',x:center.x,y:center.y,radius:TOWER_RADIUS});
+    const renderKey=center?JSON.stringify([this.world.seed,key,zoom,zones]):'';
+    this.coverageKey=key;
+    // Hide the old boundary inside the prospective union, so there are no interior lines.
+    this.towerBoundaryArt.setVisible(!center);
+    if(renderKey!==this.coverageRenderKey){
+      this.coverageRenderKey=renderKey;this.towerCoverageArt.clear();
+      if(center){
+        this.towerCoverageArt.lineStyle(2/zoom,0xf9a33d,.95);
+        for(const edge of towerPerimeter(this.world,zones)){
+          const a=toWorld(edge.a.x,edge.a.y),b=toWorld(edge.b.x,edge.b.y);
+          this.towerCoverageArt.lineBetween(a.x,a.y,b.x,b.y);
+        }
       }
     }
     if(!this.placementKind||!this.placementPointer)return;

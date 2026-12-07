@@ -389,8 +389,11 @@ populace. Platí také požadavky na zdraví, potravu, vodu a kapacitu.
 
 Dokončený dům ukryje 2 lidi. Strážní věž pojme 1 člověka s lukem
 a pak chrání okolí do vzdálenosti 12 políček před šelmami.
-Při umisťování a výběru věže se její dosah zvýrazňuje; obvod území
-chráněného obsazenými věžemi je trvale označen oranžovou linkou.
+Při umisťování a výběru věže se oranžovou linkou ukazuje obrys území,
+které by chránila společně s již obsazenými věžemi. Políčka uvnitř
+se nevybarvují a v překryvech nejsou vnitřní dělicí čáry.
+Obvod území skutečně chráněného obsazenými věžemi je trvale označen
+oranžovou linkou. Náhled nové věže sám ochranu před šelmami nezapíná.
 
 Člověk začíná se zdravím 100. Po smrti se obnoví u lodi; věci z rukou
 i z těla zůstávají na místě úmrtí a musí se fyzicky vyzvednout.

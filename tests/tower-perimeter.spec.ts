@@ -1,4 +1,26 @@
 ﻿import {test,expect} from '@playwright/test';
+test('placement outlines combined coverage without filling tiles or drawing interior boundaries',async({page})=>{
+ await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:30000});
+ const r=await page.evaluate(async()=>{
+  const {towerPerimeter,towerZones,TOWER_RADIUS}=await import('/src/tower-defense.ts' as string),{toWorld}=await import('/src/world.ts' as string);
+  const s=(window as any).prduch;s.setMotion(true);s.scene.pause();
+  const b={id:'outline-fixture',kind:'tower',x:30,y:30,progress:1,materials:{}};s.settlement.buildings.push(b);
+  const p=s.people[0];p.tower=b.id;p.inventory=[{kind:'bow',quantity:1}];s.drawPlacement();
+  const target={x:38,y:30},point=toWorld(target.x,target.y);s.cameras.main.centerOn(point.x,point.y);s.cameras.main.preRender();
+  s.placementPointer={x:s.cameras.main.width/2,y:s.cameras.main.height/2};
+  const art=s.towerCoverageArt,lines:number[][]=[];let fills=0;
+  const line=art.lineBetween.bind(art),fill=art.fillPoints.bind(art);
+  art.lineBetween=(...coords:number[])=>{lines.push(coords);return line(...coords);};art.fillPoints=(...args:any[])=>{fills++;return fill(...args);};
+  s.startPlacement('tower');
+  const zones=[...towerZones(s.settlement.buildings,s.people),{...target,id:'preview',radius:TOWER_RADIUS}];
+  const expected=towerPerimeter(s.world,zones).map((edge:any)=>{const a=toWorld(edge.a.x,edge.a.y),b=toWorld(edge.b.x,edge.b.y);return[a.x,a.y,b.x,b.y];});
+  const union=JSON.stringify(lines)===JSON.stringify(expected),hidden=!s.towerBoundaryArt.visible,count=lines.length;
+  s.drawPlacement();const cached=lines.length===count;
+  s.startPlacement(null);return{union,hidden,count,cached,fills,restored:s.towerBoundaryArt.visible,cleared:art.commandBuffer.length===0};
+ });
+ expect(r.union).toBe(true);expect(r.hidden).toBe(true);expect(r.count).toBeGreaterThan(0);expect(r.cached).toBe(true);expect(r.fills).toBe(0);expect(r.restored).toBe(true);expect(r.cleared).toBe(true);
+});
+
 test('overlapping towers have one union perimeter without interior edges',async({page})=>{
  await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');
  const r=await page.evaluate(async()=>{
