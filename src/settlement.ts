@@ -1,5 +1,5 @@
 import { CorralSimulation, type CorralAnimalState } from './corral-simulation';
-import { corralBlock, corralCapacity, corralCell } from './corral-layout';
+import { corralBlock, corralCapacity, corralSpiral } from './corral-layout';
 export { corralCapacity, corralCell } from './corral-layout';
 import { days } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
@@ -201,14 +201,28 @@ export class Settlement {
     return !this.drops.some(d=>d.items.some(i=>i.quantity>0)&&Math.round(d.x)===x&&Math.round(d.y)===y) && buildable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));
   }
   corralNextCell(building:Building) {
-    return building.kind==='stable'&&building.corral?corralCell(building.x,building.y,building.corral.length):null;
+    return this.nextCorralBlock(building)?.[0]??null;
+  }
+  private nextCorralBlock(building:Building) {
+    if(building.kind!=='stable'||!building.corral||building.progress<1)return null;
+    const occupied=new Set(building.corral.map(c=>`${c.x},${c.y}`));
+    for(const direction of [1,-1] as const) {
+      for(const block of corralSpiral(building.x,building.y,direction,building.corral.length/4+1)) {
+        if(block.every(c=>occupied.has(`${c.x},${c.y}`)))continue;
+        if(block.every(c=>this.cellFree(c.x,c.y)))return block;
+        break;
+      }
+    }
+    return null;
   }
   canExpandCorral(building:Building) {
-    return building.kind==='stable'&&!!building.corral&&building.progress>=1&&corralBlock(building.x,building.y,building.corral.length).every(c=>this.cellFree(c.x,c.y));
+    return this.nextCorralBlock(building)!==null;
   }
   expandCorral(id:string) {
     const building=this.buildings.find(b=>b.id===id);
-    if(!building||!this.canExpandCorral(building)||!building.corral)return false;
+    if(!building||!building.corral)return false;
+    const next=this.nextCorralBlock(building);
+    if(!next)return false;
     if((this.stock.wood??0)<CORRAL_COST)return false;
     let remaining=CORRAL_COST;
     for(const store of this.storages) {
@@ -217,7 +231,6 @@ export class Settlement {
       if(!remaining)break;
     }
     if(remaining>0)return false;
-    const next=corralBlock(building.x,building.y,building.corral.length);
     for(const cell of next)this.blocked.add(`${cell.x},${cell.y}`);
     building.corral.push(...next);
     building.materials.wood=(building.materials.wood??0)+CORRAL_COST;

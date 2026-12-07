@@ -1,11 +1,33 @@
 ﻿import {test,expect} from '@playwright/test';
 test.beforeEach(async({page})=>{await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+test('corral grows around the barn and switches fronts only when necessary',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{corralSpiral}=await import('/src/corral-layout.ts' as string);
+  const tiles=Array.from({length:1600},(_,i)=>({x:i%40,y:Math.floor(i/40),terrain:'grass',variant:0}));
+  const world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<40&&y<40?tiles[y*40+x]:undefined};
+  const blocked=new Set(['0,0']),sim=new Settlement(world,[],blocked,[]),b=sim.place('stable',15,15);b.progress=1;sim.storages[0].items.wood=100;
+  const clockwise=[...corralSpiral(15,15,1,2)],counter=[...corralSpiral(15,15,-1,2)];
+  for(let i=1;i<clockwise.length&&i<12;i++){
+   if(!sim.expandCorral(b.id))throw new Error('Spiral expansion failed');
+   if(JSON.stringify(b.corral.slice(-4))!==JSON.stringify(clockwise[i]))throw new Error('Unexpected spiral block');
+  }
+  const wraps=b.corral.some((c:any)=>c.x<15)&&b.corral.some((c:any)=>c.y<15)&&b.corral.some((c:any)=>c.y>16);
+  const other=new Settlement(world,[],new Set(['0,0']),[]),s=other.place('stable',15,15);s.progress=1;other.storages[0].items.wood=12;
+  const obstacle=clockwise[1][0];world.objects.push({id:'tree',kind:'oak',category:'trees',...obstacle,variant:0} as any);
+  const switched=other.expandCorral(s.id),actual=s.corral.slice(-4);
+  const nextReverse=counter[2][0];other.blocked.add(`${nextReverse.x},${nextReverse.y}`);
+  const wood=other.stock.wood,denied=!other.canExpandCorral(s)&&!other.expandCorral(s.id),unchanged=other.stock.wood===wood;
+  other.blocked.delete(`${nextReverse.x},${nextReverse.y}`);
+  return{wraps,unique:new Set(b.corral.map((c:any)=>`${c.x},${c.y}`)).size===b.corral.length,switched,actual,expected:counter[1],denied,unchanged,recovered:other.canExpandCorral(s)&&other.expandCorral(s.id)};
+ });
+ expect(r.wraps).toBe(true);expect(r.unique).toBe(true);expect(r.switched).toBe(true);expect(r.actual).toEqual(r.expected);expect(r.denied).toBe(true);expect(r.unchanged).toBe(true);expect(r.recovered).toBe(true);
+});
 test('stable footprint, full expansion blocks, water and perimeter match the available area',async({page})=>{
  const r=await page.evaluate(async()=>{
   const {Settlement,footprint,demolitionRefund}=await import('/src/settlement.ts' as string),{corralCapacity,corralBlock,corralFenceEdges,wateringCells}=await import('/src/corral-layout.ts' as string);
   const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},blocked=new Set(['0,0']),sim=new Settlement(world,[],blocked,[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=9;
   const start={footprint:footprint('stable',2,2).length,area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length};
-  const next=corralBlock(2,2,4);blocked.add(`${next[3].x},${next[3].y}`);const refused=sim.expandCorral(b.id),wood=sim.stock.wood;blocked.delete(`${next[3].x},${next[3].y}`);
+  const next=corralBlock(2,2,4);blocked.add(`${next[3].x},${next[3].y}`);blocked.add('5,0');const refused=sim.expandCorral(b.id),wood=sim.stock.wood;blocked.delete(`${next[3].x},${next[3].y}`);blocked.delete('5,0');
   const expanded=sim.expandCorral(b.id),context=sim.corralSimulation(b);context.sync();const water=context.world.tiles.filter((t:any)=>t.terrain==='shallows');
   const after={area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length,blocked:next.every((c:any)=>blocked.has(`${c.x},${c.y}`)),water:water.map((t:any)=>({x:t.x,y:t.y})),grass:context.world.tiles.filter((t:any)=>t.terrain==='grass').length,refund:demolitionRefund(b)};
   const cells=[...footprint('stable',2,2),...b.corral];sim.demolish(b.id);
