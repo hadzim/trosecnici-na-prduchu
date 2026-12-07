@@ -805,10 +805,7 @@ export class IslandScene extends Phaser.Scene {
     this.respawnDeadPeople();
     this.settlement.update(dt,!this.motionPaused);this.syncPeopleArt();
     this.syncStableAnimals(this.motionPaused?0:dt);
-    if(this.settlement.released.length) {
-      for(const animal of this.settlement.released.splice(0)) {this.world.objects.push(animal);this.wildlife.adopt(animal);}
-      this.syncWildlifeArt();this.hooks.population();
-    }
+    this.syncReleasedAnimals();
     const liveIds = new Set(this.world.objects.map(o => o.id));
     let removed = false;
     for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); this.animalVisuals.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
@@ -924,6 +921,17 @@ export class IslandScene extends Phaser.Scene {
   expandCorral(id:string) {
     if(!this.settlement.expandCorral(id))return false;
     this.drawSettlement();this.drawPlacement();this.hooks.settlement(this.settlement);this.hooks.population();
+    return true;
+  }
+  private syncReleasedAnimals() {
+    if(!this.settlement.released.length)return;
+    for(const animal of this.settlement.released.splice(0)){this.world.objects.push(animal);this.wildlife.adopt(animal);}
+    this.syncWildlifeArt();this.hooks.population();
+  }
+  releaseAnimal(buildingId:string,animalId:string) {
+    if(!this.settlement.releaseAnimal(buildingId,animalId))return false;
+    this.syncStableAnimals(0);this.syncReleasedAnimals();
+    this.drawSettlement();this.hooks.settlement(this.settlement);
     return true;
   }
   startPlacement(kind:Building['kind']|null) {

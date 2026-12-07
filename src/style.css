@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+.storage-items>div:has(.release-animal){flex-wrap:wrap}.release-animal{flex-basis:100%;margin-top:5px;padding:6px 8px;border:1px solid #ffffff25;border-radius:6px;background:#24474b;color:#d8eaaa;cursor:pointer}.release-animal:hover{background:#365e56}
+
 .build-choice strong,.building-heading{display:flex;align-items:center;gap:9px}.build-choice .building-icon,.building-heading .building-icon{width:32px;height:32px;stroke:none}
 
 .inspector-tools{display:flex;gap:8px;flex-shrink:0;padding:0 0 10px;margin-bottom:8px;border-bottom:1px solid #ffffff20}.inspector-tools .icon-button{width:42px;height:38px;background:#24474b;border:1px solid #ffffff22}.sidebar:has(#map-detail) #sidebar-map-button,.sidebar:has(#build-menu) #build-menu-button{background:#d8eaaa;color:#243b2c}.sidebar:has(#build-menu) .context-heading{display:none}

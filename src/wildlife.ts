@@ -114,6 +114,9 @@ export class WildlifeSimulation {
   adopt(object: WorldObject) {
     object.health??=animalTraits(object.kind).maxHealth;
     const agent=this.makeAgent(object,this.agents.length+this.birthSerial);
+    const previous=object as WorldObject & Partial<WildlifeAgent>;
+    for(const field of ['hunger','thirst','fear','fatigue','pregnancy','breedingCooldown'] as const)
+      if(previous[field]!==undefined)(agent as any)[field]=previous[field];
     agent.state='wandering';
     this.agents.push(agent);
     this.populations=this.countPopulations();

@@ -12,6 +12,7 @@ import { isEquipment } from './equipment';
 import { findPath, walkable, buildable, isCarrier, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import { animalTraits as rawAnimalTraits, canTame } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
+import { bodySize } from './body-size';
 
 export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', catch: 'Chytit zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
 export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo', rope: 'Lano', steel:'Ocel', sword:'Meč', shield:'Štít', bow:'Luk', armor:'Brnění' };
@@ -258,6 +259,27 @@ export class Settlement {
     let corral=this.corrals.get(building.id);
     if(!corral){corral=new CorralSimulation(building,this.world.seed+building.x*71+building.y*19);this.corrals.set(building.id,corral);}
     return corral;
+  }
+  releaseAnimal(id:string,animalId:string) {
+    const building=this.buildings.find(b=>b.id===id&&b.kind==='stable'&&b.progress>=1);
+    const animal=building?.animals?.find(a=>a.id===animalId&&a.health>0);
+    if(!building||!animal)return false;
+    const origin={x:animal.x??building.x+3,y:animal.y??building.y};
+    const spots=new Map<string,Cell>();
+    for(const cell of [...stableBase(building.x,building.y),...(building.corral??[])]) {
+      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+        const next={x:cell.x+dx,y:cell.y+dy};spots.set(`${next.x},${next.y}`,next);
+      }
+    }
+    const spot=[...spots.values()].sort((a,b)=>dist(a,origin)-dist(b,origin)).find(c=>
+      walkable(this.world,this.blocked,c,bodySize(animal))&&
+      !this.people.some(p=>dist(p,c)<.8)&&!this.world.objects.some(o=>dist(o,c)<.8)&&!this.released.some(o=>dist(o,c)<.8));
+    if(!spot)return false;
+    this.released.push({...animal,...spot,category:'animals',variant:animal.variant??0});
+    building.animals=building.animals!.filter(a=>a.id!==animalId);
+    if(building.donkeyTraining?.animalId===animalId)building.donkeyTraining=undefined;
+    this.corrals.get(id)?.sync();
+    return true;
   }
   private updateLivestock(dt:number){
     for(const building of this.buildings)if(building.kind==='stable'&&building.progress>=1)this.corralSimulation(building).update(dt);
