@@ -102,7 +102,8 @@ export class IslandScene extends Phaser.Scene {
   private stableVisuals=new Map<string,AnimalVisual>();
   private stableAnimals=new Map<string,Phaser.GameObjects.Image>();
   private lastWarning = -10000;
-  private nextFpsUpdate=0;
+  private fpsWindowStart:number|null=null;
+  private fpsFrames=0;
   private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
   private waves: { x: number; y: number; length: number; phase: number }[] = [];
@@ -795,10 +796,13 @@ export class IslandScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
-    if(_time>=this.nextFpsUpdate){
-      this.nextFpsUpdate=_time+500;
-      const label=document.querySelector('#fps-counter'),fps=this.game.loop.actualFps;
+    if(this.fpsWindowStart===null)this.fpsWindowStart=_time;
+    else this.fpsFrames++;
+    const fpsElapsed=_time-this.fpsWindowStart;
+    if(fpsElapsed>=500){
+      const label=document.querySelector('#fps-counter'),fps=this.fpsFrames*1000/fpsElapsed;
       if(label)label.textContent=`${Number.isFinite(fps)?Math.round(Math.max(0,fps)):0} FPS`;
+      this.fpsWindowStart=_time;this.fpsFrames=0;
     }
     const dt = Math.min(delta, 50) / 1000;
     const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
@@ -1068,7 +1072,7 @@ export function createGame(seed: number, hooks: MapHooks) {
     scene,
     render: { roundPixels: false },
     audio: { noAudio: true },
-    fps: { target: 60, min: 20 },
+    fps: { target: 30, limit: 30, min: 20 },
     banner: false,
   });
   return { game, scene };
