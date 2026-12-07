@@ -76,7 +76,7 @@ export class Settlement {
   private corrals=new Map<string,CorralSimulation>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
-    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:10,items:{axe:2,pickaxe:2,hammer:2,rope:1}});
+    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:10,items:{axe:2,pickaxe:2,hammer:2,rope:2}});
   }
 
   private updateProduction(dt:number) {

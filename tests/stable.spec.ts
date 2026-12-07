@@ -75,7 +75,7 @@ test('vrak pojme lano, panel stáje nabízí zvětšení ohrady a zvířata se p
   });
   expect(placed.animated&&placed.preserved).toBe(true);
   expect(placed.capacity).toBe(10);
-  expect(placed.rope).toBe(1);
+  expect(placed.rope).toBe(2);
   expect(placed.corral).toBe(4);
   expect(placed.blocked).toBe(true);
   expect(placed.sprite).toBe(true);

@@ -16,7 +16,7 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
     const drops:any[]=[];const sim=new Settlement(world,people,blocked,drops);
     const errors:string[]=[];
     const run=(seconds:number)=>{for(let i=0;i<seconds*10;i++){sim.update(.1);people.forEach((p:any)=>advanceSettler(p,.1));if(sim.storages.some((s:any)=>(Object.values(s.items) as number[]).reduce((a,b)=>a+b,0)>s.capacity))errors.push('přeplněný sklad');}};
-    if(sim.storages[0].capacity!==10||sim.stock.axe!==2||sim.stock.pickaxe!==2||sim.stock.hammer!==2||sim.stock.rope!==1)errors.push('počáteční vrak');
+    if(sim.storages[0].capacity!==10||sim.stock.axe!==2||sim.stock.pickaxe!==2||sim.stock.hammer!==2||sim.stock.rope!==2)errors.push('počáteční vrak');
     const warehouse=sim.place('warehouse',3,6);
     sim.setAction(people[0],'build');run(10);
     if(warehouse.progress!==0)errors.push('stavba bez materiálu');
@@ -24,7 +24,7 @@ test('vrak, nástroje, kapacity a stavební náklady umožňují rozběhnout osa
     if(warehouse.progress!==1||sim.storages.filter((s:any)=>s.capacity===100).length!==1)errors.push('automatika nezvládla první sklad');
     if(warehouse.materials.wood!==3||warehouse.materials.stone!==2)errors.push('cena skladu');
     const total=(kind:string)=>(sim.stock[kind]??0)+drops.flatMap(d=>d.items).filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0)+people.reduce((n:number,p:any)=>n+p.inventory.filter((i:any)=>i.kind===kind).reduce((a:number,b:any)=>a+b.quantity,0),0);
-    if(total('axe')!==2||total('pickaxe')!==2||total('hammer')!==2||total('rope')!==1)errors.push('duplikace nástroje');
+    if(total('axe')!==2||total('pickaxe')!==2||total('hammer')!==2||total('rope')!==2)errors.push('duplikace nástroje');
     const house=sim.place('house',10,8);
     sim.setAction(people[0],'build');run(150);
     if(house.progress!==1||house.materials.wood!==2||house.materials.stone!==1)errors.push('cena domu');
