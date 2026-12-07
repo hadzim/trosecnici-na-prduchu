@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tři návrhy stáje · Ostrov Prduch</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#eee9da;color:#203e37;font-family:"Segoe UI",sans-serif}main{max-width:1580px;padding:38px 40px 30px;margin:auto}.eyebrow{font-size:11px;font-weight:650;letter-spacing:2px;color:#6b8067}h1{font-size:36px;font-weight:650;letter-spacing:-1px;margin:9px 0 10px}.intro{font-size:15px;line-height:1.6;color:#67776b;max-width:810px;margin:0 0 23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}button{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #bec9af;background:#faf7ed;color:#365447;padding:10px 18px;border-radius:8px}button[aria-pressed=true]{background:#284e43;color:#fff4d8;border-color:#284e43}button:focus-visible{outline:3px solid #b29a55;outline-offset:3px}.designs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}article{border:1px solid #cbd2b9;border-radius:14px;overflow:hidden;background:#faf7ee}.art{background:linear-gradient(#dbe4c6,#e8e4ce);border-bottom:1px solid #d5dac5;position:relative}canvas{display:block;width:100%;height:auto}.letter{position:absolute;top:17px;left:17px;background:#fcf6e5;color:#3e5b46;border:1px solid #bbca9f;border-radius:9px;padding:7px 12px;font-size:21px;font-weight:650}.description{padding:21px 23px 24px}h2{font-size:21px;font-weight:650;margin:0 0 10px;letter-spacing:-.4px}.description p{font-size:14px;color:#6d786c;line-height:1.65;margin:0}.tag{display:inline-block;font-size:10px;letter-spacing:1.2px;font-weight:650;color:#72815f;margin-bottom:10px}.details{margin-top:17px;padding-top:14px;border-top:1px solid #e0e2d3;font-size:12px;color:#46614d}footer{margin-top:22px;font-size:12px;line-height:1.6;color:#71806d}.designs.single{grid-template-columns:minmax(0,850px);justify-content:center}.single canvas{max-height:610px;object-fit:contain}.single .art{background:#dce4ca}[hidden]{display:none!important}@media(max-width:1000px){main{padding:24px}.designs{gap:12px}.description{padding:16px}h2{font-size:18px}.description p{font-size:13px}}@media(max-width:700px){main{padding:22px 15px}h1{font-size:30px}.designs{grid-template-columns:1fr}nav{gap:6px}button{padding:10px 13px}.description{padding:19px 22px}.art canvas{max-height:430px;object-fit:contain}}
+</style>
+<main>
+  <div class="eyebrow">OSTROV PRDUCH · VÝBĚR VZHLEDU</div>
+  <h1>Jakou stáj postavíme?</h1>
+  <p class="intro">Tři různé podoby ve stejném izometrickém pohledu. Každá má budovu 3 × 2 políčka a navazující ohradu 1 × 2. Tlačítkem si můžeš jednotlivý návrh zvětšit.</p>
+  <nav aria-label="Zobrazení návrhů">
+    <button data-view="all" aria-pressed="true">Všechny vedle sebe</button>
+    <button data-view="a" aria-pressed="false">A · Dřevěná</button>
+    <button data-view="b" aria-pressed="false">B · Zděná</button>
+    <button data-view="c" aria-pressed="false">C · Otevřená</button>
+  </nav>
+  <div class="designs">
+    <article data-design="a"><div class="art"><span class="letter">A</span><canvas width="720" height="570" aria-label="Dřevěná stáj se zelenou sedlovou střechou, seníkem a ohradou"></canvas></div><div class="description"><span class="tag">DŘEVO · SENÍK · ZELENÁ STŘECHA</span><h2>Ostrovní stodůlka</h2><p>Útulná dřevěná stáj na kamenné podezdívce. Výrazná sedlová střecha, seník nad vchodem a vrata s křížovou výztuhou.</p><div class="details">Tradiční farma, teplé dřevo a výrazná silueta.</div></div></article>
+    <article data-design="b"><div class="art"><span class="letter">B</span><canvas width="720" height="570" aria-label="Světlá zděná stáj s červenou valbovou střechou a krytým zápražím"></canvas></div><div class="description"><span class="tag">SVĚTLÉ ZDIVO · TAŠKY · ZÁPRAŽÍ</span><h2>Vesnická stáj</h2><p>Světlé stěny, pískovcové rohy a červená valbová střecha. Nízké kryté zápraží a širší vrata dávají budově klidnější, robustní vzhled.</p><div class="details">Barevnější a zdobnější stavba pro rozrůstající se osadu.</div></div></article>
+    <article data-design="c"><div class="art"><span class="letter">C</span><canvas width="720" height="570" aria-label="Otevřený dřevěný přístřešek s modrozelenou střechou, dvěma boxy a senem"></canvas></div><div class="description"><span class="tag">OTEVŘENÉ BOXY · TRÁMY · SENO</span><h2>Pastýřský přístřešek</h2><p>Vzdušná stáj na dřevěných sloupech. Pod nízkou pultovou střechou jsou vidět dva boxy, zásoba sena a krmítko.</p><div class="details">Nejjednodušší podoba; zvířata a vybavení zůstávají na očích.</div></div></article>
+  </div>
+  <footer>Ohrada, ovečky i okolí jsou u všech návrhů stejné. Vybíráme podobu budovy; cenu ani pravidla stáje tento náhled nemění.</footer>
+</main>
+<script>
+// Standalone, code-drawn concept art. Coordinates follow the game's 40/20 axes.
+// These isolated designs can later be adapted to Phaser without changing rules.
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=v=>{const n=Math.hypot(...v);return v.map(x=>x/n)};
+const project=([x,y,z])=>[(x-y)*40,(x+y)*20-z*48];
+const tint=(hex,f)=>{const c=parseInt(hex.slice(1),16);return`rgb(${[16,8,0].map(s=>Math.round(Math.min(255,((c>>s)&255)*f))).join(',')})`};
+class Scene {
+  faces=[];
+  surface(points,color,n) {
+    n=n||unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
+    if(dot(n,[1,1,.834])<.001)return;
+    const center=points[0].map((_,i)=>points.reduce((s,p)=>s+p[i],0)/points.length);
+    this.faces.push({points,color:tint(color,.82+dot(n,[-.28,.45,.95])*.27),depth:dot(center,[1,1,.834])});
+  }
+  box(x,y,z,w,d,h,c) {
+    const X=x+w,Y=y+d,Z=z+h;
+    this.surface([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],c,[0,0,1]);
+    this.surface([[X,y,z],[X,Y,z],[X,Y,Z],[X,y,Z]],c,[1,0,0]);
+    this.surface([[X,Y,z],[x,Y,z],[x,Y,Z],[X,Y,Z]],c,[0,1,0]);
+  }
+  beam(a,b,w,c) {
+    const axis=unit(sub(b,a)),u=unit(cross(axis,Math.abs(axis[2])>.9?[0,1,0]:[0,0,1])).map(v=>v*w/2),v=cross(axis,u);
+    const ring=p=>[add(add(p,u),v),add(sub(p,u),v),sub(sub(p,u),v),sub(add(p,u),v)];
+    const A=ring(a),B=ring(b),center=add(a,sub(b,a).map(v=>v/2));
+    const face=points=>{let n=unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));const q=points[0].map((_,i)=>points.reduce((s,p)=>s+p[i],0)/points.length);if(dot(n,sub(q,center))<0)n=n.map(v=>-v);this.surface(points,c,n)};
+    for(let i=0;i<4;i++){const j=(i+1)%4;face([A[i],A[j],B[j],B[i]])}face(A);face(B);
+  }
+  roof(points,color,rows=5,columns=7) {
+    const [a,b,c,d]=points;
+    const at=(u,v)=>a.map((_,i)=>a[i]*(1-u)*(1-v)+b[i]*u*(1-v)+c[i]*u*v+d[i]*(1-u)*v);
+    let roofNormal=unit(cross(sub(b,a),sub(d,a)));if(roofNormal[2]<0)roofNormal=roofNormal.map(v=>-v);
+    this.surface(points.map(p=>[p[0],p[1],p[2]-.008]),tintHex(color,.75),roofNormal);
+    for(let y=0;y<rows;y++)for(let x=0;x<columns;x++) {
+      const gap=.009,u=x/columns,v=y/rows,U=(x+1)/columns-gap,V=(y+1)/rows-gap;
+      let n=unit(cross(sub(b,a),sub(d,a)));if(n[2]<0)n=n.map(v=>-v);
+      const colors=[color,tintHex(color,.96),tintHex(color,1.045)];
+      this.surface([at(u,v),at(U,v),at(U,V),at(u,V)],colors[(x*3+y*5)%3],n);
+    }
+  }
+  render(ctx) {
+    // Depth is evaluated per pixel, so long beams never show through the roof.
+    const width=ctx.canvas.width,height=ctx.canvas.height,m=ctx.getTransform(),data=ctx.createImageData(width,height),depth=new Float32Array(width*height).fill(-Infinity);
+    const edge=(a,b,x,y)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);
+    for(const f of this.faces){
+      const points=f.points.map(p=>{const [x,y]=project(p);return{x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,z:dot(p,[1,1,.834])}}),color=f.color.match(/\d+/g).map(Number);
+      for(let k=1;k<points.length-1;k++){
+        const a=points[0],b=points[k],c=points[k+1],area=edge(a,b,c.x,c.y);if(Math.abs(area)<.00001)continue;
+        const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(width-1,Math.ceil(Math.max(a.x,b.x,c.x))),y0=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y))),y1=Math.min(height-1,Math.ceil(Math.max(a.y,b.y,c.y)));
+        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+          const A=edge(b,c,x+.5,y+.5)/area,B=edge(c,a,x+.5,y+.5)/area,C=1-A-B;if(A<-.00001||B<-.00001||C<-.00001)continue;
+          const z=A*a.z+B*b.z+C*c.z,index=y*width+x;if(z<depth[index]-.000001)continue;
+          depth[index]=z;data.data.set([color[0],color[1],color[2],255],index*4);
+        }
+      }
+    }
+    ctx.putImageData(data,0,0);
+  }
+}
+function tintHex(c,f){const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.min(255,Math.round(((n>>s)&255)*f)).toString(16).padStart(2,'0')).join('')}
+const wood='#a3794d',lightWood='#c8a373',darkWood='#6f523a',cream='#eee4c9',stone='#bbb69c';
+function floor(s){
+  for(let x=-1;x<5;x++)for(let y=-1;y<3;y++){
+    const palette=['#94b66b','#a1bd75','#8eaf67','#9bb971'];
+    s.box(x,y,-.09,.98,.98,.08,palette[(x*3+y+10)%4]);
+    // Low studs and specks echo the toy-brick terrain of the game.
+    s.box(x+.26,y+.24,-.005,.12,.12,.025,'#b3cc88');
+    s.box(x+.7,y+.66,-.005,.08,.08,.015,'#a9c67e');
+  }
+  for(let x=0;x<4;x++)for(let y=0;y<2;y++)s.box(x+.025,y+.025,0,.95,.95,.025,x<3?'#c2af7b':'#9daf65');
+  // Matching props help judge the three buildings against the same island.
+  s.box(-.8,1.8,0,.17,.17,.6,'#846341');
+  s.box(-1.05,1.52,.38,.7,.7,.44,'#739b50');s.box(-.94,1.62,.76,.5,.5,.38,'#87ad59');
+  s.box(-.8,1.77,1.12,.24,.24,.3,'#9cc36a');
+  s.box(4.08,2.1,0,.32,.28,.15,'#abb8a5');s.box(4.25,2.18,.06,.22,.2,.17,'#c7cebb');
+}
+function base(s){
+  s.box(0,0,.03,3,2,.13,stone);
+  for(let i=0;i<6;i++)s.box(i*.5+.01,1.96,.07,.46,.075,.16,i%2?'#b3ae93':'#c6c1a8');
+  for(let i=0;i<4;i++)s.box(2.96,i*.5+.01,.07,.075,.46,.16,i%2?'#b3ae93':'#c6c1a8');
+  for(let i=0;i<10;i++)s.box(.04+i*.292,.04,.17,.276,1.91,.03,i%2?'#b29565':'#c1a474');
+}
+function hay(s,x,y,z,w=.45,d=.45){
+  s.box(x,y,z,w,d,.3,'#c7a252');s.box(x+.025,y+.025,z+.3,w-.05,d-.05,.04,'#e1c16d');
+  for(const u of [.22,.73])s.box(x+w*u,y-.008,z+.005,.022,d+.016,.31,'#a88743');
+}
+function sheep(s,x,y){
+  for(const dx of [-.2,.19])for(const dy of [-.11,.12])s.box(x+dx,y+dy,.03,.075,.07,.23,'#676b5a');
+  s.box(x-.28,y-.19,.2,.55,.39,.33,'#dfddc2');
+  for(const dx of [-.23,-.04,.14])for(const dy of [-.17,.03])s.box(x+dx,y+dy,.4,.21,.23,.17,'#f2ecd4');
+  s.box(x+.24,y-.12,.31,.23,.23,.24,'#6d7565');s.box(x+.43,y-.1,.28,.12,.19,.1,'#858976');
+  s.box(x+.29,y+.115,.43,.045,.02,.045,'#283f3a');
+  s.box(x+.27,y-.18,.49,.09,.13,.06,'#91917a');s.box(x+.27,y+.09,.49,.09,.13,.06,'#91917a');
+}
+function corral(s){
+  // No fence along the shared wall: animals enter from the stable's end door.
+  const post=(x,y)=>{s.box(x-.045,y-.045,.02,.09,.09,.65,wood);s.box(x-.055,y-.055,.67,.11,.11,.035,lightWood)};
+  for(const y of [0,1,2])post(4,y);post(3,0);post(3,2);
+  for(const z of [.23,.49]){
+    s.beam([3,0,z],[4,0,z],.065,lightWood);s.beam([3,2,z],[4,2,z],.065,lightWood);
+    s.beam([4,0,z],[4,1,z],.065,lightWood);s.beam([4,1,z],[4,2,z],.065,lightWood);
+  }
+  s.box(3.08,.12,.035,.23,.55,.16,'#9f8260');s.box(3.1,.14,.196,.19,.51,.025,'#6cabb5');
+  sheep(s,3.54,.64);sheep(s,3.55,1.48);
+  hay(s,3.06,1.55,.03,.3,.28);
+}
+function timber(s,x0=0,y0=0,width=3,depth=2,height=1.42){
+  for(const x of [x0+.025,x0+width-.105])for(const y of [y0+.02,y0+depth-.11])s.box(x,y,.18,.09,.09,height,darkWood);
+  s.box(x0,y0+depth-.1,1.5,width,.1,.13,lightWood);
+  s.box(x0+width-.1,y0,1.5,.1,depth,.13,wood);
+}
+function sideDoor(s,x,y,z=.18,w=.78,h=1.02){
+  // An inset end doorway on the x-facing plane, with two layered door leaves.
+  s.box(x-.025,y,z,.04,w,h,'#4e4934');
+  for(let i=0;i<6;i++)s.box(x+.015,y+.025+i*(w-.05)/6,z+.015,.035,(w-.065)/6,h*.64,i%2?wood:lightWood);
+  s.box(x+.012,y-.065,z,.09,.065,h+.05,darkWood);s.box(x+.012,y+w,z,.09,.065,h+.05,darkWood);
+  s.box(x+.012,y-.065,z+h,.1,w+.13,.09,lightWood);
+  s.beam([x+.065,y+.025,z+.04],[x+.065,y+w-.025,z+h*.62],.045,darkWood);
+  s.beam([x+.065,y+w-.025,z+.04],[x+.065,y+.025,z+h*.62],.045,darkWood);
+  s.box(x+.08,y+w-.12,z+.42,.03,.055,.055,'#d7b85f');
+}
+function windowFront(s,x,y,z,w=.48,h=.47){
+  s.box(x-.045,y,z-.045,w+.09,.07,h+.09,lightWood);
+  s.box(x,y+.075,z,w,.012,h,'#557e81');s.box(x+.035,y+.09,z+.04,w-.07,.006,h-.08,'#8eb7b4');
+  s.box(x+w/2-.02,y+.108,z,.04,.025,h,cream);s.box(x,y+.108,z+h/2-.02,w,.025,.04,cream);
+  s.box(x-.06,y-.02,z-.09,w+.12,.19,.07,wood);
+}
+function gableRoof(s,c,eave=1.62,peak=2.35){
+  const x0=-.16,x1=3.16,y0=-.17,y1=2.17;
+  s.surface([[3,0,eave],[3,2,eave],[3,1,peak]],wood,[1,0,0]);
+  s.roof([[x0,y0,eave],[x1,y0,eave],[x1,1,peak],[x0,1,peak]],c);
+  s.roof([[x0,1,peak],[x1,1,peak],[x1,y1,eave],[x0,y1,eave]],c);
+  s.beam([x0,1,peak+.025],[x1,1,peak+.025],.075,tintHex(c,.78));
+  for(const x of [x0,x1]){
+    s.beam([x,y0,eave-.02],[x,1,peak-.015],.085,lightWood);
+    s.beam([x,1,peak-.015],[x,y1,eave-.02],.085,lightWood);
+  }
+  s.beam([x0,y1,eave-.04],[x1,y1,eave-.04],.085,darkWood);
+}
+function designA(s){
+  base(s);
+  s.box(.04,.04,.2,2.9,.12,1.35,wood);s.box(.03,.04,.2,.12,1.9,1.35,wood);
+  for(let i=0;i<15;i++)s.box(.02+i*.198,1.86,.2,.186,.12,1.35,i%3===0?'#ab8052':'#9b7149');
+  s.box(2.86,.04,.2,.12,.57,1.35,wood);s.box(2.86,1.42,.2,.12,.52,1.35,wood);s.box(2.86,.6,1.28,.12,.84,.27,wood);
+  for(let i=1;i<5;i++)s.box(2.982,i*.37,.23,.014,.025,1.28,darkWood);
+  timber(s);windowFront(s,.5,1.995,.83,.5,.42);windowFront(s,1.86,1.995,.83,.5,.42);
+  s.box(0,1.98,.49,3,.035,.075,darkWood);s.box(1.43,1.98,.2,.1,.04,1.35,darkWood);
+  gableRoof(s,'#47796b');sideDoor(s,3,.62,.2,.77,1.05);
+  // Hayloft in the gable, with a little projecting shelf and warm hay inside.
+  s.surface([[3.015,.71,1.64],[3.015,1.29,1.64],[3.015,1.29,1.98],[3.015,.71,1.98]],'#4f4935',[1,0,0]);
+  s.box(2.98,.66,1.61,.27,.68,.07,lightWood);hay(s,2.99,.77,1.68,.22,.4);
+  s.beam([3.06,.7,1.65],[3.06,.7,1.99],.05,darkWood);s.beam([3.06,1.3,1.65],[3.06,1.3,1.99],.05,darkWood);
+  s.beam([3.06,.7,2.02],[3.06,1.3,2.02],.055,lightWood);
+  hay(s,.16,2.03,.02,.47,.3);
+}
+function designB(s){
+  base(s);
+  s.box(.03,.03,.2,2.94,1.65,1.25,cream);
+  // Quoin courses and a stone skirt give the plastered volume a solid base.
+  for(let row=0;row<5;row++)for(const x of [.02,2.75])s.box(x,1.65,.23+row*.24,.23,.1,.17,row%2?'#c6b997':'#dbceb0');
+  for(let i=0;i<8;i++)s.box(i*.37+.025,1.66,.2,.35,.08,.2,'#b7b298');
+  windowFront(s,.35,1.71,.78,.45,.42);windowFront(s,2.12,1.71,.78,.45,.42);
+  // A double stable door under the porch, drawn on the long wall's plane.
+  s.box(1.12,1.72,.2,.75,.03,1.02,'#5e4d35');
+  for(let i=0;i<6;i++)s.box(1.14+i*.12,1.76,.22,.107,.04,.96,'#a77b51');
+  s.beam([1.16,1.82,.26],[1.82,1.82,1.12],.05,lightWood);s.beam([1.82,1.82,.26],[1.16,1.82,1.12],.05,lightWood);
+  s.box(1.49,1.825,.22,.035,.02,.96,darkWood);
+  const z=1.48,Z=2.12,x0=-.14,x1=3.14,y0=-.13,y1=1.87,r0=.54,r1=2.46,mid=.87,c='#bc6a4d';
+  s.roof([[x0,y0,z],[x1,y0,z],[r1,mid,Z],[r0,mid,Z]],c,5,8);
+  s.roof([[r0,mid,Z],[r1,mid,Z],[x1,y1,z],[x0,y1,z]],c,5,8);
+  s.surface([[x1,y0,z],[x1,y1,z],[r1,mid,Z]],'#b36249');s.surface([[x0,y0,z],[r0,mid,Z],[x0,y1,z]],'#b36249');
+  s.beam([r0,mid,Z+.025],[r1,mid,Z+.025],.1,'#d18b63');
+  s.beam([x0,y1,z-.025],[x1,y1,z-.025],.09,cream);
+  // A small tiled canopy covers the porch without extending its tile footprint.
+  for(const x of [.1,2.8])s.box(x,1.86,.2,.1,.1,.93,wood);
+  s.roof([[-.05,1.54,1.26],[3.05,1.54,1.26],[3.05,2.1,1.08],[-.05,2.1,1.08]],'#b76b4e',2,9);
+  s.beam([-.05,2.1,1.07],[3.05,2.1,1.07],.09,lightWood);
+  sideDoor(s,3,.42,.2,.74,1.03);
+  s.box(2.96,.07,.25,.1,.23,1.1,'#d3c4a4');s.box(2.96,1.36,.25,.1,.23,1.1,'#d3c4a4');
+  s.box(.1,2.03,.03,.55,.22,.2,'#a18256');s.box(.14,2.06,.23,.46,.15,.035,'#c7ae6b');
+}
+function designC(s){
+  base(s);
+  s.box(.03,.03,.2,2.94,.11,1.46,wood);s.box(.02,.03,.2,.1,1.88,.75,wood);
+  for(let x=0;x<10;x++)s.box(x*.29+.05,.145,.22,.02,.025,1.35,darkWood);
+  for(const x of [.02,1.45,2.88])for(const y of [.04,1.87]){
+    s.box(x,y,.2,.13,.13,y<1?1.67:1.24,darkWood);s.box(x-.02,y-.02,.17,.17,.17,.17,stone);
+  }
+  s.box(.01,1.86,1.43,3,.16,.13,lightWood);s.box(.01,.02,1.83,3,.14,.13,lightWood);
+  for(const x of [.08,1.51,2.94]){
+    s.beam([x,.07,1.86],[x,2.01,1.48],.12,lightWood);
+    s.beam([x,1.91,1.05],[x,1.5,1.5],.09,wood);
+  }
+  // Partition and low gates leave the interior readable from the game camera.
+  s.box(1.46,.17,.2,.08,1.6,.62,wood);
+  for(const x of [.2,1.7]){
+    for(const z of [.37,.65])s.beam([x,1.97,z],[x+1.06,1.97,z],.075,lightWood);
+    s.beam([x,1.97,.28],[x+1.06,1.97,.72],.055,wood);
+  }
+  hay(s,.3,.3,.2,.6,.54);hay(s,.36,.33,.54,.48,.46);
+  hay(s,1.8,.35,.2,.64,.62);
+  s.box(1.8,1.25,.2,.73,.28,.22,wood);s.box(1.85,1.28,.42,.63,.22,.035,'#d7bd65');
+  const roof='#408a98';
+  s.roof([[-.14,-.12,2.01],[3.14,-.12,2.01],[3.14,2.16,1.57],[-.14,2.16,1.57]],roof,6,9);
+  s.beam([-.14,2.16,1.54],[3.14,2.16,1.54],.1,'#276774');
+  for(const x of [-.14,3.14])s.beam([x,-.12,1.98],[x,2.16,1.54],.08,lightWood);
+  // Small offset roof studs keep the shelter related to the children's buildings.
+  for(const x of [.3,1,1.7,2.4])for(const y of [.28,.9,1.52])s.box(x,y,2.01-(y+.12)*.193+.006,.085,.085,.025,'#65a5aa');
+}
+function render(canvas,variant){
+  const ctx=canvas.getContext('2d'),s=new Scene();floor(s);[designA,designB,designC][variant](s);corral(s);
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(295,271);ctx.scale(1.26,1.26);s.render(ctx);ctx.restore();
+}
+document.querySelectorAll('article canvas').forEach((canvas,i)=>render(canvas,i));
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{
+  const value=button.dataset.view;document.querySelector('.designs').classList.toggle('single',value!=='all');
+  document.querySelectorAll('article').forEach(card=>card.hidden=value!=='all'&&card.dataset.design!==value);
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+}));
+</script>
+</html>
