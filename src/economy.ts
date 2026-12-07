@@ -5,3 +5,7 @@ export function compareDemand(a:string,b:string,demand:Record<string,number>,res
   const amounts=(demand[a]??0)||(demand[b]??0)?demand:reserve;
   return (amounts[b]??0)-(amounts[a]??0)||(ITEM_PRIORITY[a]??6)-(ITEM_PRIORITY[b]??6);
 }
+export function compareEconomicDemand(a:string,b:string,construction:Record<string,number>,factory:Record<string,number>,reserve:Record<string,number>={}) {
+  if((construction[a]??0)||(construction[b]??0))return compareDemand(a,b,construction);
+  return compareDemand(a,b,factory,reserve);
+}

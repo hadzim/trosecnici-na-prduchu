@@ -20,7 +20,7 @@ test('demand selects stone instead of gold, coal instead of stocked iron, and wo
   const store=coal.sim.storages.find((s:any)=>s.id==='foundry');store.items={iron:5,coal:0};coal.sim.update(.1);
   const coalJob=structuredClone(coal.sim.jobs.get('worker')),coalDemand={...coal.sim.demand};
   const priority=fixture();priority.sim.buildings.push({id:'foundry',kind:'foundry',x:12,y:10,progress:1,materials:{}});priority.sim.updateProduction(0);
-  priority.sim.storages.find((s:any)=>s.id==='foundry').items={iron:5};priority.sim.place('house',22,10);priority.sim.storages[0].items.wood=1;priority.sim.update(.1);
+  priority.sim.storages.find((s:any)=>s.id==='foundry').items={iron:5};priority.sim.place('house',22,10)!.materials.wood=2;priority.sim.storages[0].items.wood=1;priority.sim.update(.1);
   store.items.coal=5;const full={...coal.sim.demand};coal.sim.queueProduction('foundry','steel');const renewed={...coal.sim.demand};
   const tie=fixture(),house=tie.sim.place('house',12,10)!;house.materials.wood=1;tie.person.inventory=[{kind:'axe',quantity:1}];tie.sim.update(.1);
   const transport=fixture();transport.person.inventory=[];transport.sim.buildings.push({id:'foundry',kind:'foundry',x:12,y:10,progress:1,materials:{}});transport.sim.updateProduction(0);
@@ -28,7 +28,7 @@ test('demand selects stone instead of gold, coal instead of stocked iron, and wo
   return{stone:stone.sim.jobs.get('worker')?.target,coal:coalJob.target,priority:priority.sim.jobs.get('worker')?.target,coalDemand,full,renewed,tie:tie.sim.jobs.get('worker')?.target,
    transport:transport.sim.jobs.get('worker'),order:['gold','sword','axe','stone','wood'].sort((a,b)=>compareDemand(a,b,{})),ranks:ITEM_PRIORITY};
  });
- expect(r.stone).toBe('stone');expect(r.coal).toBe('coal');expect(r.priority).toBe('coal');expect(r.coalDemand).toEqual({coal:5});expect(r.full).toEqual({});expect(r.renewed).toEqual({iron:1,coal:1});expect(r.tie).toBe('wood');
+ expect(r.stone).toBe('stone');expect(r.coal).toBe('coal');expect(r.priority).toBe('stone');expect(r.coalDemand).toEqual({coal:5});expect(r.full).toEqual({});expect(r.renewed).toEqual({iron:1,coal:1});expect(r.tie).toBe('wood');
  expect(r.transport).toMatchObject({kind:'withdraw',item:'coal',goal:'foundry'});expect(r.order).toEqual(['wood','stone','axe','sword','gold']);
 });
 
