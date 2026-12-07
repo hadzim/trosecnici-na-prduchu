@@ -17,7 +17,8 @@ test('přechod mezi břehem a mělčinou je plynulý a souš se neponořuje', as
 });
 
 test('postava se skutečně ponoří, skryté boty nejdou vybrat a nářadí následuje ruce', async ({ page }) => {
-  const result=await page.evaluate(() => {
+  const result=await page.evaluate(async () => {
+    const {personHandOffsets}=await import('/src/person-art.ts' as string);
     const s=(window as any).prduch,p=s.people[0],sprite=s.peopleSprites.get(p.id);
     // This test controls movement directly; automatic deliveries must not assign paths.
     s.settlement.update=()=>{};
@@ -31,18 +32,18 @@ test('postava se skutečně ponoří, skryté boty nejdou vybrat a nářadí ná
     for(let i=0;i<80;i++) {
       s.update(1000,50);
       const ground=(p.x+p.y)*20-1660;
-      depths.push(sprite.y-ground-21-(p.path.length?Math.sin(1000/90)*1.5:0));
+      depths.push(sprite.y-ground-21);
       if(!p.path.length)break;
     }
     const wetGround=(p.x+p.y)*20-1660,waterline=s.wading.waterlines.get(sprite);
     let hiddenHits=0,hiddenPixels=0,visibleHits=0;
     for(let y=0;y<sprite.height;y++)for(let x=0;x<sprite.width;x++) {
-      if((s.textures.getPixelAlpha(x,y,sprite.texture.key)??0)<=100)continue;
+      if((s.textures.getPixelAlpha(x,y,sprite.texture.key,sprite.frame.name)??0)<=100)continue;
       const world=sprite.getWorldTransformMatrix().transformPoint(x+.5-sprite.displayOriginX,y+.5-sprite.displayOriginY);
       const hit=s.imageHit(sprite,world.x,world.y);
       if(y>=waterline.bottom){hiddenPixels++;if(hit)hiddenHits++;}else if(hit)visibleHits++;
     }
-    const wet={sink:sprite.y-wetGround-21,cropped:sprite.isCropped,toolOffset:s.heldItems.get(p.id).find((i:any)=>i.visible).y-sprite.y,ripple:waterline.ripple.visible};
+    const wet={sink:sprite.y-wetGround-21,cropped:sprite.isCropped,toolOffset:s.heldItems.get(p.id).find((i:any)=>i.visible).y-sprite.y,handOffset:personHandOffsets(sprite.frame)[1].y,ripple:waterline.ripple.visible};
     p.inventory.push({kind:'wood',quantity:1});s.update(1000,0);
     const carrying={cropped:sprite.isCropped,items:s.heldItems.get(p.id).filter((i:any)=>i.visible).length};
     Object.assign(p,{x:land.x,y:land.y,path:[]});s.update(1000,0);
@@ -56,7 +57,7 @@ test('postava se skutečně ponoří, skryté boty nejdou vybrat a nářadí ná
   expect(result.wet.sink).toBeCloseTo(8);
   expect(result.wet.cropped).toBe(true);
   expect(result.wet.ripple).toBe(true);
-  expect(result.wet.toolOffset).toBeCloseTo(-47);
+  expect(result.wet.toolOffset).toBeCloseTo(result.wet.handOffset);
   expect(result.hiddenPixels).toBeGreaterThan(0);
   expect(result.hiddenHits).toBe(0);
   expect(result.visibleHits).toBeGreaterThan(0);

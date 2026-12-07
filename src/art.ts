@@ -1,8 +1,6 @@
 import { MINERAL_MAX } from './minerals';
-import { equipped } from './equipment';
 import Phaser from 'phaser';
 import { BERRY_MAX, type Species } from './world';
-import type { Settler } from './settlers';
 import { createAnimalTextures } from './animal-art';
 
 type G = Phaser.GameObjects.Graphics;
@@ -117,13 +115,6 @@ export function createArt(scene: Phaser.Scene) {
 }
 
 export { brick, poly };
-
-function toyHead(g:G,x:number,y:number) {
-  g.fillStyle(0xd5a329);g.fillRoundedRect(x-12,y,24,24,4);
-  g.fillStyle(0xf4ca3c);g.fillRoundedRect(x-10,y,21,22,4);
-  g.fillStyle(0xffdf63);g.fillEllipse(x,y,24,12);
-  g.lineStyle(1,0xffef9c,.5);g.lineBetween(x-8,y+5,x-8,y+18);
-}
 
 /** A low stone footing on the actual tiles; the caller scales the art by size. */
 export function drawFoundation(g:G,size:number) {
@@ -245,153 +236,4 @@ export function drawTower(g:G, progress:number) {
   }
 }
 
-function gearKey(person:Settler) {return `${person.id}-gear-${Number(equipped(person,'armor'))}${Number(equipped(person,'shield'))}${Number(equipped(person,'sword'))}${Number(equipped(person,'bow'))}`;}
-export function personTexture(person:Settler) {return gearKey(person)+(person.inventory.some(i=>i.quantity>0)?'-hands-free':'');}
-export function createPersonTextures(scene:Phaser.Scene,person:Settler) {
-  createPersonArt(scene,person);
-  const keyed={...person,id:gearKey(person)};
-  createPersonArt(scene,keyed);createPersonArt(scene,keyed,{emptyHands:true});
-}
-export function createPersonArt(scene: Phaser.Scene, { id, color, appearance, equipment }: Settler, {emptyHands=false}:{emptyHands?:boolean}={}) {
-  if(emptyHands)id=`${id}-hands-free`;
-  if (scene.textures.exists(id)) return;
-  const g = scene.make.graphics({ x: 0, y: 0 });
-  const armor = (equipment??[]).some(i=>i.kind==='armor'&&i.quantity>0), ninja = appearance === 'ninja', dress = ['blue-dress','red-dress','pink-dress'].includes(appearance);
-  const shorts=appearance==='brown-shorts',brownHair=shorts||appearance==='red-dress';
-  const longHair=shorts||(dress&&appearance!=='red-dress');
-  const hairDark=brownHair?0x62432e:0xcba65c,hair=brownHair?0x8c6140:0xefd387,hairLight=brownHair?0xba8d62:0xffe6a3;
-  const dark = Phaser.Display.Color.IntegerToColor(color).darken(18).color;
-  const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
-  shadow(g, 80, 148, dress ? 48 : 38);
-  if(ninja&&(equipment??[]).some(i=>i.kind==='sword'&&i.quantity>0)) {
-    // Two dark scabbards cross on the back; only the gold hilts are exposed.
-    for(const side of [-1,1]) {
-      const x=(value:number)=>80+side*(value-80);
-      poly(g,[x(109),140,x(55),82,x(61),76,x(115),134],0x38474a);
-      g.lineStyle(2,0x697778);g.lineBetween(x(111),135,x(59),81);
-      g.lineStyle(5,0xbf9734);g.lineBetween(x(58),78,x(47),63);
-      g.lineStyle(2,0xf2d780);for(let i=0;i<4;i++)g.lineBetween(x(48+i*2),64+i*3,x(52+i*2),62+i*3);
-      g.fillStyle(0xd8b34e);g.fillCircle(x(46),62,4);
-      g.lineStyle(3,0xe6c165);g.lineBetween(x(52),82,x(66),73);
-    }
-  }
-  // Long hair hangs behind the shoulders and below the head.
-  if (longHair) {
-    const offset=shorts?10:0;
-    g.fillStyle(hairDark); g.fillRoundedRect(61, 59+offset, 38, 73, 10);
-    g.fillStyle(hair); g.fillRoundedRect(63, 58+offset, 34, 68, 9);
-  } else if(appearance==='red-dress') {
-    g.fillStyle(hairDark);g.fillRoundedRect(62,57,36,32,8);
-  }
-  for (const x of [72, 86]) {
-    if(shorts) {
-      brick(g,x,127,11,8,10,0x7087a0,0x4a6179,0x354e67);
-      brick(g,x,137,7,6,10,0xffd64b,0xe1ad29,0xc99522);
-    } else brick(g, x, 127, 10, 8, 20, armor ? 0xb2c5cf : ninja ? 0x34383b : 0x506273, armor ? 0x849eae : ninja ? 0x24292d : 0x384c59, armor ? 0x627d8e : ninja ? 0x191f24 : 0x2a414e);
-    brick(g, x + 2, 145, 13, 9, 6, armor ? 0xcbd6d8 : ninja ? 0x30363a : 0x624f3c, armor ? 0x879fac : ninja ? 0x23282d : 0x493f33, armor ? 0x68828f : ninja ? 0x161e23 : 0x3e382f);
-  }
-  if (dress) {
-    // A flared floor-length skirt keeps the blue dress readable at map scale.
-    poly(g, [68, 112, 91, 112, 106, 145, 81, 155, 54, 144], color);
-    poly(g, [68, 112, 80, 117, 81, 155, 54, 144], dark);
-    poly(g, [80, 117, 91, 112, 106, 145, 81, 155], darker);
-    g.lineStyle(2, appearance==='red-dress'?0xf29a91:appearance==='pink-dress'?0xffd4e5:0x9ac4ef, .7); g.lineBetween(68, 122, 62, 142); g.lineBetween(89, 123, 96, 142);
-  }
-  brick(g, 80, 101, 29, 19, dress ? 18 : 28, armor ? 0xd3dfe2 : color, armor ? 0x9db4be : dark, armor ? 0x7895a5 : darker, !dress);
-  if (armor) {
-    // Coloured surcoat and steel breastplate, with shoulder plates and rivets.
-    poly(g, [70, 111, 81, 116, 91, 111, 91, 132, 81, 139, 70, 133], color);
-    brick(g, 80, 109, 20, 11, 12, 0xdce6e6, 0xabbfc5, 0x819ca9);
-    g.fillStyle(0xf1df9c); g.fillCircle(75, 120, 1.5); g.fillCircle(85, 120, 1.5);
-  }
-  if (ninja) {
-    // Printed pockets, leather shoulder strap, and a black belt with a brass buckle.
-    g.lineStyle(1.2,0x514b3c);
-    poly(g,[68,112,76,116,76,125,68,121],0xd0c39e);
-    poly(g,[84,115,92,111,92,121,84,125],0xe9ddbd);
-    g.strokePoints([{x:68,y:112},{x:76,y:116},{x:76,y:125},{x:68,y:121}],true);
-    g.strokePoints([{x:84,y:115},{x:92,y:111},{x:92,y:121},{x:84,y:125}],true);
-    g.lineBetween(68,115,76,119);g.lineBetween(84,118,92,114);
-    poly(g,[89,101,96,105,73,133,66,130],0x554539);
-    g.lineStyle(1,0x9a8060);g.lineBetween(92,105,70,130);
-    poly(g,[65,125,80,132,95,125,95,132,80,139,65,132],0x292d2d);
-    poly(g,[79,131,87,128,87,134,79,137],0xc6a855);
-    poly(g,[81,132,85,131,85,133,81,135],0x343735);
-  }
-  for (const x of [61, 99]) {
-    brick(g, x, 104, armor ? 16 : 9, armor ? 12 : 8, 19, armor ? 0xd4e0e0 : color, armor ? 0x9db5c0 : dark, armor ? 0x7d99a8 : darker);
-    if(ninja) {
-      g.lineStyle(4.5,0xf5c834);g.beginPath();g.arc(x+1,126,5,.25,Math.PI*1.85,false);g.strokePath();
-      g.lineStyle(1,0xffe57a);g.beginPath();g.arc(x,125,5,Math.PI,Math.PI*1.7,false);g.strokePath();
-    } else brick(g, x, 122, 8, 7, 7, armor ? 0xbbcdd4 : 0xffd64b, armor ? 0x8ca5b2 : 0xe1ad29, armor ? 0x6a8796 : 0xc99522);
-  }
-  if (armor) {
-    brick(g, 80, 73, 31, 23, 28, 0xe0e9e7, 0xa8bec7, 0x7f9caa, true);
-    // Narrow visor, brow ridge, and breathing slots.
-    poly(g, [66, 83, 80, 90, 95, 83, 95, 88, 80, 95, 66, 88], 0x283e4a);
-    g.lineStyle(2, 0xe5edeb); g.lineBetween(80, 88, 80, 104);
-    g.lineStyle(1.5, 0x516f80); for (const x of [84, 88, 92]) g.lineBetween(x, 96 - (x - 84) * .5, x, 100 - (x - 84) * .5);
-    brick(g, 80, 65, 7, 20, 7, 0xeaf0e9, 0xb7c9cb, 0x8ca6b2);
-    poly(g, [78, 64, 77, 48, 85, 45, 88, 62], color);
-  } else if (ninja) {
-    // White moulded hood, yellow eye opening, and layered folded neck wrap.
-    g.fillStyle(0xc7d1d1);g.fillRoundedRect(62,63,37,40,13);
-    g.fillStyle(0xf1f4ef);g.fillRoundedRect(63,61,34,37,13);
-    poly(g,[65,72,70,63,83,60,95,68,98,79,88,84,77,80],0xffffff);
-    poly(g,[70,80,94,79,94,94,71,94],0xf3cb37);
-    g.fillStyle(0x202f31);g.fillCircle(77,87,1.8);g.fillCircle(89,86,1.8);
-    g.lineStyle(2,0x303a33);g.lineBetween(73,82,80,85);g.lineBetween(86,84,93,81);
-    poly(g,[62,77,70,81,70,94,64,100],0xe1e7e2);
-    poly(g,[94,78,99,75,99,99,92,96],0xd2dcda);
-    poly(g,[61,91,77,95,98,89,105,101,95,112,80,118,57,104],0xd2dbd8);
-    poly(g,[62,91,78,96,97,90,102,98,81,106,58,100],0xf8faf4);
-    poly(g,[60,102,81,109,102,99,99,107,80,117,64,111],0xf0f4ee);
-    g.lineStyle(1.4,0xb7c5c2);g.lineBetween(62,100,81,105);g.lineBetween(81,105,98,98);g.lineBetween(67,109,80,113);g.lineBetween(80,113,96,106);
-
-  } else {
-    const lift = dress ? 10 : 0;
-    if (dress) {
-      // Separate the head from the dress with a visible skin-coloured neck.
-      brick(g, 80, 94, 11, 8, 13, 0xffd64b, 0xe9b936, 0xc99320);
-      toyHead(g,80,68);
-    }
-    else if(shorts) {
-      brick(g,80,100,11,8,7,0xffd64b,0xe9b936,0xc99320);toyHead(g,80,78);
-    } else {
-      // Éďa has a round head instead of the usual construction-brick head.
-      g.fillStyle(0xd3a126); g.fillEllipse(80, 87, 30, 32);
-      g.fillStyle(0xf5c93c); g.fillEllipse(81, 84, 28, 30);
-      g.fillStyle(0xffdc58); g.fillEllipse(83, 81, 21, 21);
-    }
-    g.fillStyle(brownHair?hair:0xf2da94); g.fillEllipse(80, 74 - lift, 31, 17);
-    poly(g, [65, 74, 68, 67, 83, 65, 94, 71, 95, 81, 89, 77, 83, 79, 76, 76, 67, 81].map((value, i) => i % 2 ? value - lift : value), brownHair?hairDark:0xe8c578);
-    g.lineStyle(2, hairLight); g.lineBetween(72, 70 - lift, 81, 68 - lift); g.lineBetween(85, 70 - lift, 90, 73 - lift);
-    if (longHair) {
-      const offset=shorts?10:0;
-      poly(g, [65, 66, 70, 69, 69, 121, 61, 126, 62, 81].map((v,i)=>i%2?v+offset:v), brownHair?hair:0xf2d88e);
-      poly(g, [93, 66, 98, 71, 101, 120, 93, 125, 92, 86].map((v,i)=>i%2?v+offset:v), brownHair?hairDark:0xdabb73);
-      g.lineStyle(1.5, hairLight); g.lineBetween(65, 79+offset, 65, 117+offset); g.lineBetween(96, 77+offset, 97, 116+offset);
-    }
-    g.fillStyle(0x293d39); g.fillCircle(80, 86 - lift, 1.6); g.fillCircle(89, 85 - lift, 1.6);
-    g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93 - lift, 88, 92 - lift);
-  }
-  if (!emptyHands&&(equipment??[]).some(i=>i.kind==='shield'&&i.quantity>0)) {
-    // Both knights carry a metal-rimmed shield in their own heraldic colour.
-    poly(g, [44, 110, 60, 103, 77, 110, 74, 134, 61, 148, 47, 134], 0xd5e1e3);
-    poly(g, [48, 113, 60, 107, 73, 113, 71, 132, 61, 143, 51, 132], color);
-    poly(g, [60, 107, 73, 113, 71, 132, 61, 143], dark);
-    g.lineStyle(3, 0xf0dda0); g.lineBetween(60, 113, 61, 134); g.lineBetween(52, 121, 69, 121);
-    g.fillStyle(0xf3eee1); for (const [x, y] of [[47, 112], [74, 112], [50, 133], [72, 133]]) g.fillCircle(x, y, 1.2);
-  }
-  if(!emptyHands&&appearance!=='ninja'&&(equipment??[]).some(i=>i.kind==='sword'&&i.quantity>0)) {
-    // Straight double-edged sword with a bright blade and gold crossguard.
-    poly(g, [108, 109, 126, 57, 131, 70, 117, 113], 0xe9f0e9);
-    poly(g, [113, 111, 126, 57, 131, 70, 117, 113], 0xa9c0cc);
-    g.lineStyle(1.4, 0xffffff); g.lineBetween(109, 108, 126, 59);
-    g.lineStyle(5, 0x795b3e); g.lineBetween(102, 126, 111, 110);
-    g.lineStyle(3.5, 0xe1c37c); g.lineBetween(102, 108, 121, 118);
-    g.fillStyle(0xe1c37c); g.fillCircle(101, 128, 3);
-  }
-  if(!emptyHands&&(equipment??[]).some(i=>i.kind==='bow'&&i.quantity>0)){g.lineStyle(3,0xb58a54);g.beginPath();g.arc(104,113,24,-1.3,1.3);g.strokePath();g.lineStyle(1,0xeee4bc);g.lineBetween(110,90,110,136);}
-  g.generateTexture(id, 160, 172); g.destroy();
-}
+export {createPersonTextures,personTexture} from './person-art';

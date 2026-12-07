@@ -359,6 +359,15 @@ podle které se rozhoduje o průchodu pod nimi. Malé zvíře tak může
 projít pod stromem, kam se větší pronásledovatel nevejde.
 Překrývání postav se stromy a budovami musí odpovídat izometrii.
 
+Postavičky používají stejně nasvícené prostorové modely jako zvířata,
+se zaoblenými hlavami a končetinami. Mají osm fází chůze, střídají
+nohy, ohýbají kolena a pohybují pažemi. Kroky odpovídají uražené
+vzdálenosti, takže se ve vodě přirozeně zpomalí a při stání ustávají.
+Pohled postavy se mění podle směru chůze. Nářadí a náklad sledují
+polohu rukou; pracovní pohyb nástroje při kácení, těžbě a stavění
+zůstává zachovaný. Každá z osmi postav si zachovává vlastní barvy,
+účes a oblečení, včetně brnění, ninjovy kapuce a dlouhých šatů.
+
 Hra má horní limit 30 FPS. Ukazatel v horní liště počítá skutečné
 snímky hry; 30 FPS je maximum, nikoli zaručená minimální rychlost.
 

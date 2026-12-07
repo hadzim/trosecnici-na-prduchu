@@ -1,4 +1,5 @@
 import {corralFenceEdges,wateringCells} from './corral-layout';
+import {advancePersonVisual,humanTexture,personHandOffsets,personPieces,type PersonVisual} from './person-art';
 import { canTame } from './animal-rules';
 import { GameCalendar, formatDuration } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
@@ -16,7 +17,7 @@ import { ShallowWaterEffect } from './shallow-water';
 import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { drawStableShelter } from './stable-art';
 import { advanceAnimalVisual, animalTexture, carrierTexture, carrierCargoOffset, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
-import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
+import { createArt, createPersonTextures, poly, brick, drawHouse, drawTower, drawFoundation } from './art';
 import { createSettlers, isCarrier, actorMaxHealth, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
 import { Settlement, FOOTPRINTS, stableBase, type Building } from './settlement';
@@ -79,6 +80,7 @@ export class IslandScene extends Phaser.Scene {
   private settlementFrame = -1;
   selectedPerson: Settler | null = null;
   private carrierVisuals=new Map<string,AnimalVisual>();
+  private personVisuals=new Map<string,PersonVisual>();
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
   private wading = new ShallowWaterEffect();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -180,7 +182,7 @@ export class IslandScene extends Phaser.Scene {
     this.deathSites = [];
     for (const sprite of this.peopleSprites.values()) sprite.destroy();
     for (const label of this.nameLabels.values()) label.destroy();
-    this.peopleSprites.clear(); this.nameLabels.clear();this.carrierVisuals.clear(); this.selectedPerson = null;
+    this.peopleSprites.clear(); this.nameLabels.clear();this.carrierVisuals.clear();this.personVisuals.clear(); this.selectedPerson = null;
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
     this.blocked.clear();
@@ -642,12 +644,13 @@ export class IslandScene extends Phaser.Scene {
     const live=new Set(this.people.map(p=>p.id));
     for(const [id,sprite] of this.peopleSprites)if(!live.has(id)){
       sprite.destroy();this.peopleSprites.delete(id);this.nameLabels.get(id)?.destroy();this.nameLabels.delete(id);
-      for(const item of this.heldItems.get(id)??[])item.destroy();this.heldItems.delete(id);this.carrierVisuals.delete(id);
+      for(const item of this.heldItems.get(id)??[])item.destroy();this.heldItems.delete(id);this.carrierVisuals.delete(id);this.personVisuals.delete(id);
       if(this.selectedPerson?.id===id)this.selectPerson(null);
     }
     for(const person of this.people)if(!this.peopleSprites.has(person.id)){
       if(!isCarrier(person))createPersonTextures(this,person);
-      const p=toWorld(person.x,person.y),art=isCarrier(person)?carrierTexture():{key:person.id,frame:undefined};
+      const p=toWorld(person.x,person.y),art=isCarrier(person)?carrierTexture():humanTexture(person);
+      if(!isCarrier(person))this.personVisuals.set(person.id,advancePersonVisual(person,undefined,0));
       this.peopleSprites.set(person.id,this.add.image(p.x,p.y+(isCarrier(person)?ANIMAL_GROUND_OFFSET:21),art.key,art.frame).setOrigin(.5,1).setDepth(p.y));
       this.heldItems.set(person.id,Array.from({length:2},()=>this.add.image(p.x,p.y,'held-wood').setVisible(false)));
       this.nameLabels.set(person.id,this.add.text(p.x,p.y-118,person.name,{fontFamily:'Segoe UI',fontSize:'20px',color:'#fff4cc',backgroundColor:'#15383ccc',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(9998));
@@ -677,10 +680,7 @@ export class IslandScene extends Phaser.Scene {
       const sprite = this.peopleSprites.get(person.id)!;
       if (person.health <= 0 || person.sheltered || (object && !(object.category==='trees'&&Math.round(person.x)===object.x&&Math.round(person.y)===object.y)&&this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
-      if(isCarrier(person)){if(this.imageHit(sprite,pos.x,pos.y))return person;continue;}
-      const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
-      if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172 || !this.wading.isAboveWater(sprite,localY)) continue;
-      if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, sprite.texture.key) ?? 0) > 100) return person;
+      if(this.imageHit(sprite,pos.x,pos.y))return person;
     }
     return null;
   }
@@ -726,7 +726,7 @@ export class IslandScene extends Phaser.Scene {
     for(const [key,image] of this.groundItems)if(!used.has(key)){image.destroy();this.groundItems.delete(key);}
   }
   private syncHeldItems(person:Settler,time:number) {
-    const body=this.peopleSprites.get(person.id)!,p=toWorld(person.x,person.y),pieces=person.inventory.flatMap(item=>Array.from({length:item.quantity},()=>item.kind)).slice(0,2);
+    const body=this.peopleSprites.get(person.id)!,pieces=isCarrier(person)?person.inventory.flatMap(item=>Array.from({length:item.quantity},()=>item.kind)).slice(0,2):personPieces(person);
     // Keep a single tool in the right hand and cargo in the other one.
     pieces.sort((a,b)=>Number(isToolItem(a))-Number(isToolItem(b)));
     const images=this.heldItems.get(person.id)!,working=!!this.settlement.jobs.get(person.id)?.working&&!person.path.length;
@@ -737,8 +737,9 @@ export class IslandScene extends Phaser.Scene {
         image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,.5).setScale(.45).setPosition(body.x+offset.x,body.y+offset.y).setDepth(body.depth+.3+index*.01).setRotation(0).setFlipX(false);return;
       }
       const tool=isToolItem(kind),side=pieces.length===1?1:index===0?-1:1,flip=(side<0)!==body.flipX;
+      const hand=personHandOffsets(body.frame)[side<0?0:1];
       image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,tool ? .75 : .6).setScale(tool?1:.7);
-      image.setPosition(body.x+side*(body.flipX?-20:20),body.y-47).setDepth(body.depth+.2+index*.01).setFlipX(flip);
+      image.setPosition(body.x+hand.x*(body.flipX?-1:1),body.y+hand.y).setDepth(body.depth+(hand.y>-50?.2:-.1)+index*.01).setFlipX(flip);
       image.setRotation(tool&&working?(flip?-1:1)*(-.65+(Math.sin(time/100)+1)*.7):0);
     });
   }
@@ -820,18 +821,19 @@ export class IslandScene extends Phaser.Scene {
     }
     this.healthBars.clear();
     for (const person of this.people) {
-      const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt, this.world);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
       const carrier=isCarrier(person);
       if(carrier){
         const visual=advanceAnimalVisual({object:{id:person.id,kind:'donkey',category:'animals',x:person.x,y:person.y,variant:0},state:'wandering'},this.carrierVisuals.get(person.id),dt);this.carrierVisuals.set(person.id,visual);
         const art=carrierTexture(visual);sprite.setTexture(art.key,art.frame).setFlipX(art.flip);
-      }else{createPersonTextures(this,person);sprite.setTexture(personTexture(person));}
+      }else{
+        const visual=advancePersonVisual(person,this.personVisuals.get(person.id),dt);this.personVisuals.set(person.id,visual);
+        createPersonTextures(this,person);const art=humanTexture(person,visual);sprite.setTexture(art.key,art.frame).setFlipX(art.flip);
+      }
       sprite.setVisible(!person.sheltered);
       const towerLift=person.tower?-160:0,guards=this.people.filter(p=>person.tower&&p.tower===person.tower),towerSide=guards.length>1?(guards.indexOf(person)?17:-17):0;
-      sprite.setPosition(pos.x+towerSide,pos.y+(carrier?ANIMAL_GROUND_OFFSET:21)+towerLift+(!carrier&&person.path.length?Math.sin(_time/90)*1.5:0)).setDepth(pos.y+(person.tower?.6:0));
-      if (!carrier&&(person.x !== previousX || person.y !== previousY)) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
+      sprite.setPosition(pos.x+towerSide,pos.y+(carrier?ANIMAL_GROUND_OFFSET:21)+towerLift).setDepth(pos.y+(person.tower?.6:0));
       const sink=this.wading.apply(sprite,this.world,person,carrier?ANIMAL_GROUND_OFFSET:21,carrier?6:8,_time/1000),rise=carrier?82:118,maxHealth=actorMaxHealth(person);
       this.syncHeldItems(person,_time);
       this.nameLabels.get(person.id)!.setPosition(sprite.x, pos.y - rise + sink + towerLift).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);

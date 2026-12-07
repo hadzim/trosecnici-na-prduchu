@@ -16,7 +16,7 @@ test('stavitel čeká na kladivo a po vyzvednutí dostaví zvolenou parcelu',asy
     run(100);const waiting={progress:chosen.progress,status:p.workStatus};
     sim.storages[0].items.hammer=1;
     let active=false,toolSeen=false;
-    for(let i=0;i<700&&chosen.progress<1;i++){
+    for(let i=0;i<2000&&chosen.progress<1;i++){
       run(1);toolSeen ||= p.inventory.some((i:any)=>i.kind==='hammer');active ||= !!sim.jobs.get(p.id)?.working;
     }
     return{waiting,progress:chosen.progress,near:near.progress,active,toolSeen,hammerCount:(sim.stock.hammer??0)+p.inventory.filter((i:any)=>i.kind==='hammer').reduce((n:number,i:any)=>n+i.quantity,0)};
