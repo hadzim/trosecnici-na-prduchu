@@ -1,5 +1,5 @@
 import { CorralSimulation, type CorralAnimalState } from './corral-simulation';
-import { corralBlock, corralCapacity, corralSpiral } from './corral-layout';
+import { corralBlock, corralCapacity, corralRing, corralConnected } from './corral-layout';
 export { corralCapacity, corralCell } from './corral-layout';
 import { days } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
@@ -206,11 +206,14 @@ export class Settlement {
   private nextCorralBlock(building:Building) {
     if(building.kind!=='stable'||!building.corral||building.progress<1)return null;
     const occupied=new Set(building.corral.map(c=>`${c.x},${c.y}`));
-    for(const direction of [1,-1] as const) {
-      for(const block of corralSpiral(building.x,building.y,direction,building.corral.length/4+1)) {
-        if(block.every(c=>occupied.has(`${c.x},${c.y}`)))continue;
-        if(block.every(c=>this.cellFree(c.x,c.y)))return block;
-        break;
+    // A connected extension can reach at most one ring beyond the existing pen.
+    const rings=1+Math.ceil(Math.max(...building.corral.map(c=>Math.max(Math.abs(c.x-building.x-1),Math.abs(c.y-building.y))))/2);
+    for(let ring=1;ring<=rings;ring++) {
+      for(const direction of [1,-1] as const) {
+        for(const block of corralRing(building.x,building.y,direction,ring)) {
+          if(!corralConnected(block,occupied))continue;
+          if(block.every(c=>this.cellFree(c.x,c.y)))return block;
+        }
       }
     }
     return null;

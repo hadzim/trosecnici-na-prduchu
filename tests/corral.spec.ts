@@ -1,5 +1,28 @@
 ﻿import {test,expect} from '@playwright/test';
 test.beforeEach(async({page})=>{await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+test('larger spirals require a full shared side and cannot bridge a gap',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{corralConnected}=await import('/src/corral-layout.ts' as string);
+  const tiles=Array.from({length:1600},(_,i)=>({x:i%40,y:Math.floor(i/40),terrain:'grass',variant:0}));
+  const world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<40&&y<40?tiles[y*40+x]:undefined};
+  const blocked=new Set(['0,0']),sim=new Settlement(world,[],blocked,[]),b=sim.place('stable',15,15);b.progress=1;sim.storages[0].items.wood=30;
+  // Both ends of the smallest spiral are obstructed; the next ring is free.
+  blocked.add('18,13');blocked.add('18,17');
+  const initial=new Set(b.corral.map((c:any)=>`${c.x},${c.y}`));
+  const expanded=sim.expandCorral(b.id),block=b.corral.slice(-4),connected=corralConnected(block,initial);
+  // Leave plenty of free land, but obstruct all full-side neighbours of the pen.
+  const occupied=new Set(b.corral.map((c:any)=>`${c.x},${c.y}`));
+  for(const c of b.corral)for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+   const key=`${c.x+dx},${c.y+dy}`;if(!occupied.has(key))blocked.add(key);
+  }
+  const wood=sim.stock.wood,denied=!sim.canExpandCorral(b)&&!sim.expandCorral(b.id);
+  const square=(x:number,y:number)=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
+  return{expanded,block,connected,wood:sim.stock.wood,unchanged:sim.stock.wood===wood,denied,
+   corner:corralConnected(square(20,17),initial),partial:corralConnected(square(20,16),initial),full:corralConnected(square(20,15),initial)};
+ });
+ expect(r.expanded).toBe(true);expect(r.block).toEqual([{x:20,y:15},{x:20,y:16},{x:21,y:15},{x:21,y:16}]);expect(r.connected).toBe(true);
+ expect(r.corner).toBe(false);expect(r.partial).toBe(false);expect(r.full).toBe(true);expect(r.denied).toBe(true);expect(r.unchanged).toBe(true);expect(r.wood).toBe(27);
+});
 test('corral grows around the barn and switches fronts only when necessary',async({page})=>{
  const r=await page.evaluate(async()=>{
   const {Settlement}=await import('/src/settlement.ts' as string),{corralSpiral}=await import('/src/corral-layout.ts' as string);
@@ -16,6 +39,7 @@ test('corral grows around the barn and switches fronts only when necessary',asyn
   const obstacle=clockwise[1][0];world.objects.push({id:'tree',kind:'oak',category:'trees',...obstacle,variant:0} as any);
   const switched=other.expandCorral(s.id),actual=s.corral.slice(-4);
   const nextReverse=counter[2][0];other.blocked.add(`${nextReverse.x},${nextReverse.y}`);
+  for(const key of ['20,13','20,15','18,11'])other.blocked.add(key);
   const wood=other.stock.wood,denied=!other.canExpandCorral(s)&&!other.expandCorral(s.id),unchanged=other.stock.wood===wood;
   other.blocked.delete(`${nextReverse.x},${nextReverse.y}`);
   return{wraps,unique:new Set(b.corral.map((c:any)=>`${c.x},${c.y}`)).size===b.corral.length,switched,actual,expected:counter[1],denied,unchanged,recovered:other.canExpandCorral(s)&&other.expandCorral(s.id)};
@@ -27,7 +51,7 @@ test('stable footprint, full expansion blocks, water and perimeter match the ava
   const {Settlement,footprint,demolitionRefund}=await import('/src/settlement.ts' as string),{corralCapacity,corralBlock,corralFenceEdges,wateringCells}=await import('/src/corral-layout.ts' as string);
   const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},blocked=new Set(['0,0']),sim=new Settlement(world,[],blocked,[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=9;
   const start={footprint:footprint('stable',2,2).length,area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length};
-  const next=corralBlock(2,2,4);blocked.add(`${next[3].x},${next[3].y}`);blocked.add('5,0');const refused=sim.expandCorral(b.id),wood=sim.stock.wood;blocked.delete(`${next[3].x},${next[3].y}`);blocked.delete('5,0');
+  const next=corralBlock(2,2,4);blocked.add(`${next[3].x},${next[3].y}`);blocked.add('5,0');blocked.add('7,2');const refused=sim.expandCorral(b.id),wood=sim.stock.wood;blocked.delete(`${next[3].x},${next[3].y}`);blocked.delete('5,0');blocked.delete('7,2');
   const expanded=sim.expandCorral(b.id),context=sim.corralSimulation(b);context.sync();const water=context.world.tiles.filter((t:any)=>t.terrain==='shallows');
   const after={area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length,blocked:next.every((c:any)=>blocked.has(`${c.x},${c.y}`)),water:water.map((t:any)=>({x:t.x,y:t.y})),grass:context.world.tiles.filter((t:any)=>t.terrain==='grass').length,refund:demolitionRefund(b)};
   const cells=[...footprint('stable',2,2),...b.corral];sim.demolish(b.id);
