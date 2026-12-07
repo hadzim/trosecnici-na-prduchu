@@ -43,6 +43,8 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 .sidebar:has(#people-menu) #people-menu-button{background:#d8eaaa;color:#243b2c}
 .sidebar:has(#people-menu) .context-heading{display:none}
 .people-list{display:flex;flex-direction:column;gap:5px}
+.people-list-entry{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:5px;align-items:center}.people-find{width:32px;height:32px;padding:6px;display:grid;place-items:center}.people-find svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.person-heading .person-find{display:inline-flex;align-items:center;gap:5px}.person-heading .person-find svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
 .people-choice{width:100%;text-align:left;background:#ffffff06;border:1px solid #ffffff15;border-radius:8px;padding:9px 10px;min-width:0}
 .people-choice:hover{background:#d8eaaa16;border-color:#d8eaaa55}
 .people-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}

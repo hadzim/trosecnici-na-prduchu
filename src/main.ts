@@ -19,6 +19,7 @@ import { MAP_SIZE, SPECIES, objectName, BERRY_MAX, type Category, type World, ty
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const icons = {
+  search:icon('<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'),
   release:icon('<path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/>'),
   inventory:icon('<path d="m3 7 9-4 9 4-9 4ZM3 7v10l9 4 9-4V7M12 11v10"/>'),
   menu: icon('<path d="M4 6h16M4 12h16M4 18h16"/>'),
@@ -113,11 +114,15 @@ function renderPeopleList(people: Settler[]) {
       row.className='people-choice';
       row.dataset.selectPerson=person.id;
       row.innerHTML='<span class="people-summary"><strong></strong><span class="people-health"></span></span><span class="people-work"><small class="people-activity"></small><span class="people-cargo"></span></span>';
-      $('#people-menu .people-list').append(row);
+      const entry=document.createElement('div');entry.className='people-list-entry';
+      const find=document.createElement('button');find.type='button';find.className='person-find people-find';
+      find.dataset.findPerson=person.id;find.title=`Najít ${person.name} na mapě`;
+      find.setAttribute('aria-label',find.title);find.innerHTML=icons.search;
+      entry.append(row,find);$('#people-menu .people-list').append(entry);
     }
   }
   for(const [index,person] of people.entries()) {
-    const row=$('#people-menu .people-list').children[index] as HTMLButtonElement;
+    const row=$('#people-menu .people-list').children[index].querySelector<HTMLButtonElement>('.people-choice')!;
     const health=`${Math.round(person.health)} / ${actorMaxHealth(person)}`;
     const activity=personActivity(person);
     row.querySelector('strong')!.textContent=person.name;
@@ -395,7 +400,7 @@ function renderPeople(people: Settler[], selected: string | null) {
   const detail=$('#person-detail');
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">Najít</button></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
+    detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${icons.search}<span>Najít</span></button></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
     $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="${isCarrier(person)?'Činnost nosiče':'Akce trosečníka'}">${Object.entries(ACTIONS).filter(([id])=>!isCarrier(person)||id==='carry').map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
 
   }
@@ -448,6 +453,8 @@ document.addEventListener('click', event => {
   }
   const person=target.closest<HTMLElement>('[data-select-person]');
   if(person) scene.selectPerson(person.dataset.selectPerson!);
+  const findPerson=target.closest<HTMLElement>('[data-find-person]');
+  if(findPerson){scene.selectPerson(findPerson.dataset.findPerson!,true);if(window.innerWidth<=760)setSidebar(false);}
   const action=target.closest<HTMLElement>('[data-action]');
   if(action) scene.setAction(action.dataset.action as WorkAction);
   const tab=target.closest<HTMLElement>('.detail-tab');
