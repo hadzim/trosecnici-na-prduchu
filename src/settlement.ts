@@ -13,7 +13,7 @@ import { findPath, walkable, buildable, isCarrier, CARRY_CAPACITY, TOOL_KINDS, i
 import { animalTraits as rawAnimalTraits, canTame } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
 import { bodySize } from './body-size';
-import { compareDemand } from './economy';
+import { compareDemand, RESERVE_TARGETS } from './economy';
 
 export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', catch: 'Chytit zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
 export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo', rope: 'Lano', steel:'Ocel', sword:'Meč', shield:'Štít', bow:'Luk', armor:'Brnění' };
@@ -52,7 +52,7 @@ export function demolitionRefund(building:Building):InventoryItem[] {
   } else materials=building.materials;
   return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
 }
-interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean }
+interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean; reserve?:boolean }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : action === 'build' ? 'hammer' : action === 'catch' ? 'rope' : undefined;
 const toolName = (tool:string) => tool==='axe'?'sekeru':tool==='hammer'?'kladivo':tool==='rope'?'lano':'krumpáč';
 const isTool=(kind:string)=>(TOOL_KINDS as readonly string[]).includes(kind)||isEquipment(kind);
@@ -80,6 +80,14 @@ export class Settlement {
   get corralWood(){return this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items.wood??0),0);}
   private corralWoodRequired(){return this.buildings.filter(b=>this.canExpandCorral(b)).length*CORRAL_COST;}
   get corralWoodDemand(){return Math.max(0,this.corralWoodRequired()-this.corralWood);}
+  get reserveDemand() {
+    const result:Record<string,number>={};
+    for(const [kind,target] of Object.entries(RESERVE_TARGETS)){
+      const stored=this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items[kind]??0),0);
+      if(stored<target)result[kind]=target-stored;
+    }
+    return result;
+  }
   jobs = new Map<string, Job>();
   released: WorldObject[] = [];
   private clock = 0;
@@ -151,10 +159,14 @@ export class Settlement {
         person.workStatus=factory?'Nese suroviny do výrobny':'Nese materiál na stavbu';return true;
       }
     }
-    if(this.corralWoodDemand&&this.has(person,'wood')) {
+    const reserve=this.reserveDemand;
+    if(this.corralWoodDemand)reserve.wood=Math.max(reserve.wood??0,this.corralWoodDemand);
+    const demand=this.demand;
+    for(const kind of Object.keys(reserve).sort((a,b)=>compareDemand(a,b,demand,reserve)))if(this.has(person,kind)) {
       for(const store of this.stores(person))if(count(store.items)<store.capacity&&this.assign(person,'deposit',store.id,store)) {
-        if(person.action==='auto'&&this.has(person,'axe'))this.jobs.get(person.id)!.tool='axe';
-        person.workStatus='Nese dřevo na rozšíření ohrady do skladu';return true;
+        const keep=toolFor(productionAction(kind)!);
+        if(person.action==='auto'&&keep&&this.has(person,keep))this.jobs.get(person.id)!.tool=keep;
+        person.workStatus='Doplňuje zásobu ve skladu';return true;
       }
     }
     return false;
@@ -182,19 +194,27 @@ export class Settlement {
       if(!this.free(person))return this.returnTools(person);
       if(this.fetchGround(person,'wood'))return true;
     }
+    if(!kind)for(const product of Object.keys(this.reserveDemand).sort((a,b)=>compareDemand(a,b,{},this.reserveDemand)))if(this.fetchReserve(person,product))return true;
     return false;
   }
-  private availableSupply(kind:string) {
-    let total=this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items[kind]??0),0);
+  private fetchReserve(person:Settler,kind:string) {
+    if(person.inventory.some(i=>i.quantity>0&&!isTool(i.kind))||!this.reserveDemand[kind]||!this.stores(person).some(s=>count(s.items)<s.capacity))return false;
+    if(!this.drops.some(d=>d.items.some(i=>i.kind===kind&&i.quantity>0)))return false;
+    if(!this.free(person))return this.returnTools(person);
+    if(!this.fetchGround(person,kind))return false;
+    this.jobs.get(person.id)!.reserve=true;return true;
+  }
+  private availableSupply(kind:string,reserve=false) {
+    let total=reserve?0:this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items[kind]??0),0);
     // Expansion demand is already reduced by the wood reserved in ordinary stores.
-    if(kind==='wood')total-=Math.min(this.corralWood,this.corralWoodRequired());
+    if(!reserve&&kind==='wood')total-=Math.min(this.corralWood,this.corralWoodRequired());
     total+=this.drops.reduce((n,d)=>n+d.items.filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0),0);
     total+=this.people.filter(p=>p.health>0).reduce((n,p)=>n+p.inventory.filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0),0);
     for(const job of this.jobs.values())if(job.kind==='resource') {
       const object=this.world.objects.find(o=>o.id===job.target);
       if(object&&resourceProduct(object)===kind)total+=kind==='wood'?5:kind==='stone'?3:1;
     }
-    return total;
+    return reserve?Math.max(0,total-(this.demand[kind]??0)):total;
   }
   equip(person:Settler,kind:string) {
     if(isCarrier(person)||kind!=='armor'||(person.equipment??[]).length)return false;
@@ -484,11 +504,11 @@ export class Settlement {
     return this.storages.some(s=>!s.factory&&count(s.items)<s.capacity)||this.buildings.some(b=>this.missing(b,kind)>0);
   }
   private fetchGround(person:Settler,kind?:string,goal?:Building) {
-    const demand=this.demand;
-    const priority=(drop:DeathSite)=>drop.items.filter(i=>i.quantity>0&&(!kind||i.kind===kind)).map(i=>i.kind).sort((a,b)=>compareDemand(a,b,demand))[0]??'';
+    const demand=this.demand,reserve=this.reserveDemand;
+    const priority=(drop:DeathSite)=>drop.items.filter(i=>i.quantity>0&&(!kind||i.kind===kind)).map(i=>i.kind).sort((a,b)=>compareDemand(a,b,demand,reserve))[0]??'';
     const candidates=this.drops.map((drop,index)=>({drop,index})).filter(({drop})=>drop.items.some(i=>i.quantity>0&&(!kind||i.kind===kind)&&
       (kind&&isTool(kind)?true:goal?!!kind&&this.missing(goal,kind)>0:this.canDeliver(i.kind))));
-    candidates.sort((a,b)=>compareDemand(priority(a.drop),priority(b.drop),demand)||Number(b.index===this.harvestPiles.get(person.id))-Number(a.index===this.harvestPiles.get(person.id))||dist(person,a.drop)-dist(person,b.drop));
+    candidates.sort((a,b)=>compareDemand(priority(a.drop),priority(b.drop),demand,reserve)||Number(b.index===this.harvestPiles.get(person.id))-Number(a.index===this.harvestPiles.get(person.id))||dist(person,a.drop)-dist(person,b.drop));
     for(const {drop,index} of candidates)if(this.assign(person,'loot',String(index),drop)) {
       const job=this.jobs.get(person.id)!;job.item=kind;job.goal=goal?.id;person.workStatus='Jde vyzvednout předměty';return true;
     }
@@ -567,10 +587,11 @@ export class Settlement {
         storage!.items[kind]=(storage!.items[kind]??0)-amount;
         this.jobs.delete(person.id);this.nextScan.set(person.id,0);
       } else if(job.kind==='loot') {
-        const demand=this.demand;
-        for(const item of [...drop!.items].sort((a,b)=>compareDemand(a.kind,b.kind,demand))) {
+        const demand=this.demand,reserve=this.reserveDemand;
+        for(const item of [...drop!.items].sort((a,b)=>compareDemand(a.kind,b.kind,demand,reserve))) {
           if(job.item&&item.kind!==job.item)continue;
-          const amount=this.add(person,item.kind,Math.min(item.quantity,goal?this.missing(goal,item.kind):item.quantity));item.quantity-=amount;
+          const needed=goal?this.missing(goal,item.kind):job.reserve?(this.reserveDemand[item.kind]??0):item.quantity;
+          const amount=this.add(person,item.kind,Math.min(item.quantity,needed));item.quantity-=amount;
         }
         drop!.items=drop!.items.filter(i=>i.quantity>0);this.jobs.delete(person.id);this.nextScan.set(person.id,0);
       } else if(job.kind==='shelter') {
@@ -628,6 +649,10 @@ export class Settlement {
       if(this.deliverDemandCargo(person))return;
       if(action==='carry') {
         if(!isCarrier(person)&&this.returnTools(person))return;
+        const index=this.groundTargets.get(person.id),drop=index===undefined?undefined:this.drops[index];
+        if(drop?.items.some(i=>i.quantity>0)) {
+          if(this.free(person)&&this.assign(person,'loot',String(index),drop))return;
+        }else this.groundTargets.delete(person.id);
         if(this.fetchDemand(person))return;
       } else {
         const demand=this.demand,kinds=Object.keys(demand).sort((a,b)=>compareDemand(a,b,demand));
@@ -640,9 +665,15 @@ export class Settlement {
           }
         }
         if(effective==='move'&&this.sites(person).some(b=>!this.missing(b,'wood')&&!this.missing(b,'stone')))effective='build';
-        if(!kinds.length&&effective==='move') {
-          const products=[...new Set(this.world.objects.filter(o=>['trees','rocks','minerals'].includes(o.category)).map(resourceProduct))].sort((a,b)=>compareDemand(a,b,demand));
-          product=products.find(kind=>this.canDeliver(kind));effective=product?productionAction(product)??'move':'move';
+        if(effective==='move') {
+          const reserve=this.reserveDemand;
+          for(const kind of Object.keys(reserve).sort((a,b)=>compareDemand(a,b,{},reserve))) {
+            if(this.fetchReserve(person,kind))return;
+            const task=productionAction(kind);
+            if(task&&this.canDeliver(kind)&&this.availableSupply(kind,true)<reserve[kind]&&this.world.objects.some(o=>matches(task,o)&&resourceProduct(o)===kind)) {
+              effective=task;product=kind;break;
+            }
+          }
         }
       }
     }
@@ -660,12 +691,6 @@ export class Settlement {
       for(const store of this.stores(person))if((store.items[required]??0)>0&&this.assign(person,'tool',store.id,store)) {this.jobs.get(person.id)!.tool=required;person.workStatus=`Jde pro ${toolName(required)}`;return;}
       if(this.fetchGround(person,required))return;
       person.workStatus=`Čeká na ${toolName(required)}`;return;
-    }
-    if(action==='carry') {
-      const index=this.groundTargets.get(person.id),drop=index===undefined?undefined:this.drops[index];
-      if(drop?.items.some(i=>i.quantity>0)) {
-        if(this.assign(person,'loot',String(index),drop))return;
-      } else this.groundTargets.delete(person.id);
     }
     if(effective==='build') {
       if(this.fetchForSite(person))return;
