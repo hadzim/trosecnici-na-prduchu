@@ -10,8 +10,8 @@ import { EQUIPMENT_KINDS } from './equipment';
 import { itemIcon, actionIcon, buildingIcon } from './icons';
 import './style.css';
 import { createGame } from './game';
-import { inventoryCount, CARRY_CAPACITY, type Settler, type WorkAction } from './settlers';
-import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, CORRAL_COST, demolitionRefund, type Building, type Livestock, type Settlement } from './settlement';
+import { inventoryCount, CARRY_CAPACITY, isCarrier, actorMaxHealth, type Settler, type WorkAction } from './settlers';
+import { ACTIONS, ITEMS, COSTS, BUILDING_NAMES, FOOTPRINTS, CORRAL_COST, DONKEY_TRAINING_TIME, demolitionRefund, type Building, type Livestock, type Settlement } from './settlement';
 import { isProtected, isJuvenile } from './wildlife';
 import { animalTraits as rawAnimalTraits } from './animal-rules';
 import { MAP_SIZE, SPECIES, objectName, BERRY_MAX, type Category, type World, type WorldObject } from './world';
@@ -84,7 +84,7 @@ function emptyPanel() {
   $('#context-content').innerHTML = '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
 }
 function personActivity(person: Settler) {
-  return person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
+  return person.health <= 0 ? (isCarrier(person)?'Uhynul':'Vrací se k lodi') : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
 }
 function renderInventory(){
   const totals=inventoryTotals(scene.people,scene.settlement.storages,scene.deathSites,scene.settlement.buildings);
@@ -93,9 +93,9 @@ function renderInventory(){
   view={kind:'inventory'};
   const kinds=[...new Set([...Object.keys(ITEMS),...Object.keys(totals)])];
   const count=Object.values(totals).reduce((sum,item)=>sum+item.total,0);
-  $('#context-content').innerHTML=`<section id="inventory-panel"><h2>Inventář</h2><p class="section-hint">Předměty v rukou, na těle, ve skladech a na zemi včetně rozestavěných staveb.</p><p class="inventory-total">Celkem <strong id="inventory-total">${count}</strong> ks</p><div class="inventory-grid">${kinds.map(kind=>{
+  $('#context-content').innerHTML=`<section id="inventory-panel"><h2>Inventář</h2><p class="section-hint">Předměty v rukou a brašnách, na těle, ve skladech a na zemi včetně rozestavěných staveb.</p><p class="inventory-total">Celkem <strong id="inventory-total">${count}</strong> ks</p><div class="inventory-grid">${kinds.map(kind=>{
     const item=totals[kind]??{hands:0,equipped:0,storage:0,ground:0,total:0};
-    const detail=`V rukou: ${item.hands} · Na těle: ${item.equipped} · Ve skladech: ${item.storage} · Na zemi: ${item.ground}`;
+    const detail=`V rukou a brašnách: ${item.hands} · Na těle: ${item.equipped} · Ve skladech: ${item.storage} · Na zemi: ${item.ground}`;
     return `<div class="inventory-entry${item.total?'':' is-empty'}" data-item="${kind}" title="${detail}">${itemIcon(kind)}<span>${ITEMS[kind]??kind}</span><strong aria-label="${ITEMS[kind]??kind}: ${item.total}">${item.total}</strong></div>`;
   }).join('')}</div></section>`;
   $('#inventory-panel').dataset.stamp=stamp;
@@ -117,14 +117,14 @@ function renderPeopleList(people: Settler[]) {
   }
   for(const [index,person] of people.entries()) {
     const row=$('#people-menu .people-list').children[index] as HTMLButtonElement;
-    const health=`${Math.round(person.health)} / 100`;
+    const health=`${Math.round(person.health)} / ${actorMaxHealth(person)}`;
     const activity=personActivity(person);
     row.querySelector('strong')!.textContent=person.name;
     row.querySelector('.people-health')!.textContent=health;
     row.querySelector('.people-activity')!.textContent=activity;
     row.dataset.health=person.health<=35?'low':person.health<=70?'medium':'high';
     const carried=person.inventory.filter(item=>item.quantity>0);
-    const cargoLabel=carried.map(item=>`${ITEMS[item.kind]??item.kind} ×${item.quantity}`).join(', ')||'prázdné ruce';
+    const cargoLabel=carried.map(item=>`${ITEMS[item.kind]??item.kind} ×${item.quantity}`).join(', ')||(isCarrier(person)?'prázdné brašny':'prázdné ruce');
     const cargoStamp=JSON.stringify(carried);
     if(row.dataset.cargo!==cargoStamp) {
       row.querySelector('.people-cargo')!.innerHTML=carried.map(item=>`<span class="people-held" title="${ITEMS[item.kind]??item.kind} ×${item.quantity}">${itemIcon(item.kind)}<span>${item.quantity}</span></span>`).join('');
@@ -142,7 +142,8 @@ function renderMapInfo() {
   const rows=[
     ['Rozměry',`${MAP_SIZE} × ${MAP_SIZE} políček`],
     ['Souš',`${land} políček`],
-    ['Trosečníci',String(scene.people.filter(p=>p.health>0).length)],
+    ['Trosečníci',String(scene.people.filter(p=>p.health>0&&!isCarrier(p)).length)],
+    ['Oslíci nosiči',String(scene.people.filter(p=>p.health>0&&isCarrier(p)).length)],
     ['Zvířata',String(world.objects.filter(o=>o.category==='animals').length)],
     ['Šelmy',String(world.objects.filter(o=>o.category==='predators').length)],
     ['Mláďata',String(world.objects.filter(isJuvenile).length)],
@@ -197,8 +198,19 @@ function stableNeeds(animal: Livestock) {
   const states:Record<string,string>={wandering:'Prochází se',grazing:'Pase se','going-water':'Jde k napajedlu',drinking:'Pije','seeking-mate':'Hledá partnera',mating:'Páří se',sleeping:'Odpočívá',foraging:'Hledá potravu'};
   return `${states[animal.state??'wandering']??'Odpočívá'} · hlad ${Math.round(animal.hunger??0)} · žízeň ${Math.round(animal.thirst??0)}${animal.pregnancy!=null?` · březí ${formatDuration(animal.pregnancy)}`:''}`;
 }
+function donkeyTrainingText(building:Building){
+  const job=building.donkeyTraining;
+  return !job?(scene.settlement.canTrainDonkey(building.id)?'Výcvik trvá 3 dny.':building.animals?.some(a=>a.kind==='donkey'&&a.age>=animalTraits('donkey').juvenile)?'Oslici lze vycvičit po porodu.':'Oslátko musí nejprve dospět.'):job.remaining<=0?'Čeká na volné místo u stáje.':`Zbývá ${formatDuration(job.remaining)} · ${Math.floor((1-job.remaining/DONKEY_TRAINING_TIME)*100)} %`;
+}
+function donkeyTrainingPanel(building:Building){
+  if(!building.animals?.some(a=>a.kind==='donkey'))return '';
+  return `<section class="donkey-training"><h3>Oslík nosič</h3><button id="train-donkey" class="person-stop" data-train-donkey="${building.id}" ${scene.settlement.canTrainDonkey(building.id)?'':'disabled'}>${building.donkeyTraining?'Probíhá výcvik':'Vycvičit oslíka'}</button><p id="donkey-training-time" class="section-hint">${donkeyTrainingText(building)}</p></section>`;
+}
 function refreshStablePanel(building: Building) {
   if(building.kind!=='stable'||building.progress<1)return;
+  const training=document.querySelector<HTMLButtonElement>('#train-donkey'),timer=document.querySelector('#donkey-training-time');
+  if(training){training.disabled=!scene.settlement.canTrainDonkey(building.id);training.textContent=building.donkeyTraining?'Probíhá výcvik':'Vycvičit oslíka';}
+  if(timer)timer.textContent=donkeyTrainingText(building);
   const count=document.querySelector<HTMLElement>('#stable-count');
   if(count)count.textContent=`Obsazeno ${building.animals?.length??0} / ${corralCapacity(building)} zvířat`;
   for(const animal of building.animals??[]) {
@@ -226,7 +238,7 @@ function renderBuilding(building: Building) {
   const structural=building.kind==='stable'?{
     id:building.id,progress:building.progress,materials:building.materials,corral:building.corral?.length??0,
     animals:building.animals?.map(animal=>animal.id)??[],expand:scene.settlement.canExpandCorral(building),
-    wood:scene.settlement.stock.wood??0,
+    wood:scene.settlement.stock.wood??0,training:building.donkeyTraining?.animalId,
   }:building;
   const stamp=JSON.stringify([structural,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id),scene.settlement.storages.find(s=>s.id===building.id)]);
   const previous=document.querySelector<HTMLElement>('#building-detail, #storage-detail');
@@ -236,7 +248,7 @@ function renderBuilding(building: Building) {
   if(building.progress>=1&&isFactory(building.kind)){renderFactory(building);return;}
   if(building.kind==='tower'&&building.progress>=1){renderTower(building);return;}
   if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title,building.kind);
-  else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':building.kind==='stable'?(()=>{const capacity=corralCapacity(building),animals=building.animals??[],canExpand=scene.settlement.canExpandCorral(building),wood=scene.settlement.stock.wood??0;return`<h3>Ohrada</h3><p id="stable-count">Obsazeno ${animals.length} / ${capacity} zvířat</p><div class="storage-items">${animals.map(a=>`<div><span class="item-label animal-label">${SPECIES[a.kind].icon} <span data-animal-name="${a.id}">${objectName({kind:a.kind,sex:a.sex,age:a.age} as WorldObject)}</span><small data-animal-needs="${a.id}">${stableNeeds(a)}</small></span><strong data-animal-health="${a.id}">zdraví ${Math.round(a.health)}</strong></div>`).join('')||'<p>Ohrada je prázdná. Vyber trosečníka, zvol akci Chytit zvíře a klikni pravým tlačítkem na ovci, koně nebo oslíka.</p>'}</div><p class="section-hint">Zvířata v ohradě jsou v bezpečí před šelmami. Každé zvětšení o 2 × 2 stojí ${CORRAL_COST} dřeva a pojme jedno zvíře navíc. Zvířata se pasou, chodí k napajedlu a mohou mít mláďata, pokud je volné místo.</p><button id="expand-corral" class="person-stop" data-building-id="${building.id}" ${canExpand&&wood>=CORRAL_COST?'':'disabled'}>Zvětšit ohradu o 2 × 2 · ${CORRAL_COST} dřeva</button>${!canExpand?'<p class="section-hint">Další blok 2 × 2 je obsazený, mimo souš nebo na cestě.</p>':wood<CORRAL_COST?'<p class="section-hint">Ve skladech chybí dřevo.</p>':''}`;})():`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
+  else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':building.kind==='stable'?(()=>{const capacity=corralCapacity(building),animals=building.animals??[],canExpand=scene.settlement.canExpandCorral(building),wood=scene.settlement.stock.wood??0;return`<h3>Ohrada</h3><p id="stable-count">Obsazeno ${animals.length} / ${capacity} zvířat</p><div class="storage-items">${animals.map(a=>`<div><span class="item-label animal-label">${SPECIES[a.kind].icon} <span data-animal-name="${a.id}">${objectName({kind:a.kind,sex:a.sex,age:a.age} as WorldObject)}</span><small data-animal-needs="${a.id}">${stableNeeds(a)}</small></span><strong data-animal-health="${a.id}">zdraví ${Math.round(a.health)}</strong></div>`).join('')||'<p>Ohrada je prázdná. Vyber trosečníka, zvol akci Chytit zvíře a klikni pravým tlačítkem na ovci, koně nebo oslíka.</p>'}</div>${donkeyTrainingPanel(building)}<p class="section-hint">Zvířata v ohradě jsou v bezpečí před šelmami. Každé zvětšení o 2 × 2 stojí ${CORRAL_COST} dřeva a pojme jedno zvíře navíc. Zvířata se pasou, chodí k napajedlu a mohou mít mláďata, pokud je volné místo.</p><button id="expand-corral" class="person-stop" data-building-id="${building.id}" ${canExpand&&wood>=CORRAL_COST?'':'disabled'}>Zvětšit ohradu o 2 × 2 · ${CORRAL_COST} dřeva</button>${!canExpand?'<p class="section-hint">Další blok 2 × 2 je obsazený, mimo souš nebo na cestě.</p>':wood<CORRAL_COST?'<p class="section-hint">Ve skladech chybí dřevo.</p>':''}`;})():`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
   if(building.kind==='house' && building.progress>=1) for(const person of scene.people.filter(p=>p.sheltered===building.id)) $('#context-content').insertAdjacentHTML('beforeend',`<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`);
   const refund=demolitionRefund(building);
@@ -366,21 +378,23 @@ function renderPeople(people: Settler[], selected: string | null) {
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
     detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
-    $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="Akce trosečníka">${Object.entries(ACTIONS).map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
+    $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="${isCarrier(person)?'Činnost nosiče':'Akce trosečníka'}">${Object.entries(ACTIONS).filter(([id])=>!isCarrier(person)||id==='carry').map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
 
   }
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) button.setAttribute('aria-pressed',String(button.dataset.action===(person.action??'move')));
-  $('#person-cargo').innerHTML = `Náklad ${inventoryCount(person)}/${CARRY_CAPACITY}: ` + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
+  $('#person-cargo').innerHTML = `${isCarrier(person)?'Brašny':'Náklad'} ${inventoryCount(person)}/${CARRY_CAPACITY}: ` + (person.inventory.map(item => `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`).join(', ') || 'prázdný');
   const gear=$('#person-equipment');
   const gearStamp=JSON.stringify([person.inventory,person.equipment,scene.settlement.stock]);
   if(gear.dataset.stamp!==gearStamp) {
     gear.dataset.stamp=gearStamp;
-    gear.innerHTML=`<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment??[]).map(i=>ITEMS[i.kind]).join(', ')||'volné'}</p><div class="equipment-controls">${(person.equipment??[]).map(i=>`<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`).join('')}${person.inventory.filter(i=>i.kind==='armor').map(i=>`<button data-equip="${i.kind}" ${(person.equipment??[]).length?'disabled':''}>${itemIcon(i.kind)}Obléct brnění</button>`).join('')}${person.inventory.map(i=>`<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(k=>(scene.settlement.stock[k]??0)>0).map(k=>`<button data-take-gear="${k}" ${inventoryCount(person)>=2?'disabled':''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`).join('')}</div>`;
+    if(isCarrier(person))gear.innerHTML=`<div class="equipment-controls">${person.inventory.map(item=>`<button data-drop-held="${item.kind}">${itemIcon(item.kind)}Položit</button>`).join('')}</div>`;
+    else gear.innerHTML=`<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment??[]).map(i=>ITEMS[i.kind]).join(', ')||'volné'}</p><div class="equipment-controls">${(person.equipment??[]).map(i=>`<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`).join('')}${person.inventory.filter(i=>i.kind==='armor').map(i=>`<button data-equip="${i.kind}" ${(person.equipment??[]).length?'disabled':''}>${itemIcon(i.kind)}Obléct brnění</button>`).join('')}${person.inventory.map(i=>`<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(k=>(scene.settlement.stock[k]??0)>0).map(k=>`<button data-take-gear="${k}" ${inventoryCount(person)>=2?'disabled':''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`).join('')}</div>`;
   }
   $('#leave-house').hidden = !person.sheltered&&!person.tower;
   $('#leave-house').textContent=person.tower?'Sestoupit z věže':'Vyjít z domu';
   $('#person-state').textContent = personActivity(person);
-  $('#person-health').textContent = `Zdraví ${person.health} / 100`;
+  $('#person-health').textContent = `Zdraví ${Math.round(person.health)} / ${actorMaxHealth(person)}`;
+  (document.querySelector('#health-meter') as HTMLMeterElement).max=actorMaxHealth(person);
   (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
   $('#person-protection').textContent = person.tower ? 'Na strážní věži' : person.sheltered ? 'V bezpečí uvnitř domu' : person.health <= 0 ? 'Za chvíli bude opět u lodi.' : inTowerZone(person,towerZones(scene.settlement.buildings,people)) ? 'Pod ochranou strážní věže' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
@@ -393,6 +407,8 @@ document.addEventListener('click', event => {
   if(station){const p=scene.people.find(p=>p.id===station.dataset.station),b=scene.settlement.buildings.find(b=>b.id===station.dataset.tower);if(p&&b){if(!scene.settlement.enter(p,b))toast('Věž je plná nebo k ní není cesta.');renderTower(b);}}
   if(descend){const p=scene.people.find(p=>p.id===descend.dataset.descend);if(p){const b=scene.settlement.buildings.find(b=>b.id===p.tower);scene.settlement.setAction(p,'move');if(b)renderTower(b);}}
 
+  const train=target.closest<HTMLElement>('[data-train-donkey]');
+  if(train){scene.settlement.trainDonkey(train.dataset.trainDonkey!);const building=scene.settlement.buildings.find(b=>b.id===train.dataset.trainDonkey);if(building)renderBuilding(building);}
   const production=target.closest<HTMLElement>('[data-produce]');
   if(production){scene.settlement.queueProduction(production.dataset.factory!,production.dataset.produce!);const b=scene.settlement.buildings.find(b=>b.id===production.dataset.factory);if(b)renderFactory(b);}
   const equipment=target.closest<HTMLElement>('[data-equip], [data-unequip], [data-drop-held], [data-take-gear]');

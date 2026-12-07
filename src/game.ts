@@ -15,9 +15,9 @@ import Phaser from 'phaser';
 import { ShallowWaterEffect } from './shallow-water';
 import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { drawStableShelter } from './stable-art';
-import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
+import { advanceAnimalVisual, animalTexture, carrierTexture, carrierCargoOffset, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
-import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
+import { createSettlers, isCarrier, actorMaxHealth, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
 import { Settlement, FOOTPRINTS, stableBase, type Building } from './settlement';
 import type { WorkAction } from './settlers';
@@ -78,6 +78,7 @@ export class IslandScene extends Phaser.Scene {
   private placementPointer:{x:number;y:number}|null=null;
   private settlementFrame = -1;
   selectedPerson: Settler | null = null;
+  private carrierVisuals=new Map<string,AnimalVisual>();
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
   private wading = new ShallowWaterEffect();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -178,7 +179,7 @@ export class IslandScene extends Phaser.Scene {
     this.deathSites = [];
     for (const sprite of this.peopleSprites.values()) sprite.destroy();
     for (const label of this.nameLabels.values()) label.destroy();
-    this.peopleSprites.clear(); this.nameLabels.clear(); this.selectedPerson = null;
+    this.peopleSprites.clear(); this.nameLabels.clear();this.carrierVisuals.clear(); this.selectedPerson = null;
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
     this.blocked.clear();
@@ -202,13 +203,7 @@ export class IslandScene extends Phaser.Scene {
     this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked,()=>towerZones(this.settlement?.buildings??[],this.people));
     this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
-    for (const person of this.people) {
-      createPersonTextures(this, person);
-      const p = toWorld(person.x, person.y);
-      this.peopleSprites.set(person.id, this.add.image(p.x, p.y + 21, person.id).setOrigin(.5, 1).setDepth(p.y));
-      this.heldItems.set(person.id,Array.from({length:2},()=>this.add.image(p.x,p.y,'held-wood').setVisible(false)));
-      this.nameLabels.set(person.id, this.add.text(p.x, p.y - 118, person.name, { fontFamily: 'Segoe UI', fontSize: '20px', color: '#fff4cc', backgroundColor: '#15383ccc', padding: { x: 5, y: 2 } }).setOrigin(.5, 1).setDepth(9998));
-    }
+    this.syncPeopleArt();
     this.peopleSignature = ''; this.notifyPeople();
     for (let i = 0; i < 120; i++) {
       const x = (random() - .5) * 9000;
@@ -413,6 +408,13 @@ export class IslandScene extends Phaser.Scene {
     }
     const object=this.pickObject(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
+    if(isCarrier(person)){
+      const building=this.pickBuilding(x,y);
+      if(building&&building.progress<1)this.settlement.targetBuilding(person,building);
+      else if(object||building)this.hooks.message('Oslík nosič umí pouze nosit předměty.');
+      else this.movePerson(tile.x,tile.y);
+      this.notifyPeople();return;
+    }
     if(object?.category==='animals'&&person.action==='catch') {
       if(!canTame(object.kind)){this.hooks.message('Ochočit lze ovce, koně a oslíky.');return;}
       this.setAction('catch');this.settlement.target(person,object);this.notifyPeople();return;
@@ -635,8 +637,24 @@ export class IslandScene extends Phaser.Scene {
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
   }
 
+  private syncPeopleArt(){
+    const live=new Set(this.people.map(p=>p.id));
+    for(const [id,sprite] of this.peopleSprites)if(!live.has(id)){
+      sprite.destroy();this.peopleSprites.delete(id);this.nameLabels.get(id)?.destroy();this.nameLabels.delete(id);
+      for(const item of this.heldItems.get(id)??[])item.destroy();this.heldItems.delete(id);this.carrierVisuals.delete(id);
+      if(this.selectedPerson?.id===id)this.selectPerson(null);
+    }
+    for(const person of this.people)if(!this.peopleSprites.has(person.id)){
+      if(!isCarrier(person))createPersonTextures(this,person);
+      const p=toWorld(person.x,person.y),art=isCarrier(person)?carrierTexture():{key:person.id,frame:undefined};
+      this.peopleSprites.set(person.id,this.add.image(p.x,p.y+(isCarrier(person)?ANIMAL_GROUND_OFFSET:21),art.key,art.frame).setOrigin(.5,1).setDepth(p.y));
+      this.heldItems.set(person.id,Array.from({length:2},()=>this.add.image(p.x,p.y,'held-wood').setVisible(false)));
+      this.nameLabels.set(person.id,this.add.text(p.x,p.y-118,person.name,{fontFamily:'Segoe UI',fontSize:'20px',color:'#fff4cc',backgroundColor:'#15383ccc',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(9998));
+    }
+  }
   private respawnDeadPeople() {
-    for (const person of this.people) {
+    for (const person of [...this.people]) {
+      if(isCarrier(person)){if(person.health<=0)this.settlement.removeCarrier(person.id);continue;}
       const site = respawnSettler(person);
       if (!site) continue;
       this.deathSites.push(site);
@@ -648,7 +666,7 @@ export class IslandScene extends Phaser.Scene {
         this.cameras.main.centerOn(pos.x, pos.y); this.clampCamera();
       }
     }
-    this.notifyPeople();
+    this.syncPeopleArt();this.notifyPeople();
   }
 
   private pickPerson(x: number, y: number) {
@@ -658,6 +676,7 @@ export class IslandScene extends Phaser.Scene {
       const sprite = this.peopleSprites.get(person.id)!;
       if (person.health <= 0 || person.sheltered || (object && !(object.category==='trees'&&Math.round(person.x)===object.x&&Math.round(person.y)===object.y)&&this.sprites.get(object.id)!.depth > sprite.depth)) continue;
       if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
+      if(isCarrier(person)){if(this.imageHit(sprite,pos.x,pos.y))return person;continue;}
       const localX = Math.floor(pos.x - sprite.x + 80), localY = Math.floor(pos.y - sprite.y + 172);
       if (localX < 0 || localY < 0 || localX >= 160 || localY >= 172 || !this.wading.isAboveWater(sprite,localY)) continue;
       if ((this.textures.getPixelAlpha(sprite.flipX ? 159 - localX : localX, localY, sprite.texture.key) ?? 0) > 100) return person;
@@ -712,6 +731,10 @@ export class IslandScene extends Phaser.Scene {
     const images=this.heldItems.get(person.id)!,working=!!this.settlement.jobs.get(person.id)?.working&&!person.path.length;
     images.forEach((image,index)=>{
       const kind=pieces[index];image.setVisible(!!kind&&!person.sheltered&&person.health>0);if(!kind)return;
+      if(isCarrier(person)){
+        const offset=carrierCargoOffset(index,this.carrierVisuals.get(person.id));
+        image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,.5).setScale(.45).setPosition(body.x+offset.x,body.y+offset.y).setDepth(body.depth+.3+index*.01).setRotation(0).setFlipX(false);return;
+      }
       const tool=isToolItem(kind),side=pieces.length===1?1:index===0?-1:1,flip=(side<0)!==body.flipX;
       image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,tool ? .75 : .6).setScale(tool?1:.7);
       image.setPosition(body.x+side*(body.flipX?-20:20),body.y-47).setDepth(body.depth+.2+index*.01).setFlipX(flip);
@@ -780,7 +803,7 @@ export class IslandScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();
-    this.settlement.update(dt,!this.motionPaused);
+    this.settlement.update(dt,!this.motionPaused);this.syncPeopleArt();
     this.syncStableAnimals(this.motionPaused?0:dt);
     if(this.settlement.released.length) {
       for(const animal of this.settlement.released.splice(0)) {this.world.objects.push(animal);this.wildlife.adopt(animal);}
@@ -799,18 +822,22 @@ export class IslandScene extends Phaser.Scene {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
-      createPersonTextures(this,person);
-      sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
+      const carrier=isCarrier(person);
+      if(carrier){
+        const visual=advanceAnimalVisual({object:{id:person.id,kind:'donkey',category:'animals',x:person.x,y:person.y,variant:0},state:'wandering'},this.carrierVisuals.get(person.id),dt);this.carrierVisuals.set(person.id,visual);
+        const art=carrierTexture(visual);sprite.setTexture(art.key,art.frame).setFlipX(art.flip);
+      }else{createPersonTextures(this,person);sprite.setTexture(personTexture(person));}
+      sprite.setVisible(!person.sheltered);
       const towerLift=person.tower?-160:0,guards=this.people.filter(p=>person.tower&&p.tower===person.tower),towerSide=guards.length>1?(guards.indexOf(person)?17:-17):0;
-      sprite.setPosition(pos.x+towerSide,pos.y+21+towerLift+(person.path.length?Math.sin(_time/90)*1.5:0)).setDepth(pos.y+(person.tower?.6:0));
-      if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
-      const sink=this.wading.apply(sprite,this.world,person,21,8,_time/1000);
+      sprite.setPosition(pos.x+towerSide,pos.y+(carrier?ANIMAL_GROUND_OFFSET:21)+towerLift+(!carrier&&person.path.length?Math.sin(_time/90)*1.5:0)).setDepth(pos.y+(person.tower?.6:0));
+      if (!carrier&&(person.x !== previousX || person.y !== previousY)) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
+      const sink=this.wading.apply(sprite,this.world,person,carrier?ANIMAL_GROUND_OFFSET:21,carrier?6:8,_time/1000),rise=carrier?82:118,maxHealth=actorMaxHealth(person);
       this.syncHeldItems(person,_time);
-      this.nameLabels.get(person.id)!.setPosition(sprite.x, pos.y - 118 + sink + towerLift).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
+      this.nameLabels.get(person.id)!.setPosition(sprite.x, pos.y - rise + sink + towerLift).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
-      else if (person.health < 100 || this.selectedPerson?.id === person.id) {
-        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(sprite.x - 19, pos.y - 112 + sink + towerLift, 38, 5);
-        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - 111 + sink + towerLift, 36 * person.health / 100, 3);
+      else if (person.health < maxHealth || this.selectedPerson?.id === person.id) {
+        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(sprite.x - 19, pos.y - rise + 6 + sink + towerLift, 38, 5);
+        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - rise + 7 + sink + towerLift, 36 * person.health / maxHealth, 3);
       }
     }
     for(const tree of this.world.objects)if(tree.category==='trees') {
@@ -843,7 +870,7 @@ export class IslandScene extends Phaser.Scene {
         } else if (event.type === 'died' || _time - this.lastWarning > 4000) {
           this.lastWarning = _time;
           const victim = this.people.find(person => person.id === event.victimId)!;
-          this.hooks.message(event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
+          this.hooks.message(isCarrier(victim)?(event.type==='died'?`${victim.name} uhynul. Náklad zůstal na zemi.`:`${objectName(event.hunter)} útočí na oslíka nosiče!`):event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
         }
       }
       this.respawnDeadPeople();

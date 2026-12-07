@@ -92,3 +92,5 @@ body:has(#inventory-panel) #inventory-button{color:var(--lime)}
 @media(max-height:750px){.inventory-entry{padding:5px}.inventory-grid{gap:4px}#inventory-panel>.section-hint{font-size:10px;margin-bottom:6px}#inventory-panel .inventory-total{margin:5px 0 7px}}
 
 @media(max-width:380px){.topbar .brand{gap:6px}.topbar .brand-mark{width:26px;height:26px}.topbar .brand-mark svg{width:23px;height:23px}.topbar .brand h1{font-size:11px;letter-spacing:.6px}}
+
+.donkey-training{border-top:1px solid #ffffff20;margin-top:12px;padding-top:10px}.donkey-training h3{margin:0 0 6px!important}.donkey-training .person-stop{color:#d8eaaa;margin-top:2px}.donkey-training .section-hint{font-size:11px!important;line-height:1.4}

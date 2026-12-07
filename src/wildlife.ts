@@ -4,7 +4,7 @@ import { calendarLifeCycle } from './game-time';
 const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
 import { inTowerZone, blockTowerZones, fleeTower, type TowerZone } from './tower-defense';
 import { bodySize } from './body-size';
-import { findPath, walkable, type Cell, type Settler } from './settlers';
+import { findPath, walkable, isCarrier, type Cell, type Settler } from './settlers';
 import { BERRY_GROWTH_SECONDS, BERRY_HUNGER, BERRY_MAX, randomFrom, type PredatorKind as WorldPredatorKind, type World, type WorldObject } from './world';
 import { ANIMAL_KINDS, HERBIVORE_KINDS, animalTraits as rawAnimalTraits, isPredatorKind, type AnimalKind } from './animal-rules';
 
@@ -31,7 +31,10 @@ export type AnimalState = 'wandering' | 'foraging' | 'grazing' | 'going-water' |
 export const isJuvenile = (object: WorldObject) => (object.age ?? juvenileAge(object.kind)) < juvenileAge(object.kind);
 
 export function isProtected(person: Settler, people: Settler[]) {
-  return person.health > 0 && (!!person.sheltered || !!person.tower || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && !other.tower && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
+  if(person.health<=0)return false;
+  if(person.sheltered||person.tower)return true;
+  const companions=people.filter(other=>other.id!==person.id&&!isCarrier(other)&&other.health>0&&!other.sheltered&&!other.tower&&Math.hypot(person.x-other.x,person.y-other.y)<=GROUP_RADIUS);
+  return companions.length>=(isCarrier(person)?2:1);
 }
 
 export interface WildlifeAgent {
@@ -83,7 +86,7 @@ export class WildlifeSimulation {
   private waterEdges: Cell[] = [];
   private arrivals = new Map<string, number>();
 
-  constructor(private world: World, private people: Settler[], private blocked: Set<string>,private getGuardZones:()=>TowerZone[]=()=>[],private habitat:{immigration?:boolean;capacity?:()=>number;idPrefix?:string}={}) {
+  constructor(private world: World, private people: Settler[], private blocked: Set<string>,private getGuardZones:()=>TowerZone[]=()=>[],private habitat:{immigration?:boolean;capacity?:()=>number;idPrefix?:string;canBreed?:(object:WorldObject)=>boolean}={}) {
     this.random = randomFrom(world.seed ^ 0x51ed);
     this.berries = world.objects.filter(object => object.category === 'berries');
     for (const berry of this.berries) if (berry.berries === undefined) berry.berries = BERRY_MAX;
@@ -594,6 +597,7 @@ export class WildlifeSimulation {
   }
 
   private canMate(agent: WildlifeAgent) {
+    if(this.habitat.canBreed?.(agent.object)===false)return false;
     const object = agent.object, traits = animalTraits(object.kind);
     return object.health! > traits.maxHealth * .6 && agent.breedingCooldown <= 0 && agent.pregnancy === null && agent.hunger <= MATE_MAX_HUNGER && agent.thirst <= MATE_MAX_THIRST && agent.fatigue <= traits.endurance * .5 && agent.fear <= MATE_MAX_FEAR && agent.sleeping <= 0 && agent.eating <= 0 && agent.hearts <= 0 && !isJuvenile(object);
   }

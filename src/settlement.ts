@@ -9,7 +9,7 @@ import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
-import { findPath, walkable, buildable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
+import { findPath, walkable, buildable, isCarrier, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import { animalTraits as rawAnimalTraits, canTame } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
 
@@ -20,6 +20,7 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = { ho
 export const BUILDING_NAMES: Record<BuildingKind, string> = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž', stable: 'Stáj', ...FACTORIES };
 export const FOOTPRINTS: Record<BuildingKind, number> = { house: 2, warehouse: 3, tower: 1, stable: 3, foundry:3,toolshop:3,smithy:3 };
 export const CORRAL_COST = 3;
+export const DONKEY_TRAINING_TIME=days(3);
 export interface Livestock {
   id: string; kind: Species; sex: 'male' | 'female'; age: number; health: number; variant?: number;
   x?:number; y?:number; motherId?:string; size?:number; state?:CorralAnimalState; hearts?:number;
@@ -39,7 +40,7 @@ function targetSize(target:Cell) {
   const shaped=target as Cell & {kind?:Building['kind'];size?:number};
   return shaped.size??(shaped.kind?FOOTPRINTS[shaped.kind]:undefined)??1;
 }
-export interface Building extends Cell { id: string; kind: BuildingKind; progress: number; materials: Record<string, number>; production?:{item:string;remaining:number}[]; corral?: Cell[]; animals?: Livestock[] }
+export interface Building extends Cell { id: string; kind: BuildingKind; progress: number; materials: Record<string, number>; production?:{item:string;remaining:number}[]; corral?: Cell[]; animals?: Livestock[]; donkeyTraining?:{animalId:string;remaining:number} }
 export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; factory?:FactoryKind; size?:number }
 export function demolitionRefund(building:Building):InventoryItem[] {
   let materials:Record<string,number>;
@@ -73,6 +74,7 @@ export class Settlement {
   private groundTargets = new Map<string,number>();
   private buildingTargets = new Map<string, string>();
   private buildingSerial=0;
+  private carrierSerial=0;
   private corrals=new Map<string,CorralSimulation>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
@@ -117,17 +119,18 @@ export class Settlement {
     return false;
   }
   equip(person:Settler,kind:string) {
-    if(kind!=='armor'||(person.equipment??[]).length)return false;
+    if(isCarrier(person)||kind!=='armor'||(person.equipment??[]).length)return false;
     const item=person.inventory.find(i=>i.kind===kind&&i.quantity>0);if(!item)return false;
     item.quantity--;person.equipment=[{kind,quantity:1}];this.clean(person);return true;
   }
   unequip(person:Settler,kind:string) {
+    if(isCarrier(person))return false;
     const items=person.equipment??[],index=items.findIndex(i=>i.kind===kind);if(index<0)return false;
     if(this.add(person,kind,1)===0)this.dropItems(person,[{kind,quantity:1}],person.id);
     items.splice(index,1);return true;
   }
   takeEquipment(person:Settler,kind:string) {
-    if(!isEquipment(kind)||this.free(person)<1)return false;
+    if(isCarrier(person)||!isEquipment(kind)||this.free(person)<1)return false;
     for(const store of this.stores(person))if((store.items[kind]??0)>0) {
       this.setAction(person,'move');
       if(this.assign(person,'withdraw',store.id,store)){this.jobs.get(person.id)!.item=kind;return true;}
@@ -139,6 +142,7 @@ export class Settlement {
     item.quantity--;this.dropItems(person,[{kind,quantity:1}],person.id);this.clean(person);
   }
   setAction(person: Settler, action: WorkAction) {
+    if(isCarrier(person))action='carry';
     if(action==='hunt')action='move';
     leaveTower(person);
     this.groundTargets.delete(person.id);
@@ -242,6 +246,41 @@ export class Settlement {
   private updateLivestock(dt:number){
     for(const building of this.buildings)if(building.kind==='stable'&&building.progress>=1)this.corralSimulation(building).update(dt);
   }
+  private trainingCandidate(building:Building){
+    return building.animals?.find(animal=>animal.kind==='donkey'&&animal.health>0&&animal.age>=juvenileAge('donkey')&&animal.pregnancy==null);
+  }
+  canTrainDonkey(id:string){
+    const building=this.buildings.find(b=>b.id===id);
+    return !!building&&building.kind==='stable'&&building.progress>=1&&!building.donkeyTraining&&!!this.trainingCandidate(building);
+  }
+  trainDonkey(id:string){
+    if(!this.canTrainDonkey(id))return false;
+    const building=this.buildings.find(b=>b.id===id)!;
+    building.donkeyTraining={animalId:this.trainingCandidate(building)!.id,remaining:DONKEY_TRAINING_TIME};
+    return true;
+  }
+  private updateDonkeyTraining(dt:number){
+    for(const building of this.buildings){
+      const job=building.donkeyTraining;if(!job)continue;
+      const animal=building.animals?.find(a=>a.id===job.animalId&&a.kind==='donkey'&&a.health>0);
+      if(!animal){building.donkeyTraining=undefined;continue;}
+      job.remaining=Math.max(0,job.remaining-Math.max(0,dt));if(job.remaining>0)continue;
+      const entrance={x:building.x+1,y:building.y+2},spots:Cell[]=[];
+      for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++)spots.push({x:entrance.x+dx,y:entrance.y+dy});
+      spots.sort((a,b)=>Math.hypot(a.x-entrance.x,a.y-entrance.y)-Math.hypot(b.x-entrance.x,b.y-entrance.y));
+      const spot=spots.find(cell=>walkable(this.world,this.blocked,cell,1.4)&&!this.people.some(p=>Math.hypot(p.x-cell.x,p.y-cell.y)<.8)&&!this.world.objects.some(o=>Math.hypot(o.x-cell.x,o.y-cell.y)<.8));
+      if(!spot)continue;
+      const serial=++this.carrierSerial;
+      this.people.push({kind:'donkey-carrier',id:`donkey-carrier-${serial}`,name:serial===1?'Oslík nosič':`Oslík nosič ${serial}`,description:'Vytrvalý pomocník s brašnami. Sám nosí předměty, nepotřebuje jíst ani pít. Pozor na šelmy!',appearance:'donkey',color:0x96948a,size:1.4,...spot,spawn:{...spot},health:Math.min(75,animal.health),inventory:[],equipment:[],path:[],action:'carry'});
+      building.animals=building.animals!.filter(a=>a.id!==animal.id);building.donkeyTraining=undefined;
+    }
+  }
+  removeCarrier(id:string){
+    const index=this.people.findIndex(p=>p.id===id&&isCarrier(p));if(index<0)return false;
+    const person=this.people[index];this.dropItems(person,person.inventory,person.id);person.inventory=[];
+    this.jobs.delete(id);this.nextScan.delete(id);this.resourceTargets.delete(id);this.harvestPiles.delete(id);this.groundTargets.delete(id);this.buildingTargets.delete(id);
+    this.people.splice(index,1);return true;
+  }
   private approach(person: Settler, target: Cell) {
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
@@ -261,12 +300,13 @@ export class Settlement {
     return true;
   }
   assign(person: Settler, kind: Job['kind'], target: string, position: Cell) {
+    if(isCarrier(person)&&!['loot','withdraw','supply','deposit'].includes(kind))return false;
     if(kind==='build'&&!person.inventory.some(i=>i.kind==='hammer'&&i.quantity>0)) return false;
     if (person.health <= 0 || !this.approach(person, position)) return false;
     person.sheltered = undefined; this.jobs.set(person.id, { kind, target, progress: 0 }); return true;
   }
   enter(person: Settler, building: Building) {
-    if(person.tower===building.id||person.health<=0||building.progress<1)return false;
+    if(isCarrier(person)||person.tower===building.id||person.health<=0||building.progress<1)return false;
     if(building.kind!=='house'&&building.kind!=='tower')return false;
     if(building.kind==='tower'&&!hasBow(person))return false;
     const occupied=this.people.filter(p=>p.sheltered===building.id||p.tower===building.id||(this.jobs.get(p.id)?.kind==='shelter'&&this.jobs.get(p.id)?.target===building.id)).length;
@@ -274,6 +314,7 @@ export class Settlement {
     this.setAction(person,'move');return this.assign(person,'shelter',building.id,building);
   }
   target(person: Settler, object: WorldObject) {
+    if(isCarrier(person))return false;
     const action = person.action ?? 'move';
     if (!matches(action, object)) return false;
     this.setAction(person,action);
@@ -363,8 +404,10 @@ export class Settlement {
   update(dt: number, advanceAnimals = true) {
     this.clock+=dt;
     this.updateProduction(dt);
+    this.updateDonkeyTraining(dt);
     if(advanceAnimals)this.updateLivestock(dt);
-    for(const person of this.people) {
+    for(const person of [...this.people]) {
+      if(isCarrier(person)&&person.health<=0){this.removeCarrier(person.id);continue;}
       this.enforceCapacity(person);
       if(person.health<=0) {this.jobs.delete(person.id);this.resourceTargets.delete(person.id);continue;}
       if(person.tower){person.workStatus='Hlídá ze strážní věže';continue;}
@@ -456,6 +499,7 @@ export class Settlement {
   }
   private choose(person:Settler) {
     person.workStatus=undefined;
+    if(isCarrier(person))person.action='carry';
     const action=person.action??'move';
     if(action==='move'&&person.inventory.every(i=>isEquipment(i.kind)))return;
     let effective:WorkAction=action;
@@ -469,7 +513,7 @@ export class Settlement {
     }
     const required=toolFor(effective);
     if((action==='carry'||action==='auto')&&this.feedFactory(person))return;
-    if(action==='carry'&&this.returnTools(person))return;
+    if(action==='carry'&&!isCarrier(person)&&this.returnTools(person))return;
     for(const site of this.sites(person).filter(b=>this.needsCargo(b,person)))if(this.assign(person,'supply',site.id,site)) {person.workStatus='Nese materiál na stavbu';return;}
     if(action!=='carry'&&this.returnTools(person,required))return;
     const cargo=person.inventory.filter(i=>i.kind!==required);

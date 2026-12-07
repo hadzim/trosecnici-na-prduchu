@@ -5,7 +5,7 @@ import type { WorldObject } from './world';
 import type { WildlifeAgent } from './wildlife';
 
 type V = [number, number, number];
-type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'horse' | 'donkey' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
+type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'horse' | 'donkey' | 'donkey-carrier' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
 type Pose = 'idle' | 'walk' | 'run' | 'rest';
 interface Face { points: V[]; color: string; depth: number }
 export interface AnimalVisual {
@@ -13,7 +13,7 @@ export interface AnimalVisual {
 }
 const WIDTH = 144, HEIGHT = 152, GROUND = 123;
 export const ANIMAL_GROUND_OFFSET=HEIGHT-GROUND;
-const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'hare', 'horse', 'donkey', 'wolf', 'bear', 'tiger', 'jaguar'];
+const STYLES: Style[] = ['sheep', 'sheep-male', 'deer', 'deer-female', 'boar', 'hare', 'horse', 'donkey', 'donkey-carrier', 'wolf', 'bear', 'tiger', 'jaguar'];
 const POSES: [Pose, number][] = [['idle', 1], ['walk', 6], ['run', 6], ['rest', 5]];
 // Reflection pairs three of the eight compass directions.
 const DIRECTIONS = [0, 1, 3, 4, 5];
@@ -126,6 +126,15 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   B([0, 0, 0], [a.length, a.width, a.height]);
   B([-a.length * .27, 0, .6], [a.length * .42, a.width * .98, a.height * .95], a.fur, .55);
   B([a.length * .29, 0, 1], [a.length * .35, a.width * .96, a.height * 1.06], a.fur, .45);
+  if(style==='donkey-carrier'){
+    B([-2,0,a.height/2+2],[25,a.width+3,4],0x738a65,.2);
+    for(const side of [-1,1]){
+      B([-2,side*(a.width/2+5),0],[23,11,19],0x8e613b,.25);
+      B([-2,side*(a.width/2+5),10],[25,12,4],0xb18352,.3);
+      B([-2,side*(a.width/2+10.7),2],[3,1.5,17],0x5d4532,.1);
+      B([-2,side*(a.width/2+11.6),4],[6,1.5,5],0xd4b36e,.1);
+    }
+  }
   if (!bear && !boar) B([3, 0, -a.height * .34], [a.length * .65, a.width * .9, a.height * .32], a.pale, .4);
   const tailStart: V = [-a.length / 2, 0, z + a.height * .2], wag = moving ? Math.sin(phase) * 2 : 0;
   if(equine){
@@ -202,7 +211,7 @@ export function animalStyle(object: WorldObject): Style {
   return object.kind as Style;
 }
 
-export function advanceAnimalVisual(agent: WildlifeAgent, previous: AnimalVisual | undefined, dt: number): AnimalVisual {
+export function advanceAnimalVisual(agent: Pick<WildlifeAgent,'object'|'state'>, previous: AnimalVisual | undefined, dt: number): AnimalVisual {
   const { object } = agent, sleep = agent.state === 'sleeping';
   const visual = previous ?? { x: object.x, y: object.y, heading: 0, phase: 0, rest: sleep ? 1 : 0, pose: 'idle', frame: 0 };
   const dx = object.x - visual.x, dy = object.y - visual.y, distance = Math.hypot(dx, dy);
@@ -219,9 +228,19 @@ export function advanceAnimalVisual(agent: WildlifeAgent, previous: AnimalVisual
   return visual;
 }
 
-export function animalTexture(object: WorldObject, visual?: AnimalVisual) {
+function textureFor(style:Style, visual?:AnimalVisual){
   const heading = visual?.heading ?? 0;
-  return { key: `animal-${animalStyle(object)}`, frame: `${DRAW_DIRECTION[heading]}-${visual?.pose ?? 'idle'}-${visual?.frame ?? 0}`, flip: MIRROR[heading] };
+  return { key: `animal-${style}`, frame: `${DRAW_DIRECTION[heading]}-${visual?.pose ?? 'idle'}-${visual?.frame ?? 0}`, flip: MIRROR[heading] };
+}
+
+export const animalTexture=(object:WorldObject,visual?:AnimalVisual)=>textureFor(animalStyle(object),visual);
+export const carrierTexture=(visual?:AnimalVisual)=>textureFor('donkey-carrier',visual);
+/** Pannier lids projected with the same heading and mirroring as the body. */
+export function carrierCargoOffset(index:number,visual?:AnimalVisual){
+  const heading=visual?.heading??0,angle=DRAW_DIRECTION[heading]*Math.PI/4,a=ANATOMY.donkey;
+  const side=(index?1:-1)*(a.width/2+5),x=-2*Math.cos(angle)-side*Math.sin(angle),y=-2*Math.sin(angle)+side*Math.cos(angle);
+  const bob=visual?.pose==='walk'?Math.cos(visual.frame/6*Math.PI*4)*.7:0;
+  return{x:(x-y)*.9*(MIRROR[heading]?-1:1),y:(x+y)*.45-a.leg-a.height/2-10-bob-ANIMAL_GROUND_OFFSET};
 }
 
 export function createAnimalTextures(scene: Phaser.Scene) {

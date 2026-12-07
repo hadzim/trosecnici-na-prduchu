@@ -13,7 +13,7 @@ export class CorralSimulation {
   constructor(private building:Building,seed:number){
     this.world={seed,tiles:[],objects:[],tileAt:(x,y)=>this.tiles.get(`${x},${y}`)};
     this.refresh();
-    this.simulation=new WildlifeSimulation(this.world,[],new Set(),undefined,{immigration:false,capacity:()=>corralCapacity(this.building),idPrefix:`${building.id}-young`});
+    this.simulation=new WildlifeSimulation(this.world,[],new Set(),undefined,{immigration:false,capacity:()=>corralCapacity(this.building),idPrefix:`${building.id}-young`,canBreed:object=>this.building.donkeyTraining?.animalId!==object.id});
   }
   private refresh(){
     const signature=(this.building.corral??[]).map(c=>`${c.x},${c.y}`).join(';');
