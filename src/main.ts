@@ -128,7 +128,7 @@ function renderPeopleList(people: Settler[]) {
     row.querySelector('strong')!.textContent=person.name;
     row.querySelector('.people-health')!.textContent=health;
     row.querySelector('.people-activity')!.textContent=activity;
-    row.dataset.health=person.health<=35?'low':person.health<=70?'medium':'high';
+    row.dataset.health=person.health<=actorMaxHealth(person)*.35?'low':person.health<=actorMaxHealth(person)*.7?'medium':'high';
     const carried=person.inventory.filter(item=>item.quantity>0);
     const cargoLabel=carried.map(item=>`${ITEMS[item.kind]??item.kind} ×${item.quantity}`).join(', ')||(isCarrier(person)?'prázdné brašny':'prázdné ruce');
     const cargoStamp=JSON.stringify(carried);
@@ -418,6 +418,9 @@ function renderPeople(people: Settler[], selected: string | null) {
   $('#person-state').textContent = personActivity(person);
   $('#person-health').textContent = `Zdraví ${Math.round(person.health)} / ${actorMaxHealth(person)}`;
   (document.querySelector('#health-meter') as HTMLMeterElement).max=actorMaxHealth(person);
+  (document.querySelector('#health-meter') as HTMLMeterElement).low=actorMaxHealth(person)*.35;
+  (document.querySelector('#health-meter') as HTMLMeterElement).high=actorMaxHealth(person)*.7;
+  (document.querySelector('#health-meter') as HTMLMeterElement).optimum=actorMaxHealth(person);
   (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
   $('#person-protection').textContent = person.tower ? 'Na strážní věži' : person.sheltered ? 'V bezpečí uvnitř domu' : person.health <= 0 ? 'Za chvíli bude opět u lodi.' : inTowerZone(person,towerZones(scene.settlement.buildings,people)) ? 'Pod ochranou strážní věže' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;

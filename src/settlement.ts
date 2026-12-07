@@ -9,7 +9,7 @@ import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
-import { findPath, walkable, buildable, isCarrier, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
+import { findPath, walkable, buildable, isCarrier, actorMaxHealth, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import { animalTraits as rawAnimalTraits, canTame } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
 import { bodySize } from './body-size';
@@ -255,13 +255,16 @@ export class Settlement {
   equip(person:Settler,kind:string) {
     if(isCarrier(person)||kind!=='armor'||(person.equipment??[]).length)return false;
     const item=person.inventory.find(i=>i.kind===kind&&i.quantity>0);if(!item)return false;
-    item.quantity--;person.equipment=[{kind,quantity:1}];this.clean(person);return true;
+    const oldMax=actorMaxHealth(person);
+    item.quantity--;person.equipment=[{kind,quantity:1}];this.clean(person);
+    person.health=Math.max(0,Math.min(actorMaxHealth(person),person.health*actorMaxHealth(person)/oldMax));return true;
   }
   unequip(person:Settler,kind:string) {
     if(isCarrier(person))return false;
     const items=person.equipment??[],index=items.findIndex(i=>i.kind===kind);if(index<0)return false;
+    const oldMax=actorMaxHealth(person);
     if(this.add(person,kind,1)===0)this.dropItems(person,[{kind,quantity:1}],person.id);
-    items.splice(index,1);return true;
+    items.splice(index,1);person.health=Math.max(0,Math.min(actorMaxHealth(person),person.health*actorMaxHealth(person)/oldMax));return true;
   }
   takeEquipment(person:Settler,kind:string) {
     if(isCarrier(person)||!isEquipment(kind)||this.free(person)<1)return false;

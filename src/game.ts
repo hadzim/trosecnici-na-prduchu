@@ -841,7 +841,7 @@ export class IslandScene extends Phaser.Scene {
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
       else if (person.health < maxHealth || this.selectedPerson?.id === person.id) {
         this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(sprite.x - 19, pos.y - rise + 6 + sink + towerLift, 38, 5);
-        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - rise + 7 + sink + towerLift, 36 * person.health / maxHealth, 3);
+        this.healthBars.fillStyle(person.health < maxHealth*.35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - rise + 7 + sink + towerLift, 36 * person.health / maxHealth, 3);
       }
     }
     for(const tree of this.world.objects)if(tree.category==='trees') {

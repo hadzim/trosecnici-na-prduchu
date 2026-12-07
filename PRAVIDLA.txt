@@ -205,6 +205,12 @@ Kapacita se počítá po kusech, nikoli po druzích zboží.
 Sekera a jedna kláda tedy vyčerpají obě místa.
 Na těle je samostatné místo pro brnění; toto místo nezabírá ruce.
 Meče, štíty a brnění jsou skutečné předměty, ne pouze vzhled postav.
+Oblečené brnění zpomaluje chůzi na polovinu, ale zvyšuje maximum
+zdraví ze 100 na 300. Brnění pouze nesené v rukou tento účinek nemá.
+Při oblékání a sundávání zůstává zachované procento zdraví:
+50/100 se změní na 150/300 a po sundání opět na 50/100.
+Zpomalení se násobí se zpomalením vody, takže obrněný člověk jde
+v mělké vodě čtvrtinovou rychlostí oproti neobrněnému na souši.
 Jáchymovy šavle se zobrazují na zádech, aby mohl držet pracovní nástroj.
 
 Každý volný kus má být vidět: v rukou či brašnách, na zemi nebo
@@ -396,6 +402,8 @@ se nevybarvují a v překryvech nejsou vnitřní dělicí čáry.
 Obvod území skutečně chráněného obsazenými věžemi je trvale označen
 oranžovou linkou. Náhled nové věže sám ochranu před šelmami nezapíná.
 
-Člověk začíná se zdravím 100. Po smrti se obnoví u lodi; věci z rukou
+Člověk bez brnění začíná se zdravím 100, Kryštof a Štěpa v počátečním
+brnění mají 300/300. Po smrti se člověk obnoví u lodi bez brnění
+se zdravím 100; věci z rukou
 i z těla zůstávají na místě úmrtí a musí se fyzicky vyzvednout.
 Oslík nosič se tímto způsobem neobnovuje.
