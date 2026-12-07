@@ -1,63 +1,8 @@
 import Phaser from 'phaser';
+import { BuildingMesh as Shelter, type V } from './isometric-building-art';
 
-type V = [number, number, number];
-interface Face { points: V[]; color: number[] }
-const add=(a:V,b:V)=>a.map((v,i)=>v+b[i]) as V;
-const sub=(a:V,b:V)=>a.map((v,i)=>v-b[i]) as V;
-const dot=(a:V,b:V)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const unit=(v:V):V=>{const length=Math.hypot(...v);return v.map(n=>n/length) as V;};
 const WIDTH=320,HEIGHT=256,RESOLUTION=2;
 const WOOD=0xa3794d,LIGHT=0xc8a373,DARK=0x6f523a,STONE=0xbbb69c;
-
-/** Fixed isometric projection matching the island. Meshes are baked only once
- * per construction stage; a depth buffer keeps beams behind the roof. */
-class Shelter {
-  faces:Face[]=[];
-  face(points:V[],color:number,normal?:V) {
-    const n=normal??unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
-    if(dot(n,[1,1,5/6])<=.001)return;
-    const light=.82+dot(n,[-.28,.45,.95])*.27;
-    this.faces.push({points,color:[16,8,0].map(shift=>Math.round(Math.min(255,((color>>shift)&255)*light)))});
-  }
-  box(x:number,y:number,z:number,w:number,d:number,h:number,color:number) {
-    const X=x+w,Y=y+d,Z=z+h;
-    this.face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],color,[0,0,1]);
-    this.face([[X,y,z],[X,Y,z],[X,Y,Z],[X,y,Z]],color,[1,0,0]);
-    this.face([[X,Y,z],[x,Y,z],[x,Y,Z],[X,Y,Z]],color,[0,1,0]);
-  }
-  beam(a:V,b:V,width:number,color:number) {
-    const axis=unit(sub(b,a)),u=unit(cross(axis,Math.abs(axis[2])>.9?[0,1,0]:[0,0,1])).map(v=>v*width/2) as V,v=cross(axis,u);
-    const ring=(p:V)=>[add(add(p,u),v),add(sub(p,u),v),sub(sub(p,u),v),sub(add(p,u),v)];
-    const A=ring(a),B=ring(b),center=add(a,sub(b,a).map(v=>v/2) as V);
-    const face=(points:V[])=>{
-      let n=unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
-      const q=points[0].map((_,i)=>points.reduce((s,p)=>s+p[i],0)/points.length) as V;
-      if(dot(n,sub(q,center))<0)n=n.map(v=>-v) as V;
-      this.face(points,color,n);
-    };
-    for(let i=0;i<4;i++){const j=(i+1)%4;face([A[i],A[j],B[j],B[i]]);}face(A);face(B);
-  }
-  bake(context:CanvasRenderingContext2D) {
-    const width=WIDTH*RESOLUTION,height=HEIGHT*RESOLUTION,data=context.createImageData(width,height),depth=new Float32Array(width*height).fill(-Infinity);
-    type P={x:number;y:number;z:number};
-    const edge=(a:P,b:P,x:number,y:number)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);
-    for(const face of this.faces) {
-      const points=face.points.map(p=>({x:(WIDTH/2-20+(p[0]-p[1])*40)*RESOLUTION,y:(192-70+(p[0]+p[1])*20-p[2]*48)*RESOLUTION,z:dot(p,[1,1,5/6])}));
-      for(let k=1;k<points.length-1;k++) {
-        const a=points[0],b=points[k],c=points[k+1],area=edge(a,b,c.x,c.y);if(Math.abs(area)<.00001)continue;
-        const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(width-1,Math.ceil(Math.max(a.x,b.x,c.x))),y0=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y))),y1=Math.min(height-1,Math.ceil(Math.max(a.y,b.y,c.y)));
-        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++) {
-          const A=edge(b,c,x+.5,y+.5)/area,B=edge(c,a,x+.5,y+.5)/area,C=1-A-B;if(A<-.00001||B<-.00001||C<-.00001)continue;
-          const z=A*a.z+B*b.z+C*c.z,index=y*width+x;if(z<depth[index]-.000001)continue;
-          depth[index]=z;const i=index*4;
-          data.data[i]=face.color[0];data.data[i+1]=face.color[1];data.data[i+2]=face.color[2];data.data[i+3]=255;
-        }
-      }
-    }
-    context.putImageData(data,0,0);
-  }
-}
 
 function hay(s:Shelter,x:number,y:number,z:number,w=.6,d=.5) {
   s.box(x,y,z,w,d,.3,0xc7a252);s.box(x+.025,y+.025,z+.3,w-.05,d-.05,.04,0xe1c16d);
@@ -123,7 +68,7 @@ export function drawStableShelter(g:Phaser.GameObjects.Graphics,progress:number)
   const stage=Math.max(1,Math.min(6,Math.ceil(progress*6))),key=`stable-shelter-wood-${stage}`;
   if(!g.scene.textures.exists(key)) {
     const texture=g.scene.textures.createCanvas(key,WIDTH*RESOLUTION,HEIGHT*RESOLUTION)!;
-    shelter(stage).bake(texture.context);texture.refresh();
+    shelter(stage).bake(texture.context,{width:WIDTH,height:HEIGHT,resolution:RESOLUTION,originX:WIDTH/2-20,originY:192-70});texture.refresh();
   }
   if(!image) {
     image=g.scene.add.image(g.x,g.y,key).setOrigin(.5,.75);images.set(g,image);

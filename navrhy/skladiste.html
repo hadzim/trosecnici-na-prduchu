@@ -8,8 +8,8 @@
 </style>
 <main>
   <div class="eyebrow">OSTROV PRDUCH · VÝBĚR SKLADIŠTĚ</div>
-  <h1>Kam uložíme zásoby?</h1>
-  <p class="intro">Tři návrhy ve stylu nové stáje. Stejný půdorys 3 × 3 políčka, tři různé siluety. Pusť stavění a porovnej, jak ze základů postupně vyrůstají stěny, trámy a střechy.</p>
+  <h1>Vybrané skladiště B: kamenná sýpka</h1>
+  <p class="intro">Vybraná varianta B má světlé kamenné zdivo, velká dubová vrata a dřevěnou valbovou střechu. Pusť stavění a sleduj růst budovy ze základů. Návrhy A a C zůstávají pro porovnání.</p>
   <nav aria-label="Zobrazení návrhů">
     <button data-view="all" aria-pressed="true">Všechny vedle sebe</button><button data-view="a" aria-pressed="false">A · Dřevěný sklad</button><button data-view="b" aria-pressed="false">B · Kamenná sýpka</button><button data-view="c" aria-pressed="false">C · Překladiště</button>
   </nav>
@@ -290,6 +290,6 @@ document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>{
 });
 function animate(now){if(playing){const dt=Math.min(.15,(now-previous)/1000);progress=Math.min(1,progress+dt/12);if(progress>=1)playing=false;update()}previous=now;requestAnimationFrame(animate)}
 document.addEventListener('visibilitychange',()=>{previous=performance.now()});
-update();requestAnimationFrame(animate);
+update();document.querySelector('[data-view=b]').click();requestAnimationFrame(animate);
 </script>
 </html>

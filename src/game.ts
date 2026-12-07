@@ -1,6 +1,7 @@
 import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
+import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { advanceAnimalVisual, animalTexture, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, personTexture, drawHouse, drawTower, drawFoundation } from './art';
 import { createSettlers, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite } from './settlers';
@@ -347,7 +348,7 @@ export class IslandScene extends Phaser.Scene {
         const tile=toTile(point.x,point.y);
         return (tile.x>=b.x&&tile.x<b.x+size&&tile.y>=b.y&&tile.y<b.y+size)||!!this.buildingLabels.get(b.id)?.getBounds().contains(point.x,point.y);
       }
-      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
+      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
     });
   }
   private commandAt(x:number,y:number) {
@@ -820,30 +821,13 @@ export class IslandScene extends Phaser.Scene {
       g.setScale(size).setDepth(p.y+(size-1)*20);
       const stages=Math.ceil(b.progress*6);
       const top=b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
-      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-top-12);
+      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):top)-12);
       g.clear();
       if(b.progress<1)drawFoundation(g,size);
+      if(b.kind==='warehouse'){drawWarehouse(g,b.progress);continue;}
       if(b.progress<=0)continue;
       if(b.kind==='tower') { drawTower(g,b.progress);continue; }
       if(b.kind==='house') drawHouse(g,b.progress);
-      else {
-        if (b.progress > 0) {
-          const height=48*Math.max(.1,b.progress);
-          brick(g,0,-height,64,32,height,0xf0dfb8,0xc3ac7f,0xe1c897);
-        }
-        if (b.progress >= 1) {
-          poly(g,[-18,-87,0,-66,36,-48,18,-69],0xb38a5b);
-          poly(g,[-36,-48,0,-30,18,-69,-18,-87],0x81613e);
-          poly(g,[0,-30,36,-48,18,-69],0xe9d5a9);
-          g.lineStyle(2,0xd0a778);g.lineBetween(-18,-87,18,-69);g.lineBetween(-36,-48,0,-30);
-          poly(g,[9,10,23,3,23,-26,9,-19],0x72583b);
-          g.fillStyle(0xe4c373);g.fillCircle(19,-6,1.5);
-          brick(g,-17,2,23,13,16,0xd4ac70,0xa37e49,0x89673f,true);brick(g,-5,-9,16,10,11,0xe0bc80,0xb28e55,0x977446);
-          // Studs and visible courses keep the warehouse in the same toy construction style.
-          for(const [x,y] of [[-21,-52],[-9,-46],[3,-56],[12,-72]]) {g.fillStyle(0xc39c68);g.fillEllipse(x,y,7,4);g.lineStyle(.7,0xffffff,.35);g.strokeEllipse(x,y-1,7,4);}
-          g.lineStyle(1,0x9b835b,.45);for(const y of [-7,-23]){g.lineBetween(-32,y-16,0,y);g.lineBetween(0,y,32,y-16);}
-        }
-      }
 
     }
     this.syncGroundItems();
