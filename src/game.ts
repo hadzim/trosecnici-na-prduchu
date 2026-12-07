@@ -1,3 +1,4 @@
+import {corralFenceEdges,wateringCells} from './corral-layout';
 import { canTame } from './animal-rules';
 import { GameCalendar, formatDuration } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
@@ -91,6 +92,11 @@ export class IslandScene extends Phaser.Scene {
   private heartBubbles=new Map<string,Phaser.GameObjects.Container>();
   private sleepBubbles=new Map<string,Phaser.GameObjects.Container>();
   private animalVisuals=new Map<string,AnimalVisual>();
+  private stableGround=new Map<string,Phaser.GameObjects.Graphics>();
+  private stableFences=new Map<string,Phaser.GameObjects.Graphics[]>();
+  private stableSignatures=new Map<string,string>();
+  private stableBubbles=new Map<string,Phaser.GameObjects.Text>();
+  private stableVisuals=new Map<string,AnimalVisual>();
   private stableAnimals=new Map<string,Phaser.GameObjects.Image>();
   private lastWarning = -10000;
   private healthBars!: Phaser.GameObjects.Graphics;
@@ -155,7 +161,10 @@ export class IslandScene extends Phaser.Scene {
     this.startPlacement(null);
     for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
     for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
-    this.animalVisuals.clear();
+    this.animalVisuals.clear();this.stableVisuals.clear();
+    for(const text of this.stableBubbles.values())text.destroy();this.stableBubbles.clear();
+    for(const g of this.stableGround.values())g.destroy();this.stableGround.clear();
+    for(const list of this.stableFences.values())for(const g of list)g.destroy();this.stableFences.clear();this.stableSignatures.clear();
     for(const sprite of this.stableAnimals.values())sprite.destroy();this.stableAnimals.clear();
     for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
     for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
@@ -763,6 +772,7 @@ export class IslandScene extends Phaser.Scene {
     const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();
     this.settlement.update(dt,!this.motionPaused);
+    this.syncStableAnimals(this.motionPaused?0:dt);
     if(this.settlement.released.length) {
       for(const animal of this.settlement.released.splice(0)) {this.world.objects.push(animal);this.wildlife.adopt(animal);}
       this.syncWildlifeArt();this.hooks.population();
@@ -913,7 +923,8 @@ export class IslandScene extends Phaser.Scene {
   private drawSettlement() {
     const live=new Set(this.settlement.buildings.map(b=>b.id));
     for(const [id,art] of this.buildingArt)if(!live.has(id)) {
-      art.destroy();this.buildingArt.delete(id);this.buildingLabels.get(id)?.destroy();this.buildingLabels.delete(id);
+      art.destroy();this.stableGround.get(id)?.destroy();this.stableGround.delete(id);
+      for(const fence of this.stableFences.get(id)??[])fence.destroy();this.stableFences.delete(id);this.stableSignatures.delete(id);this.buildingArt.delete(id);this.buildingLabels.get(id)?.destroy();this.buildingLabels.delete(id);
     }
     for (const b of this.settlement.buildings) {
       const stable=b.kind==='stable',size=FOOTPRINTS[b.kind];
@@ -938,53 +949,53 @@ export class IslandScene extends Phaser.Scene {
     this.syncStableAnimals();
   }
   private drawStable(g:Phaser.GameObjects.Graphics,b:Building) {
-    const anchor={x:b.x+1.5,y:b.y+1};
-    const local=(cell:Cell)=>({x:((cell.x-anchor.x)-(cell.y-anchor.y))*40,y:((cell.x-anchor.x)+(cell.y-anchor.y))*20});
-    for(const cell of [...stableBase(b.x,b.y),...(b.corral??[])]) {
-      const q=local(cell);
-      poly(g,[q.x,q.y-20,q.x+40,q.y,q.x,q.y+20,q.x-40,q.y],0x9a8a66,.5);
-      g.lineStyle(1,0x7e7255,.55);g.strokePoints([{x:q.x,y:q.y-20},{x:q.x+40,y:q.y},{x:q.x,y:q.y+20},{x:q.x-40,y:q.y}],true);
-    }
-    if(b.progress>=1) {
-      const corral=b.corral??[],occupied=new Set(corral.map(c=>`${c.x},${c.y}`));
-      const neighbours=[[1,0],[0,1],[-1,0],[0,-1]],posts=new Set<string>();
-      for(const cell of corral) {
-        const q=local(cell),corners=[{x:q.x,y:q.y-20},{x:q.x+40,y:q.y},{x:q.x,y:q.y+20},{x:q.x-40,y:q.y}];
-        for(let i=0;i<4;i++) {
-          const [dx,dy]=neighbours[i];if(occupied.has(`${cell.x+dx},${cell.y+dy}`))continue;
-          const a=corners[i],c=corners[(i+1)%4];
-          g.lineStyle(3,0x8a6a43);g.lineBetween(a.x,a.y-10,c.x,c.y-10);g.lineBetween(a.x,a.y-4,c.x,c.y-4);
-          for(const post of [a,c]) {
-            const key=`${post.x},${post.y}`;if(posts.has(key))continue;posts.add(key);
-            g.fillStyle(0x6f5436);g.fillRect(post.x-2,post.y-16,4,17);g.fillStyle(0xb08a55);g.fillRect(post.x-1,post.y-16,2,17);
-          }
-        }
-        g.fillStyle(0xc9a45c);g.fillEllipse(q.x,q.y-2,20,9);
-        g.fillStyle(0xe0c27c);g.fillEllipse(q.x,q.y-6,20,8);
+    const signature=`${b.progress>=1}:${b.corral?.length??0}`;
+    if(this.stableSignatures.get(b.id)!==signature){
+      this.stableSignatures.set(b.id,signature);
+      let floor=this.stableGround.get(b.id);
+      if(!floor){floor=this.add.graphics().setDepth(-9997);this.stableGround.set(b.id,floor);}
+      floor.clear();
+      const water=new Set(wateringCells(b).map(c=>`${c.x},${c.y}`));
+      for(const cell of [...stableBase(b.x,b.y),...(b.corral??[])]){
+        const p=toWorld(cell.x,cell.y),wet=b.progress>=1&&water.has(`${cell.x},${cell.y}`);
+        poly(floor,[p.x,p.y-20,p.x+40,p.y,p.x,p.y+20,p.x-40,p.y],wet?0x72b5b3:b.progress>=1?0x9ebd71:0x9a8a66,wet?1:.75);
+        if(wet){floor.lineStyle(1.5,0xc9e7d2,.7);floor.lineBetween(p.x-14,p.y-3,p.x+9,p.y-1);floor.lineBetween(p.x-3,p.y+6,p.x+17,p.y+4);}
+        else if(b.progress<1){floor.lineStyle(1,0x7e7255,.6);floor.strokePoints([{x:p.x,y:p.y-19},{x:p.x+39,y:p.y},{x:p.x,y:p.y+19},{x:p.x-39,y:p.y}],true);}
       }
+      for(const fence of this.stableFences.get(b.id)??[])fence.destroy();
+      const fences:Phaser.GameObjects.Graphics[]=[];
+      if(b.progress>=1)for(const edge of corralFenceEdges(b.corral??[])){
+        const a=toWorld(edge.a.x,edge.a.y),c=toWorld(edge.b.x,edge.b.y);
+        const fence=this.add.graphics().setDepth((a.y+c.y)/2+1);fences.push(fence);
+        fence.lineStyle(3,0x8a6a43);fence.lineBetween(a.x,a.y-15,c.x,c.y-15);fence.lineBetween(a.x,a.y-6,c.x,c.y-6);
+        for(const post of [a,c]){fence.fillStyle(0x6f5436);fence.fillRect(post.x-2,post.y-22,4,23);fence.fillStyle(0xb08a55);fence.fillRect(post.x-1,post.y-22,2,23);}
+      }
+      this.stableFences.set(b.id,fences);
     }
     drawStableShelter(g,b.progress);
   }
-  private syncStableAnimals() {
+  private syncStableAnimals(dt=0) {
     const live=new Set<string>();
-    for(const b of this.settlement.buildings) {
+    for(const b of this.settlement.buildings){
       if(b.kind!=='stable'||b.progress<1)continue;
-      const cells=b.corral??[];
-      (b.animals??[]).forEach((animal,index)=>{
-        const cell=cells[index%cells.length];if(!cell)return;
-        live.add(animal.id);
-        const p=toWorld(cell.x,cell.y);
-        const art=animalTexture({id:animal.id,kind:animal.kind,category:'animals',x:cell.x,y:cell.y,variant:animal.variant??0,sex:animal.sex,age:animal.age});
+      const corral=this.settlement.corralSimulation(b);
+      for(const agent of corral.sync()){
+        const animal=agent.object;live.add(animal.id);
+        const previous=this.stableVisuals.get(animal.id);
+        const visual=dt>0||!previous?advanceAnimalVisual(agent,previous,dt):previous;this.stableVisuals.set(animal.id,visual);
+        const p=toWorld(animal.x,animal.y),art=animalTexture(animal,visual);
         let sprite=this.stableAnimals.get(animal.id);
-        if(!sprite) {
-          sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);
-          this.stableAnimals.set(animal.id,sprite);
-        } else sprite.setTexture(art.key,art.frame);
-        const scale=.64;
-        sprite.setScale(scale).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*scale).setDepth(p.y+40).setVisible(true);
-      });
+        if(!sprite){sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);this.stableAnimals.set(animal.id,sprite);}
+        const scale=.55+.45*Math.min(1,(animal.age??juvenileAge(animal.kind))/juvenileAge(animal.kind));
+        sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*scale).setDepth(p.y+.2).setVisible(true);
+        this.wading.apply(sprite,corral.world,animal,ANIMAL_GROUND_OFFSET,6,this.simulationTime);
+        const bubbleText=agent.hearts>0?'♥':agent.sleeping>0?'Zzz':'';
+        let bubble=this.stableBubbles.get(animal.id);
+        if(bubbleText&&!bubble){bubble=this.add.text(0,0,bubbleText,{fontFamily:'Segoe UI',fontSize:'22px',color:'#f9a4ac',stroke:'#21423b',strokeThickness:3}).setOrigin(.5,1).setDepth(9993);this.stableBubbles.set(animal.id,bubble);}
+        if(bubble)bubble.setText(bubbleText).setPosition(sprite.x,sprite.y-(sprite.height-(sprite.frame.customData as {silhouetteTop:number}).silhouetteTop)*scale-5).setVisible(!!bubbleText);
+      }
     }
-    for(const [id,sprite] of this.stableAnimals)if(!live.has(id)){sprite.destroy();this.stableAnimals.delete(id);}
+    for(const [id,sprite] of this.stableAnimals)if(!live.has(id)){sprite.destroy();this.stableAnimals.delete(id);this.stableVisuals.delete(id);this.stableBubbles.get(id)?.destroy();this.stableBubbles.delete(id);}
   }
 }
 

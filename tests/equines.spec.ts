@@ -17,7 +17,7 @@ test('horse and donkey are tamed with rope, fill the stable and are released by 
   const p=structuredClone((window as any).prduch.people[0]);Object.assign(p,{x:4,y:5,path:[],inventory:[{kind:'rope',quantity:1}],action:'catch'});
   const tiles=Array.from({length:400},(_,i)=>({x:i%20,y:Math.floor(i/20),terrain:'grass',variant:0}));
   const objects:any[]=[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0},...['horse','donkey','horse'].map((kind,i)=>({id:kind+i,kind,category:'animals',x:5+i*2,y:5,variant:0,sex:i?'female':'male',age:animalJuvenileAge(kind)}))];
-  const world={seed:1,objects,tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<20&&y<20?tiles[y*20+x]:undefined},sim=new Settlement(world,[p],new Set(['1,1']),[]),b=sim.place('stable',12,3);b.progress=1;
+  const world={seed:1,objects,tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<20&&y<20?tiles[y*20+x]:undefined},sim=new Settlement(world,[p],new Set(['1,1']),[]),b=sim.place('stable',12,3);b.progress=1;sim.storages[0].items.wood=3;sim.expandCorral(b.id);
   const targeted=sim.target(p,objects[1]);for(let i=0;i<1000;i++){sim.update(.1);advanceSettler(p,.1);}
   const captured=b.animals.map((a:any)=>({id:a.id,kind:a.kind,health:a.health})),remaining=world.objects.filter((o:any)=>o.category==='animals').map((o:any)=>o.id),rope=p.inventory.some((i:any)=>i.kind==='rope');
   sim.demolish(b.id);return{targeted,captured,remaining,rope,released:sim.released.map((a:any)=>a.kind).sort()};
@@ -28,7 +28,7 @@ for(const kind of ['horse','donkey'])test(`${kind} breeds and grows in a cared-f
  const r=await page.evaluate(async(kind)=>{
   const {Settlement}=await import('/src/settlement.ts' as string),{GESTATION,JUVENILE}=await import('/src/game-time.ts' as string),{animalTraits}=await import('/src/animal-rules.ts' as string);
   const tiles=Array.from({length:400},(_,i)=>({x:i%20,y:Math.floor(i/20),terrain:'grass',variant:0})),world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<20&&y<20?tiles[y*20+x]:undefined};
-  const sim=new Settlement(world,[],new Set(['0,0']),[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=3;sim.expandCorral(b.id);
+  const sim=new Settlement(world,[],new Set(['0,0']),[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=6;sim.expandCorral(b.id);sim.expandCorral(b.id);
   b.animals=['male','female'].map((sex,i)=>({id:kind+i,kind,sex,age:JUVENILE,health:animalTraits(kind).maxHealth,hunger:0,thirst:0,fear:0,fatigue:0,pregnancy:null,breedingCooldown:0}));
   for(let i=0;i<(GESTATION+2)*10;i++)sim.update(.1);
   const baby=b.animals.find((a:any)=>a.id.includes('-young-')),youngAge=baby?.age;

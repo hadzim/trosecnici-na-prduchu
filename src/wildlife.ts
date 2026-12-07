@@ -83,7 +83,7 @@ export class WildlifeSimulation {
   private waterEdges: Cell[] = [];
   private arrivals = new Map<string, number>();
 
-  constructor(private world: World, private people: Settler[], private blocked: Set<string>,private getGuardZones:()=>TowerZone[]=()=>[]) {
+  constructor(private world: World, private people: Settler[], private blocked: Set<string>,private getGuardZones:()=>TowerZone[]=()=>[],private habitat:{immigration?:boolean;capacity?:()=>number;idPrefix?:string}={}) {
     this.random = randomFrom(world.seed ^ 0x51ed);
     this.berries = world.objects.filter(object => object.category === 'berries');
     for (const berry of this.berries) if (berry.berries === undefined) berry.berries = BERRY_MAX;
@@ -114,7 +114,9 @@ export class WildlifeSimulation {
     agent.state='wandering';
     this.agents.push(agent);
     this.populations=this.countPopulations();
+    return agent;
   }
+  refreshHabitat(){this.waterEdges=this.findWaterEdges();}
 
   update(dt: number): WildlifeEvent[] {
     this.guardZones=this.getGuardZones();
@@ -147,7 +149,7 @@ export class WildlifeSimulation {
     this.reproduce(events);
     this.collectRemovals(events);
     this.populations = this.countPopulations();
-    this.immigrate(events);
+    if(this.habitat.immigration!==false)this.immigrate(events);
     for(const agent of this.agents){const old=outside.get(agent.object);if(old&&inTowerZone(agent.object,this.guardZones)){agent.object.x=old.x;agent.object.y=old.y;agent.path=[];agent.targetId=null;agent.think=0;}}
     return events;
   }
@@ -551,7 +553,7 @@ export class WildlifeSimulation {
   private seekMate(agent: WildlifeAgent) {
     if (!this.canMate(agent)) return false;
     const object = agent.object, traits = animalTraits(object.kind);
-    if ((this.populations.get(object.kind) ?? 0) >= traits.capacity) return false;
+    if (this.habitat.capacity?this.agents.length+this.agents.filter(a=>a.pregnancy!==null).length>=this.habitat.capacity():(this.populations.get(object.kind) ?? 0) >= traits.capacity) return false;
     if (agent.state === 'seeking-mate' && agent.path.length) return true;
     const partner = this.agents.filter(other => other !== agent && other.object.kind === object.kind && other.object.sex !== object.sex && other.object.health! > 0 && this.canMate(other))
       .sort((a, b) => distance(a.object, object) - distance(b.object, object))[0];
@@ -612,7 +614,8 @@ export class WildlifeSimulation {
         continue;
       }
       if (!this.canMate(mother)) continue;
-      if ((counts.get(mother.object.kind) ?? 0) >= traits.capacity) continue;
+      if(this.habitat.capacity){if(this.agents.length+this.agents.filter(a=>a.pregnancy!==null).length>=this.habitat.capacity())continue;}
+      else if ((counts.get(mother.object.kind) ?? 0) >= traits.capacity) continue;
       const father = this.agents.find(other => other.object.sex === 'male' && other.object.kind === mother.object.kind && other.object.health! > 0 && this.canMate(other) && distance(other.object, mother.object) <= 1.6);
       if (!father) continue;
       mother.pregnancy = traits.gestation;
@@ -625,6 +628,7 @@ export class WildlifeSimulation {
   }
 
   private giveBirth(mother: WildlifeAgent, events: WildlifeEvent[]) {
+    if(this.habitat.capacity&&this.agents.length>=this.habitat.capacity())return;
     const origin = rounded(mother.object), cells: Cell[] = [];
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) cells.push({ x: origin.x + dx, y: origin.y + dy });
     cells.sort((a, b) => distance(a, mother.object) - distance(b, mother.object));
@@ -639,6 +643,7 @@ export class WildlifeSimulation {
   }
 
   private newId(prefix: string) {
+    if(this.habitat.idPrefix)prefix=`${this.habitat.idPrefix}-${prefix}`;
     let id: string;
     do { id = `${prefix}-${++this.birthSerial}`; } while (this.world.objects.some(object => object.id === id));
     return id;

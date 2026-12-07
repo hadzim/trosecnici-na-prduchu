@@ -1,4 +1,7 @@
-import { days, POSTPARTUM } from './game-time';
+import { CorralSimulation, type CorralAnimalState } from './corral-simulation';
+import { corralBlock, corralCapacity, corralCell } from './corral-layout';
+export { corralCapacity, corralCell } from './corral-layout';
+import { days } from './game-time';
 import { animalJuvenileAge as juvenileAge } from './game-time';
 import { calendarLifeCycle } from './game-time';
 const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
@@ -7,7 +10,7 @@ import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryEntrance, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
 import { findPath, walkable, buildable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
-import { animalTraits as rawAnimalTraits, canTame, type AnimalTraits } from './animal-rules';
+import { animalTraits as rawAnimalTraits, canTame } from './animal-rules';
 import type { World, WorldObject, Species } from './world';
 
 export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', catch: 'Chytit zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
@@ -19,20 +22,14 @@ export const FOOTPRINTS: Record<BuildingKind, number> = { house: 2, warehouse: 3
 export const CORRAL_COST = 3;
 export interface Livestock {
   id: string; kind: Species; sex: 'male' | 'female'; age: number; health: number; variant?: number;
+  x?:number; y?:number; motherId?:string; size?:number; state?:CorralAnimalState; hearts?:number;
   hunger?: number; thirst?: number; fear?: number; fatigue?: number;
   pregnancy?: number | null; breedingCooldown?: number;
 }
 export function stableBase(x: number, y: number): Cell[] {
   return Array.from({ length: 6 }, (_, i) => ({ x: x + i % 3, y: y + Math.floor(i / 3) }));
 }
-/** One-tile-wide serpentine corral growing east from the stable. */
-export function corralCell(x: number, y: number, index: number): Cell {
-  const column = Math.floor(index / 2), row = index % 2;
-  return { x: x + 3 + column, y: column % 2 ? y + 1 - row : y + row };
-}
-export function initialCorral(x: number, y: number): Cell[] {
-  return [corralCell(x, y, 0), corralCell(x, y, 1)];
-}
+export function initialCorral(x:number,y:number):Cell[]{return corralBlock(x,y);}
 export function footprint(kind: BuildingKind, x: number, y: number) {
   if (kind === 'stable') return [...stableBase(x, y), ...initialCorral(x, y)];
   const size = FOOTPRINTS[kind];
@@ -48,7 +45,7 @@ export function demolitionRefund(building:Building):InventoryItem[] {
   let materials:Record<string,number>;
   if(building.progress>=1) {
     materials={...COSTS[building.kind]};
-    if(building.kind==='stable')materials.wood+=Math.max(0,(building.corral?.length??2)-2)*CORRAL_COST;
+    if(building.kind==='stable')materials.wood+=Math.max(0,corralCapacity(building)-1)*CORRAL_COST;
   } else materials=building.materials;
   return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
 }
@@ -76,7 +73,7 @@ export class Settlement {
   private groundTargets = new Map<string,number>();
   private buildingTargets = new Map<string, string>();
   private buildingSerial=0;
-  private livestockSerial=0;
+  private corrals=new Map<string,CorralSimulation>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
     this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:7,items:{axe:2,pickaxe:2,hammer:2,rope:1}});
@@ -175,9 +172,10 @@ export class Settlement {
       storage.items={};
     }
     for(const [index,animal] of (building.animals??[]).entries()) {
-      const cell=building.corral?.[index]??{x:building.x,y:building.y};
-      this.released.push({id:animal.id,kind:animal.kind,category:'animals',x:cell.x,y:cell.y,variant:animal.variant??0,sex:animal.sex,age:animal.age,health:animal.health});
+      const cell=animal.x!==undefined&&animal.y!==undefined?{x:animal.x,y:animal.y}:building.corral?.[index]??{x:building.x,y:building.y};
+      this.released.push({...animal,id:animal.id,kind:animal.kind,category:'animals',x:cell.x,y:cell.y,variant:animal.variant??0,sex:animal.sex,age:animal.age,health:animal.health});
     }
+    this.corrals.delete(id);
     this.buildings=this.buildings.filter(b=>b.id!==id);
     this.storages=this.storages.filter(s=>s.id!==id);
     const cells=new Map<string,Cell>([...footprint(building.kind,building.x,building.y),...(building.corral??[])].map(cell=>[`${cell.x},${cell.y}`,cell]));
@@ -202,8 +200,7 @@ export class Settlement {
     return building.kind==='stable'&&building.corral?corralCell(building.x,building.y,building.corral.length):null;
   }
   canExpandCorral(building:Building) {
-    const next=this.corralNextCell(building);
-    return !!next&&building.progress>=1&&this.cellFree(next.x,next.y);
+    return building.kind==='stable'&&!!building.corral&&building.progress>=1&&corralBlock(building.x,building.y,building.corral.length).every(c=>this.cellFree(c.x,c.y));
   }
   expandCorral(id:string) {
     const building=this.buildings.find(b=>b.id===id);
@@ -216,14 +213,14 @@ export class Settlement {
       if(!remaining)break;
     }
     if(remaining>0)return false;
-    const next=this.corralNextCell(building)!;
-    this.blocked.add(`${next.x},${next.y}`);
-    building.corral.push(next);
+    const next=corralBlock(building.x,building.y,building.corral.length);
+    for(const cell of next)this.blocked.add(`${cell.x},${cell.y}`);
+    building.corral.push(...next);
     building.materials.wood=(building.materials.wood??0)+CORRAL_COST;
     return true;
   }
   private captureStable(person:Settler) {
-    return this.buildings.filter(b=>b.kind==='stable'&&b.progress>=1&&b.corral&&(b.animals?.length??0)<b.corral.length).sort((a,b)=>dist(person,a)-dist(person,b))[0];
+    return this.buildings.filter(b=>b.kind==='stable'&&b.progress>=1&&b.corral&&(b.animals?.length??0)+(b.animals??[]).filter(a=>a.pregnancy!=null).length<corralCapacity(b)).sort((a,b)=>dist(person,a)-dist(person,b))[0];
   }
   private capture(person:Settler, object:WorldObject) {
     const stable=this.captureStable(person);
@@ -237,57 +234,13 @@ export class Settlement {
     this.world.objects=this.world.objects.filter(o=>o.id!==object.id);
     return true;
   }
-  /** Zvířata v ohradě stárnou a stáj je krmí a napájí; šelmy na ně nemohou. */
-  private updateLivestock(dt:number) {
-    for(const stable of this.buildings) {
-      if(stable.kind!=='stable'||stable.progress<1||!stable.animals||!stable.corral)continue;
-      for(const animal of [...stable.animals]) {
-        const traits=animalTraits(animal.kind);
-        animal.variant??=0;animal.hunger??=10;animal.thirst??=10;animal.fear??=0;animal.fatigue??=0;
-        animal.breedingCooldown??=0;animal.pregnancy??=null;
-        animal.age+=dt;
-        animal.hunger=Math.min(100,animal.hunger+traits.hungerRate*dt);
-        animal.thirst=Math.min(100,animal.thirst+traits.thirstRate*dt);
-        animal.fatigue=Math.max(0,animal.fatigue-dt*2);
-        animal.fear=Math.max(0,animal.fear-dt*5);
-        animal.breedingCooldown=Math.max(0,animal.breedingCooldown-dt);
-        // Stáj doplňuje seno a vodu, takže zvířata nezůstanou hladová ani žíznivá.
-        if(animal.hunger>60)animal.hunger=35;
-        if(animal.thirst>60)animal.thirst=30;
-        if(animal.health<traits.maxHealth)animal.health=Math.min(traits.maxHealth,animal.health+dt*.15);
-        if(animal.pregnancy!==null) {
-          animal.pregnancy=Math.max(0,animal.pregnancy-dt);
-          if(animal.pregnancy<=0&&stable.animals.length<stable.corral.length)this.birthInStable(stable,animal,traits);
-        }
-      }
-      const pending=stable.animals.filter(animal=>animal.pregnancy!==null).length;
-      if(stable.animals.length+pending>=stable.corral.length)continue;
-      for(const mother of stable.animals) {
-        const pendingNow=stable.animals.filter(animal=>animal.pregnancy!==null).length;
-        if(stable.animals.length+pendingNow>=stable.corral.length)break;
-        if(mother.sex!=='female'||mother.pregnancy!==null||!this.canStableMate(mother))continue;
-        const father=stable.animals.find(animal=>animal.sex==='male'&&animal.kind===mother.kind&&this.canStableMate(animal));
-        if(!father)continue;
-        const traits=animalTraits(mother.kind);
-        mother.pregnancy=traits.gestation;
-        mother.breedingCooldown=traits.breedRecovery;father.breedingCooldown=traits.breedRecovery;
-      }
-    }
+  corralSimulation(building:Building){
+    let corral=this.corrals.get(building.id);
+    if(!corral){corral=new CorralSimulation(building,this.world.seed+building.x*71+building.y*19);this.corrals.set(building.id,corral);}
+    return corral;
   }
-  private canStableMate(animal:Livestock) {
-    const traits=animalTraits(animal.kind);
-    return animal.health>traits.maxHealth*.6&&animal.age>=traits.juvenile&&(animal.breedingCooldown??0)<=0&&
-      animal.pregnancy===null&&(animal.hunger??0)<=50&&(animal.thirst??0)<=50&&
-      (animal.fatigue??0)<=traits.endurance*.5&&(animal.fear??0)<=5;
-  }
-  private birthInStable(stable:Building,mother:Livestock,traits:AnimalTraits) {
-    mother.pregnancy=null;mother.breedingCooldown=POSTPARTUM;
-    stable.animals??=[];
-    stable.animals.push({
-      id:`${stable.id}-young-${++this.livestockSerial}`,kind:mother.kind,
-      sex:this.livestockSerial%2?'male':'female',age:0,health:traits.maxHealth,variant:mother.variant??0,
-      hunger:10,thirst:10,fear:0,fatigue:0,pregnancy:null,breedingCooldown:0,
-    });
+  private updateLivestock(dt:number){
+    for(const building of this.buildings)if(building.kind==='stable'&&building.progress>=1)this.corralSimulation(building).update(dt);
   }
   private approach(person: Settler, target: Cell) {
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);

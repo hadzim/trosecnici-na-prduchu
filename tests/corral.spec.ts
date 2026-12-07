@@ -1,0 +1,53 @@
+﻿import {test,expect} from '@playwright/test';
+test.beforeEach(async({page})=>{await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+test('stable footprint, full expansion blocks, water and perimeter match the available area',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement,footprint,demolitionRefund}=await import('/src/settlement.ts' as string),{corralCapacity,corralBlock,corralFenceEdges,wateringCells}=await import('/src/corral-layout.ts' as string);
+  const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tiles,tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},blocked=new Set(['0,0']),sim=new Settlement(world,[],blocked,[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=9;
+  const start={footprint:footprint('stable',2,2).length,area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length};
+  const next=corralBlock(2,2,4);blocked.add(`${next[3].x},${next[3].y}`);const refused=sim.expandCorral(b.id),wood=sim.stock.wood;blocked.delete(`${next[3].x},${next[3].y}`);
+  const expanded=sim.expandCorral(b.id),context=sim.corralSimulation(b);context.sync();const water=context.world.tiles.filter((t:any)=>t.terrain==='shallows');
+  const after={area:b.corral.length,capacity:corralCapacity(b),edges:corralFenceEdges(b.corral).length,blocked:next.every((c:any)=>blocked.has(`${c.x},${c.y}`)),water:water.map((t:any)=>({x:t.x,y:t.y})),grass:context.world.tiles.filter((t:any)=>t.terrain==='grass').length,refund:demolitionRefund(b)};
+  const cells=[...footprint('stable',2,2),...b.corral];sim.demolish(b.id);
+  return{start,refused,wood,expanded,after,expectedWater:wateringCells(b),cleared:cells.every((c:any)=>!blocked.has(`${c.x},${c.y}`))};
+ });
+ expect(r.start).toEqual({footprint:10,area:4,capacity:1,edges:8});expect(r.refused).toBe(false);expect(r.wood).toBe(9);expect(r.expanded).toBe(true);expect(r.after).toEqual({area:8,capacity:2,edges:12,blocked:true,water:r.expectedWater,grass:6,refund:[{kind:'wood',quantity:4},{kind:'stone',quantity:2}]});expect(r.cleared).toBe(true);
+});
+test('enclosed sheep, horses and donkeys walk, graze and drink using wild animal rules',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{animalTraits}=await import('/src/animal-rules.ts' as string),{JUVENILE}=await import('/src/game-time.ts' as string);
+  return ['sheep','horse','donkey'].map(kind=>{
+   const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},sim=new Settlement(world,[],new Set(['0,0']),[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=6;sim.expandCorral(b.id);sim.expandCorral(b.id);
+   b.animals=[{id:kind,kind,sex:'female',age:JUVENILE,health:animalTraits(kind).maxHealth,x:10,y:2,hunger:0,thirst:95,breedingCooldown:999}];
+   const context=sim.corralSimulation(b),a=context.sync()[0],states=new Set<string>(),positions=new Set<string>();let escaped=false,drank=false,grazed=false;
+   for(let i=0;i<600;i++){sim.update(.1);states.add(a.state);positions.add(`${a.object.x.toFixed(1)},${a.object.y.toFixed(1)}`);escaped||=!context.world.tileAt(Math.round(a.object.x),Math.round(a.object.y));drank||=a.state==='drinking'&&a.thirst<60;}
+   a.hunger=95;a.think=0;a.path=[];
+   for(let i=0;i<100;i++){sim.update(.1);grazed||=a.state==='grazing'&&a.hunger<80;}
+   return{kind,drank,grazed,escaped,moved:positions.size>8,worldCount:context.world.objects.length,states:[...states]};
+  });
+ });
+ for(const r of result){expect(r.drank,JSON.stringify(r)).toBe(true);expect(r.grazed).toBe(true);expect(r.escaped).toBe(false);expect(r.moved).toBe(true);expect(r.worldCount).toBe(1);}
+});
+test('predators cannot enter the enclosure even when hunting across it',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{WildlifeSimulation}=await import('/src/wildlife.ts' as string);
+  const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}] as any[],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},blocked=new Set(['0,0']),settlement=new Settlement(world,[],blocked,[]),b=settlement.place('stable',2,2);b.progress=1;settlement.storages[0].items.wood=3;settlement.expandCorral(b.id);
+  world.objects.push({id:'wolf',kind:'wolf',category:'predators',x:1,y:3,variant:0},...Array.from({length:5},(_,i)=>({id:'deer'+i,kind:'deer',category:'animals',x:11+i,y:3,variant:0})));
+  const sim=new WildlifeSimulation(world,[],blocked,undefined,{immigration:false}),wolf=sim.agents[0],cells=new Set(b.corral.map((c:any)=>`${c.x},${c.y}`));wolf.hunger=80;let entered=false,moved=false;
+  for(let i=0;i<600;i++){sim.update(.1);entered||=cells.has(`${Math.round(wolf.object.x)},${Math.round(wolf.object.y)}`);moved||=Math.hypot(wolf.object.x-1,wolf.object.y-3)>1;}
+  return{entered,moved};
+ });expect(r).toEqual({entered:false,moved:true});
+});
+
+test('all species share capacity and pregnancies reserve the final free space',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string),{corralCapacity}=await import('/src/corral-layout.ts' as string),{JUVENILE}=await import('/src/game-time.ts' as string),{animalTraits}=await import('/src/animal-rules.ts' as string);
+  const tiles=Array.from({length:600},(_,i)=>({x:i%30,y:Math.floor(i/30),terrain:'grass',variant:0})),world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<30&&y<20?tiles[y*30+x]:undefined},sim=new Settlement(world,[],new Set(['0,0']),[]),b=sim.place('stable',2,2);b.progress=1;sim.storages[0].items.wood=12;for(let i=0;i<3;i++)sim.expandCorral(b.id);
+  b.animals=['sheep','sheep','horse','horse'].map((kind,i)=>({id:kind+i,kind,sex:i%2?'female':'male',age:JUVENILE,health:animalTraits(kind).maxHealth,x:6,y:2+i%2,hunger:0,thirst:0,fear:0,fatigue:0,pregnancy:null,breedingCooldown:0}));
+  sim.update(.1);const full=b.animals.some((a:any)=>a.pregnancy!=null);sim.expandCorral(b.id);sim.update(.1);
+  const pregnant=b.animals.filter((a:any)=>a.pregnancy!=null).length,reserved=sim.captureStable({x:1,y:1})===undefined;
+  for(let i=0;i<4000;i++)sim.update(.1);
+  return{full,pregnant,reserved,count:b.animals.length,capacity:corralCapacity(b),ids:b.animals.map((a:any)=>a.id),remaining:b.animals.filter((a:any)=>a.pregnancy!=null).length};
+ });
+ expect(r.full).toBe(false);expect(r.pregnant).toBe(1);expect(r.reserved).toBe(true);expect(r.count).toBe(5);expect(r.capacity).toBe(5);expect(r.remaining).toBe(0);expect(new Set(r.ids).size).toBe(5);expect(r.ids.some((id:string)=>id.startsWith('building-0-young-'))).toBe(true);
+});
