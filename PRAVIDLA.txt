@@ -1,0 +1,381 @@
+OSTROV PRDUCH – AKTUÁLNÍ PRAVIDLA
+===============================
+
+Tento soubor zachycuje aktuální dohodnutá pravidla a poslední změny hry.
+Zejména upřesňuje ekonomiku, výrobu, skladování, stáje a ovládání.
+Hodnoty níže nahrazují starší údaje o těchto mechanikách v dokumentaci.
+
+
+1. PRIORITY EKONOMIKY
+--------------------
+
+Nejdřív se rozhoduje podle toho, kdo předmět potřebuje:
+
+  1. Stavby a rozšiřování ohrad.
+  2. Výrobny: slévárna, výrobna nástrojů a kovárna.
+  3. Umělá poptávka po zásobě ve skladech.
+
+Vyšší kategorie má přednost před nižší bez ohledu na počet kusů.
+Jeden kámen chybějící domu má tedy přednost před pěti kusy uhlí pro
+slévárnu i před dvaceti kameny požadovanými do zásoby.
+
+Uvnitř stejné kategorie má přednost předmět s vyšší poptávkou, tedy
+s vyšším součtem chybějících kusů u příslušných odběratelů.
+Při stejné poptávce rozhoduje pořadí předmětů:
+
+  1. Dřevo.
+  2. Kámen.
+  3. Nástroje: sekera, krumpáč, kladivo a lano.
+  4. Výzbroj: meč, štít, luk a brnění.
+  5. Rudy a kovy: železo, uhlí, zlato a ocel.
+
+Ostatní předměty následují za těmito skupinami. Pokud priority
+nerozhodnou, uplatní se dostupnost a vzdálenost cíle.
+
+Tato pravidla se používají při rozhodování automatiky i při nošení
+materiálu. Ručně zvolený konkrétní strom nebo hromádka zůstává
+konkrétním pokynem hráče.
+
+
+2. VZNIK A ZÁNIK POPTÁVKY
+------------------------
+
+Rozestavěná budova požaduje jen chybějící stavební materiál.
+Například dům potřebuje celkem 2 dřeva a 1 kámen. Když už má
+1 dřevo dodané, požaduje ještě 1 dřevo a 1 kámen.
+
+Po dodání dostatečného množství příslušná poptávka zanikne.
+Budova s připraveným materiálem ještě potřebuje stavitele s kladivem.
+Automatika dává dokončení takto zásobené stavby přednost před
+prací pro výrobny a před doplňováním zásob.
+
+Dokončené výrobny požadují své vstupní suroviny do kapacity
+5 kusů od každého vstupu. Poptávka existuje i bez výrobní objednávky.
+Po naplnění konkrétního vstupu zanikne; po jeho spotřebování se obnoví.
+
+Slévárna má například železo 5/5 a uhlí 0/5. Po železe už není
+poptávka, po uhlí ano. Automatika proto vybírá ložisko uhlí místo
+bližšího železa nebo zlata, pokud nepředchází požadavek stavby.
+
+Poptávka sama žádné předměty nevytváří ani nepřemisťuje.
+Suroviny musí někdo získat a fyzicky přinést.
+
+
+3. ZÁSOBY PRO BUDOUCÍ STAVĚNÍ
+---------------------------
+
+Ekonomika vytváří samostatnou nízkoprioritní poptávku po zásobě:
+
+  - 20 kusů dřeva.
+  - 20 kusů kamene.
+
+Jde o společný cíl pro běžné sklady včetně vraku, nikoli o 20 kusů
+v každém jednotlivém skladu. Vstupy odložené ve výrobnách se do této
+volné zásoby nezapočítávají.
+
+Poptává se pouze rozdíl do cílového množství. Při zásobě 16 dřev
+chybí 4 dřeva. Při dosažení 20 poptávka zanikne a po spotřebování
+části zásoby se znovu obnoví.
+
+Tato poptávka nikdy nepřebije požadavek stavby ani výrobny.
+Je to cílová zásoba, nikoli zákaz skladovat více předmětů získaných
+ruční prací nebo přinesených z jiných míst.
+
+Nejdřív se využívají už existující klády a kameny na zemi.
+Při rozhodování o další těžbě se berou v úvahu také nesené kusy
+a probíhající těžba, aby všichni nezískávali zbytečně totéž.
+Po zajištění zásob automatika přestane těžit jen kvůli jejich doplnění.
+Pokud se materiál nemá kam uložit, doplňování zásoby čeká na místo.
+
+
+4. AUTOMATIKA, TĚŽBA A NOŠENÍ
+---------------------------
+
+Automatika vybírá konkrétní potřebnou surovinu, nejen obecný režim
+„těžit nerosty“. Rozlišuje tedy uhlí, železo a zlato.
+Před novou těžbou upřednostní dostupný požadovaný materiál ze země
+nebo skladu a zajistí jeho přenos k odběrateli.
+
+Vyšší prioritu má materiál na stavby, potom doplňování výroben
+a nakonec zásoba. Předání se omezuje skutečně chybějícím množstvím;
+stavba ani vstupní zásobník výrobny se nesmí přeplnit.
+
+Při kácení se automaticky vybírají stromy v tomto pořadí:
+  - Stromy do 6 políček od běžného skladu nebo vraku.
+  - Stromy do 6 políček od jiné budovy.
+  - Ostatní stromy podle vzdálenosti od pracovníka.
+Nedostupné cíle se přeskakují. Ručně určený strom má přednost
+před automatickým výběrem. Toto pravidlo polohy stromů platí
+i tehdy, když kácení vybere automatika.
+
+Pokácený strom vytvoří na místě 5 klád. Obyčejná skála vytvoří
+3 kameny. Práce se stromem nebo obyčejnou skálou trvá 1 herní den.
+
+Skála se železem, uhlím nebo zlatem má nejvýše 10 kusů suroviny.
+Každý kus znázorňuje hranatý kousek na jejím povrchu. Jedno vytěžení
+trvá 1 herní den a získá 1 kus. Ložisko se neobnovuje; po vyčerpání
+zůstane obyčejná skála.
+
+Pracovník si pro kácení obstará sekeru, pro kámen a nerosty krumpáč
+a pro stavění kladivo. Nástroj je při práci vidět a má pracovní animaci.
+Akce „Zabít zvíře“ se nyní nenabízí.
+
+
+5. OBJEDNÁVÁNÍ VÝROBY: [−] POČET [+]
+----------------------------------
+
+U každého výrobku je uveden recept a ovládání:
+
+  [−]  počet zbývajících objednávek  [+]
+
+Plus přidá jednu objednávku. Lze klikat opakovaně i bez surovin.
+Počet zahrnuje čekající objednávky i právě vyráběný kus.
+Po dokončení jednoho kusu se počet sníží o jednu.
+
+Když jsou suroviny dostupné:
+  - Plus má světlý zelený podkres.
+  - Tooltip je „Vyrobit“.
+
+Když pro další kus suroviny chybí:
+  - Plus zůstává použitelné, má hnědý podkres.
+  - Tooltip vysvětluje „Vyrobit až to půjde. Čeká na suroviny.“
+  - Objednávka čeká. Jakmile jsou potřebné vstupy ve výrobně,
+    může se sama rozběhnout bez dalšího kliknutí.
+
+Bez objednávky se výroba sama nespouští. Automatika panáčků
+zajišťuje těžbu a nošení, nevytváří neobjednané výrobky.
+
+Výrobna vyrábí jeden kus současně. Již rozběhnutou výrobu nová
+poptávka nepřerušuje. Mezi čekajícími objednávkami, pro které už
+jsou vstupy dostupné, se upřednostňuje výrobek s vyšší poptávkou;
+při shodě rozhodne pořadí předmětů. Objednávka bez dostupných
+vstupů nemusí blokovat jinou čekající objednávku, kterou lze spustit.
+
+Minus odebere jednu nejnovější objednávku daného výrobku.
+Při počtu 0 je neaktivní. Lze zrušit i právě vyráběný poslední kus.
+Pokud už měla rušená objednávka suroviny přidělené, vrátí se
+do vstupního zásobníku výrobny. Co by přesáhlo kapacitu 5 kusů
+daného vstupu, zůstane fyzicky na zemi před vchodem.
+Zrušení čekající objednávky bez surovin žádné předměty nevytvoří.
+Hotový výrobek se minusem neruší.
+
+Vyrobené předměty se objeví jednotlivě na políčku před vchodem
+do výrobny. Nosiči je mohou odnést. Neobjeví se rovnou ve skladu.
+Menu uvádí aktuální výrobu, čekání na suroviny a souhrn fronty,
+například „3× Sekera“.
+
+
+6. VÝROBNY A RECEPTY
+-------------------
+
+Každá vstupní komodita má vlastní kapacitu 5 kusů.
+
+Slévárna:
+  Vstupy: železo, uhlí.
+  Ocel: 1 železo + 1 uhlí; výroba 1 den.
+
+Výrobna nástrojů:
+  Vstupy: dřevo, ocel.
+  Sekera: 1 dřevo + 1 ocel; výroba 1 den.
+  Krumpáč: 1 dřevo + 2 oceli; výroba 2 dny.
+  Kladivo: 1 dřevo + 1 ocel; výroba 1 den.
+  Lano: 2 dřeva; výroba 1 den.
+  Lano je zde výrobek, nikoli vstupní surovina.
+
+Kovárna:
+  Vstupy: lano, dřevo, ocel.
+  Meč: 1 dřevo + 2 oceli; výroba 2 dny.
+  Štít: 2 dřeva + 1 ocel + 1 lano; výroba 2 dny.
+  Luk: 2 dřeva + 1 lano; výroba 1 den.
+  Brnění: 3 oceli + 1 lano; výroba 2 dny.
+
+
+7. PŘEDMĚTY, SKLADY A INVENTÁŘ
+-----------------------------
+
+Vrak má kapacitu 10 kusů. Na začátku obsahuje:
+  - 2 sekery, 2 krumpáče a 2 kladiva.
+  - 2 lana.
+
+Dokončené skladiště má kapacitu 100 jednotlivých předmětů.
+Kapacita se počítá po kusech, nikoli po druzích zboží.
+
+Člověk unese v rukou nejvýše 2 kusy včetně nástrojů.
+Sekera a jedna kláda tedy vyčerpají obě místa.
+Na těle je samostatné místo pro brnění; toto místo nezabírá ruce.
+Meče, štíty a brnění jsou skutečné předměty, ne pouze vzhled postav.
+Jáchymovy šavle se zobrazují na zádech, aby mohl držet pracovní nástroj.
+
+Každý volný kus má být vidět: v rukou či brašnách, na zemi nebo
+u rozestavěné budovy. Schová se ve skladu; dodané stavební kusy
+se po dokončení spotřebují na budovu. Nošení nákladu je viditelné.
+Kliknutí na políčko s předměty zobrazí jejich obsah v levém panelu.
+
+Přehled Inventář je pod ikonou nad levým menu vedle stavění.
+Není v horní liště. Sčítá kusy v rukou a brašnách, na těle,
+ve skladech, na zemi a dodané k rozestavěným budovám.
+Zabudovaný materiál hotových staveb už nepočítá jako volné předměty.
+Tento celkový přehled je odlišný od cílové volné zásoby 20 + 20
+v běžných skladech.
+
+
+8. STAVBY A MATERIÁL
+-------------------
+
+Stavba             Půdorys                Dřevo  Kámen
+Dům                2 × 2                    2      1
+Skladiště          3 × 3                    3      2
+Strážní věž        1 × 1                    2      2
+Stáj               3 × 2 + ohrada 2 × 2      6      5
+Slévárna           3 × 3                    4      6
+Výrobna nástrojů   3 × 3                    5      4
+Kovárna            3 × 3                    4      5
+
+Staví se jen na volné trávě, nikoli na písku ani ve vodě.
+Náhled ukazuje zabraná políčka a červeně označuje překážky.
+Potvrzením vzniknou jen základy na zemi, nikoli hotová budova
+nebo rám ve vzduchu. Materiál se musí fyzicky donést.
+
+Nad parcelou se zobrazuje název a dodané/požadované dřevo a kámen
+s ikonami. Jakmile se začne stavět, nahradí je procenta dokončení.
+U hotové budovy zůstává název. Stavitel s kladivem potřebuje
+3 herní dny práce; více stavitelů může přispívat současně.
+
+Zbourat lze parcelu i hotovou budovu. Vrací se polovina stavebního
+materiálu, po druzích zaokrouhlená dolů. U parcely se vychází jen
+z již dodaného materiálu. Vrácené kusy zůstávají na zemi.
+Obsah skladu se vrací celý. U výrobních objednávek se vrací jen
+skutečně přidělené vstupy, nikoli suroviny čekajících objednávek.
+Při zbourání stáje se zvířata vrátí do divočiny.
+
+
+9. STÁJ A SPOJITÁ OHRADA
+-----------------------
+
+Základ stáje zabírá celkem 10 políček: budova 3 × 2 a ohrada 2 × 2.
+V prvním bloku ohrady jsou vedle budovy 2 políčka mělké vody
+sloužící jako napajedlo.
+
+Kapacita je plocha ohrady dělená 4. Počáteční ohrada má místo
+pro 1 zvíře; každé rozšíření o 2 × 2 přidá místo pro další zvíře.
+Budova se do plochy výběhu nezapočítává.
+
+Plot vede pouze po společném obvodu celé ohrady. Mezi jednotlivými
+bloky se nestaví vnitřní ploty ani oddělené chlívky.
+Zvířata se ve výběhu pohybují, pasou, pijí a rozmnožují podle
+stejných základních pravidel jako ve volné přírodě.
+Pro mládě musí zbývat kapacita; březost obsazuje budoucí místo.
+Šelmy do ohrady nesmějí.
+
+Rozšíření:
+  - Jeden nový blok má vždy 2 × 2 políčka a stojí 3 dřeva.
+  - Hledá se spirálovitě kolem stáje, nejprve v nejmenší spirále.
+  - Pokud to nejde jedním směrem, zkouší se opačný.
+  - Když menší spirála nenabídne vhodné místo, hledá se ve větší.
+  - Nový blok musí navazovat na existující ohradu alespoň jednou
+    celou svou stranou: dvěma sousedními hranami políček v přímce.
+  - Dotyk rohem ani napojení jen na polovinu strany nestačí.
+  - Nesmí vzniknout oddělený výběh ani se přeskočit volná mezera.
+  - Kontroluje se terén, objekty, předměty, lidé i jejich cesty.
+  - Tlačítko se zablokuje až tehdy, když není vhodný spojený blok
+    nebo chybí potřebné dřevo.
+
+Poptávka po dřevu na rozšíření:
+  - Dokončená stáj ji vytváří jen tehdy, když existuje místo pro blok.
+  - Dřevo se připravuje v běžných skladech, nikoli uvnitř stáje.
+  - Požadují se chybějící kusy do 3 dřev pro další rozšíření.
+  - U více rozšiřitelných stájí se potřeba sčítá a společná zásoba
+    dřeva se započítá pouze jednou.
+  - Dřevo už odložené jako vstup ve výrobně se na rozšíření nepoužívá.
+  - Bez místa na rozšíření stáj tuto poptávku nevytváří.
+  - Rozšíření samo neproběhne: hráč musí stisknout tlačítko.
+  - Po zaplacení rozšíření se potřeba znovu přepočítá.
+  - Stejná skladová zásoba může pokrýt i cíl 20 dřev. Nejde
+    automaticky o požadavek na dalších 3 dřeva navíc nad tuto zásobu.
+
+V menu stáje jsou tlačítka rozšíření a výcviku oslíka hned pod
+názvem budovy, před seznamem zvířat. Řádky zvířat jsou kompaktní:
+malá ikonka, název, zdraví a ikonové tlačítko vypuštění; potřeby
+jsou pod nimi.
+
+Vypuštění na svobodu:
+  - Každé zvíře má vlastní tlačítko s tooltipem „Vypustit na svobodu“.
+  - Zvíře se objeví na volném průchodném místě vedle stáje či ohrady.
+  - Uvolní kapacitu a znovu se stane volně žijícím zvířetem.
+  - Zůstává mu pohlaví, věk, zdraví, potřeby a případná březost.
+  - Vypuštění oslíka během výcviku tento výcvik zruší.
+  - Pokud vedle výběhu není vhodné místo, vypuštění se neprovede.
+
+
+10. KONĚ, OSLÍCI A OSLÍK NOSIČ
+-----------------------------
+
+Koně a oslíci žijí i volně na ostrově. Podobně jako ovce je lze
+pomocí lana ochočit a umístit do stáje s volným místem.
+
+Ve stáji lze objednat výcvik zdravého dospělého oslíka či oslice,
+pokud není březí. Výcvik trvá 3 herní dny.
+Po dokončení zvíře opustí stáj, uvolní místo a stane se oslíkem
+nosičem s brašnami. Pokud nemá kudy vyjít, dokončení počká.
+
+Oslík nosič:
+  - Umí pouze nosit předměty, jiné pracovní akce se mu nenabízejí.
+  - Uveze 2 jednotlivé kusy, i dva různé druhy zboží.
+  - Náklad je vidět u brašen a započítává se do inventáře.
+  - Nemusí jíst ani pít; má nejvýše 75 zdraví.
+  - Může být napaden šelmou. Po smrti zanechá náklad na zemi
+    a neobnoví se jako lidský trosečník.
+
+
+11. OVLÁDÁNÍ, POHYB A ZOBRAZENÍ
+------------------------------
+
+Levé tlačítko vybírá postavu, zvíře, budovu či políčko.
+Pravé kliknutí s vybraným člověkem zadává akci podle cíle:
+strom = kácet, skála = těžit, parcela = stavět, předmět = přenášet,
+volné místo = dojít tam. Potřebný nástroj si postava nejdřív obstará.
+Tažení mapy zůstává na pravém tlačítku; na mobilu se mapa posouvá
+tažením dvěma prsty.
+
+Levý panel zobrazuje právě vybranou věc, nikoli všechny objekty
+najednou. Kliknutí na dlaždici neotevírá modální okno.
+Nad panelem jsou ikony informací o mapě, stavění, inventáře a postav.
+Informace o mapě otevře také název ostrova v horní liště.
+Seznam postav ukazuje jméno, zdraví, činnost a nesené předměty;
+kliknutí na řádek vybere stejnou postavu jako kliknutí na mapě.
+
+V průchodné mělké vodě se lidé, oslíci nosiči a zvířata pohybují
+poloviční rychlostí oproti souši. Zpomalení platí i při běhu a lovu.
+Postava či zvíře ve vodě zároveň trochu klesne a část nohou se skryje.
+
+Lidé i zvířata mají statickou velikost. Stromy mají výšku kmene,
+podle které se rozhoduje o průchodu pod nimi. Malé zvíře tak může
+projít pod stromem, kam se větší pronásledovatel nevejde.
+Překrývání postav se stromy a budovami musí odpovídat izometrii.
+
+Hra má horní limit 30 FPS. Ukazatel v horní liště počítá skutečné
+snímky hry; 30 FPS je maximum, nikoli zaručená minimální rychlost.
+
+
+12. HERNÍ ČAS A BEZPEČÍ
+----------------------
+
+Jeden herní den odpovídá 15 sekundám běhu simulace.
+Týden má 7 dní, měsíc 28 dní. Datum se ukazuje například jako
+„2. měsíc, 2. týden, 3. den“. Delší odhady používají týdny a měsíce,
+například „3 měsíce“ nebo „víc než 2 týdny“.
+
+Zvířata mají samce, samice a mláďata. Při páření se objeví srdíčka;
+březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje
+základní odstup 20 dní před další březostí, ovlivněný podmínkami
+populace. Platí také požadavky na zdraví, potravu, vodu a kapacitu.
+Šelma po ulovení a sežrání kořisti odpočívá; spánek je označen Zzz.
+
+Dokončený dům ukryje 2 lidi. Strážní věž pojme 1 člověka s lukem
+a pak chrání okolí do vzdálenosti 12 políček před šelmami.
+Při umisťování a výběru věže se její dosah zvýrazňuje; obvod území
+chráněného obsazenými věžemi je trvale označen oranžovou linkou.
+
+Člověk začíná se zdravím 100. Po smrti se obnoví u lodi; věci z rukou
+i z těla zůstávají na místě úmrtí a musí se fyzicky vyzvednout.
+Oslík nosič se tímto způsobem neobnovuje.
