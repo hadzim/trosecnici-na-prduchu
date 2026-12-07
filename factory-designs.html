@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ostrov Prduch · Návrhy výrobních budov</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="preview-header">
+      <a class="back-link" href="./">← Zpátky na ostrov</a>
+      <p class="eyebrow">OSTROV PRDUCH · VÝBĚR NOVÉ PODOBY BUDOV</p>
+      <h1>Tři budovy. Devět návrhů.</h1>
+      <p class="intro">Pro každou budovu vyber jednu variantu. Všechny mají půdorys 3 × 3 a stejný pohled jako ostrov.</p>
+      <nav aria-label="Druhy budov"><a href="#smithy">Kovárna</a><a href="#foundry">Slévárna</a><a href="#toolshop">Nářaďovna</a></nav>
+      <p id="preview-state" role="status">Kreslíme náhledy…</p>
+    </header>
+    <main id="designs"></main>
+    <footer class="selection-bar">
+      <div><span class="eyebrow">TVŮJ VÝBĚR</span><p id="selection-summary">Vyber po jednom návrhu pro každou budovu.</p></div>
+      <button id="copy-selection" disabled>Zkopírovat výběr</button>
+      <span id="copy-status" role="status"></span>
+    </footer>
+    <script type="module" src="/src/factory-design-preview.ts"></script>
+  </body>
+</html>
