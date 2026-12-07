@@ -73,8 +73,13 @@ export class Settlement {
   get demand() {
     const result:Record<string,number>={};
     for(const request of this.demandRequests())result[request.kind]=(result[request.kind]??0)+request.quantity;
+    const expansion=this.corralWoodDemand;
+    if(expansion)result.wood=(result.wood??0)+expansion;
     return result;
   }
+  get corralWood(){return this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items.wood??0),0);}
+  private corralWoodRequired(){return this.buildings.filter(b=>this.canExpandCorral(b)).length*CORRAL_COST;}
+  get corralWoodDemand(){return Math.max(0,this.corralWoodRequired()-this.corralWood);}
   jobs = new Map<string, Job>();
   released: WorldObject[] = [];
   private clock = 0;
@@ -146,6 +151,12 @@ export class Settlement {
         person.workStatus=factory?'Nese suroviny do výrobny':'Nese materiál na stavbu';return true;
       }
     }
+    if(this.corralWoodDemand&&this.has(person,'wood')) {
+      for(const store of this.stores(person))if(count(store.items)<store.capacity&&this.assign(person,'deposit',store.id,store)) {
+        if(person.action==='auto'&&this.has(person,'axe'))this.jobs.get(person.id)!.tool='axe';
+        person.workStatus='Nese dřevo na rozšíření ohrady do skladu';return true;
+      }
+    }
     return false;
   }
   private fetchDemand(person:Settler,kind?:string) {
@@ -167,10 +178,16 @@ export class Settlement {
         const job=this.jobs.get(person.id)!;job.item=product;job.goal=building.id;return true;
       }
     }
+    if((!kind||kind==='wood')&&this.corralWoodDemand&&this.stores(person).some(s=>count(s.items)<s.capacity)&&this.drops.some(d=>d.items.some(i=>i.kind==='wood'&&i.quantity>0))) {
+      if(!this.free(person))return this.returnTools(person);
+      if(this.fetchGround(person,'wood'))return true;
+    }
     return false;
   }
   private availableSupply(kind:string) {
     let total=this.storages.filter(s=>!s.factory).reduce((n,s)=>n+(s.items[kind]??0),0);
+    // Expansion demand is already reduced by the wood reserved in ordinary stores.
+    if(kind==='wood')total-=Math.min(this.corralWood,this.corralWoodRequired());
     total+=this.drops.reduce((n,d)=>n+d.items.filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0),0);
     total+=this.people.filter(p=>p.health>0).reduce((n,p)=>n+p.inventory.filter(i=>i.kind===kind).reduce((n,i)=>n+i.quantity,0),0);
     for(const job of this.jobs.values())if(job.kind==='resource') {
@@ -287,9 +304,9 @@ export class Settlement {
     if(!building||!building.corral)return false;
     const next=this.nextCorralBlock(building);
     if(!next)return false;
-    if((this.stock.wood??0)<CORRAL_COST)return false;
+    if(this.corralWood<CORRAL_COST)return false;
     let remaining=CORRAL_COST;
-    for(const store of this.storages) {
+    for(const store of this.storages.filter(s=>!s.factory)) {
       const take=Math.min(store.items.wood??0,remaining);
       if(take>0){store.items.wood=(store.items.wood??0)-take;remaining-=take;}
       if(!remaining)break;
@@ -618,7 +635,7 @@ export class Settlement {
         for(const kind of kinds) {
           if(this.fetchDemand(person,kind))return;
           const task=productionAction(kind);
-          if(task&&this.availableSupply(kind)<demand[kind]&&this.world.objects.some(o=>matches(task,o)&&resourceProduct(o)===kind)) {
+          if(task&&this.canDeliver(kind)&&this.availableSupply(kind)<demand[kind]&&this.world.objects.some(o=>matches(task,o)&&resourceProduct(o)===kind)) {
             effective=task;product=kind;break;
           }
         }
