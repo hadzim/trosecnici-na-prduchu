@@ -63,6 +63,8 @@ test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',
 
 test('nové budovy se vejdou do stavebního menu i na mobilu',async({page})=>{
   await page.setViewportSize({width:390,height:667});await page.locator('#menu-toggle').click();await page.locator('#build-menu-button').click();
+  const cards=page.locator('.build-grid [data-build-kind]'),first=(await cards.nth(0).boundingBox())!,second=(await cards.nth(1).boundingBox())!,third=(await cards.nth(2).boundingBox())!;
+  expect(Math.abs(first.y-second.y)).toBeLessThan(1);expect(second.x).toBeGreaterThan(first.x+first.width);expect(third.y).toBeGreaterThan(first.y);expect(Math.abs(first.x-third.x)).toBeLessThan(1);
   await expect(page.locator('[data-build-kind=smithy]')).toBeInViewport();
   expect(await page.locator('#sidebar').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'mobile-smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});

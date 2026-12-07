@@ -67,3 +67,14 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 .production-description .production-duration{font-size:10px;color:#b9cbbf;margin-left:auto;white-space:nowrap}.production-cost{display:block;color:#b9cbbf;font-size:10px;line-height:1.35;margin-top:3px}
 .production-button{background:#d8eaaa;color:#243b2c;border:1px solid #adc387;border-radius:6px;padding:8px;font-size:11px;font-weight:600;white-space:nowrap;min-height:32px}.production-button:disabled{opacity:.4;cursor:default}
 @media(max-height:850px){.production-row{padding:4px 6px;margin:3px 0;gap:5px}.production-description .item-label{font-size:12px;line-height:17px}.production-description .game-icon{width:17px;height:17px}.production-description .production-duration,.production-cost{font-size:9px}.production-cost{margin-top:2px}.production-button{padding:6px}}
+
+.build-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#build-menu .build-grid .build-choice{min-width:0;margin:0!important;padding:7px 5px!important;gap:3px!important;align-items:center;text-align:center}
+#build-menu .build-grid .build-choice strong{display:flex;flex-direction:column;gap:3px;width:100%;font-size:12px!important;line-height:1.15}
+#build-menu .build-grid .build-name{font:inherit;min-height:28px;display:grid;place-items:center;overflow-wrap:normal}
+#build-menu .build-grid .building-icon{width:24px;height:24px}
+#build-menu .build-grid .build-size{font-size:10px;line-height:1.2}
+#build-menu .build-grid .build-cost{display:flex;justify-content:center;gap:10px;font-size:12px;line-height:18px}
+.build-cost>span{display:inline-flex;align-items:center;gap:3px}.build-cost .game-icon{width:17px;height:17px}
+#build-menu .build-grid .build-choice small{display:none}
+@media(max-height:700px){.build-grid{gap:5px}#build-menu .build-grid .build-choice{padding:4px!important;gap:2px!important}#build-menu .build-grid .building-icon{width:20px;height:20px}#build-menu>.section-hint{display:none}}
