@@ -1,6 +1,23 @@
 import {test,expect} from '@playwright/test';
 test.beforeEach(async({page})=>{await page.goto('/factory-designs.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 
+test('minus cancels waiting orders and returns reserved inputs without overflowing factory slots',async({page})=>{
+ const r=await page.evaluate(async()=>{
+  const {Settlement}=await import('/src/settlement.ts' as string);
+  const tiles=Array.from({length:400},(_,i)=>({x:i%20,y:Math.floor(i/20),terrain:'grass',variant:0}));
+  const world={seed:1,tiles,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:0,y:0,variant:0}],tileAt:(x:number,y:number)=>tiles[y*20+x]};
+  const drops:any[]=[],sim=new Settlement(world,[],new Set(),drops),b=sim.place('toolshop',5,5)!;b.progress=1;sim.update(0);
+  sim.queueProduction(b.id,'axe');const waiting=sim.cancelProduction(b.id,'axe'),empty=b.production.length===0&&drops.length===0;
+  const store=sim.storages.find((s:any)=>s.id===b.id)!;store.items={wood:2,steel:2};sim.queueProduction(b.id,'axe');sim.queueProduction(b.id,'axe');sim.update(1);
+  const progress=b.production[0].remaining,cancelled=sim.cancelProduction(b.id,'axe'),reserved={...store.items},kept=b.production[0].remaining===progress;
+  store.items={wood:5,steel:5};const active=sim.cancelProduction(b.id,'axe'),duplicate=sim.cancelProduction(b.id,'axe');
+  return{waiting,empty,cancelled,reserved,kept,active,duplicate,count:b.production.length,items:store.items,
+   drops:drops.map(d=>({x:d.x,y:d.y,items:d.items}))};
+ });
+ expect(r).toEqual({waiting:true,empty:true,cancelled:true,reserved:{wood:1,steel:1},kept:true,active:true,duplicate:false,count:0,items:{wood:5,steel:5},
+  drops:[{x:6,y:8,items:[{kind:'wood',quantity:1}]},{x:6,y:8,items:[{kind:'steel',quantity:1}]}]});
+});
+
 test('construction outranks factories when mining, fetching, carrying and starting a supplied build',async({page})=>{
  const r=await page.evaluate(async()=>{
   const {Settlement}=await import('/src/settlement.ts' as string),{compareEconomicDemand}=await import('/src/economy.ts' as string);

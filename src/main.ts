@@ -234,12 +234,18 @@ function productionQueueText(building:Building) {
   if(jobs.some(job=>job.waiting))parts.push('Čeká na suroviny.');
   return parts.join(' · ');
 }
+function productionControls(building:Building,item:string) {
+  const count=building.production?.filter(job=>job.item===item).length??0;
+  const ready=scene.settlement.canProduce(building.id,item);
+  const tooltip=ready?'Vyrobit':'Vyrobit až to půjde. Čeká na suroviny.';
+  return `<div class="production-stepper" role="group" aria-label="Objednávky: ${ITEMS[item]}"><button class="production-button production-minus" data-cancel-produce="${item}" data-factory="${building.id}" aria-label="Odebrat objednávku: ${ITEMS[item]}" title="Odebrat jednu objednávku" ${count?'':'disabled'}>−</button><output data-production-count="${item}" aria-label="Objednáno: ${ITEMS[item]}" aria-live="polite">${count}</output><button class="production-button production-plus${ready?'':' is-waiting'}" data-produce="${item}" data-factory="${building.id}" aria-label="Přidat objednávku: ${ITEMS[item]}" title="${tooltip}">+</button></div>`;
+}
 function renderFactory(building:Building) {
   const store=scene.settlement.storages.find(s=>s.id===building.id);
   const recipes=Object.entries(RECIPES).filter(([,r])=>r.building===building.kind);
   const stamp=JSON.stringify([building.id,store?.items,building.production?.map(job=>[job.item,job.waiting,formatDuration(job.remaining)]),recipes.map(([item])=>scene.settlement.canProduce(building.id,item))]);
   if(document.querySelector<HTMLElement>('.factory-detail')?.dataset.factoryStamp===stamp)return;
-  $('#context-content').innerHTML=`<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Nosiči sem přinášejí suroviny. Každá surovina má 5 míst. Výrobky čekají na políčku před vchodem.</p><div class="storage-items">${factoryInputs(building.kind).map(kind=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span><strong>${store?.items[kind]??0} / 5</strong></div>`).join('')}</div><h3>Výroba</h3>${recipes.map(([item,r])=>`<div class="production-row"><div class="production-description"><span class="item-label">${itemIcon(item)}<span>${ITEMS[item]}</span><small class="production-duration">${formatDuration(r.seconds)}</small></span><small class="production-cost">${Object.entries(r.inputs).map(([k,n])=>`${n}× ${ITEMS[k]}`).join(' + ')}</small></div><button class="production-button" data-produce="${item}" data-factory="${building.id}" aria-label="Vyrobit ${ITEMS[item]}" ${scene.settlement.canQueueProduction(building.id,item)?'':'disabled'}>${scene.settlement.canProduce(building.id,item)?'Vyrobit':'Vyrobit až to půjde'}</button></div>`).join('')}<p class="section-hint">${productionQueueText(building)}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
+  $('#context-content').innerHTML=`<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Nosiči sem přinášejí suroviny. Každá surovina má 5 míst. Výrobky čekají na políčku před vchodem.</p><div class="storage-items">${factoryInputs(building.kind).map(kind=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span><strong>${store?.items[kind]??0} / 5</strong></div>`).join('')}</div><h3>Výroba</h3>${recipes.map(([item,r])=>`<div class="production-row"><div class="production-description"><span class="item-label">${itemIcon(item)}<span>${ITEMS[item]}</span><small class="production-duration">${formatDuration(r.seconds)}</small></span><small class="production-cost">${Object.entries(r.inputs).map(([k,n])=>`${n}× ${ITEMS[k]}`).join(' + ')}</small></div>${productionControls(building,item)}</div>`).join('')}<p class="section-hint">${productionQueueText(building)}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
   $('#building-detail').dataset.factoryStamp=stamp;
 }
 function renderTower(building:Building) {
@@ -429,6 +435,8 @@ document.addEventListener('click', event => {
   if(train){scene.settlement.trainDonkey(train.dataset.trainDonkey!);const building=scene.settlement.buildings.find(b=>b.id===train.dataset.trainDonkey);if(building)renderBuilding(building);}
   const production=target.closest<HTMLElement>('[data-produce]');
   if(production){scene.settlement.queueProduction(production.dataset.factory!,production.dataset.produce!);const b=scene.settlement.buildings.find(b=>b.id===production.dataset.factory);if(b)renderFactory(b);}
+  const cancelProduction=target.closest<HTMLElement>('[data-cancel-produce]');
+  if(cancelProduction){scene.settlement.cancelProduction(cancelProduction.dataset.factory!,cancelProduction.dataset.cancelProduce!);const b=scene.settlement.buildings.find(b=>b.id===cancelProduction.dataset.factory);if(b)renderFactory(b);}
   const equipment=target.closest<HTMLElement>('[data-equip], [data-unequip], [data-drop-held], [data-take-gear]');
   if(equipment&&scene.selectedPerson) {
     const p=scene.selectedPerson;

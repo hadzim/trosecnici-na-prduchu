@@ -152,6 +152,24 @@ export class Settlement {
     if(ready)for(const [kind,n] of Object.entries(recipe.inputs))store.items[kind]-=n;
     (b.production??=[]).push({item,remaining:recipe.seconds,waiting:!ready});return true;
   }
+  cancelProduction(id:string,item:string) {
+    const building=this.buildings.find(b=>b.id===id);
+    const jobs=building?.production;
+    if(!building||!jobs)return false;
+    let index=jobs.length-1;
+    while(index>=0&&jobs[index].item!==item)index--;
+    if(index<0)return false;
+    const [job]=jobs.splice(index,1);
+    if(!job.waiting){
+      const store=this.storages.find(s=>s.id===id);
+      for(const [kind,quantity] of Object.entries(RECIPES[item].inputs)){
+        const returned=store?Math.min(quantity,Math.max(0,5-(store.items[kind]??0))):0;
+        if(store&&returned)store.items[kind]=(store.items[kind]??0)+returned;
+        if(returned<quantity)this.dropItems(factoryEntrance(building),[{kind,quantity:quantity-returned}],id);
+      }
+    }
+    return true;
+  }
   private demandRequests() {
     return this.buildings.flatMap(building=>{
       const kinds=building.progress<1?['wood','stone']:isFactory(building.kind)?factoryInputs(building.kind):[];

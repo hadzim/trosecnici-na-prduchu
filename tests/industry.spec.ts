@@ -46,16 +46,18 @@ test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na
 test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',async({page})=>{
   await page.locator('#build-menu-button').click();for(const kind of ['foundry','toolshop','smithy'])await expect(page.locator(`[data-build-kind=${kind}]`)).toBeVisible();
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
-  await expect(page.locator('[data-produce=sword]')).toBeEnabled();await expect(page.locator('[data-produce=sword]')).toHaveText('Vyrobit až to půjde');await expect(page.locator('[data-produce=armor]')).toBeEnabled();
+  await expect(page.locator('[data-produce=sword]')).toBeEnabled();await expect(page.locator('[data-produce=sword]')).toHaveAttribute('title',/Vyrobit až to půjde/);await expect(page.locator('[data-produce=armor]')).toBeEnabled();
   await page.evaluate(()=>{const s=(window as any).prduch;s.settlement.storages.find((s:any)=>s.id==='smithy').items={steel:5,wood:5,rope:5};s.inspectBuilding(s.settlement.buildings.find((b:any)=>b.id==='smithy'));});
   const row=page.locator('.production-row:has([data-produce=sword])');
   await expect(row.locator('.production-description')).toContainText('Meč');
   await expect(row.locator('.production-cost')).toContainText('2× Ocel');
-  await expect(row.locator('button')).toHaveText('Vyrobit');
-  await row.locator('button').focus();
+  await expect(row.locator('[data-produce]')).toHaveText('+');
+  await expect(row.locator('[data-produce]')).toHaveAttribute('title','Vyrobit');
+  await expect(row.locator('[data-produce]')).not.toHaveClass(/is-waiting/);
+  await row.locator('[data-produce]').focus();
   await page.evaluate(()=>{const s=(window as any).prduch;s.hooks.settlement(s.settlement);});
-  await expect(row.locator('button')).toBeFocused();
-  const descriptionBox=(await row.locator('.production-description').boundingBox())!,buttonBox=(await row.locator('button').boundingBox())!;
+  await expect(row.locator('[data-produce]')).toBeFocused();
+  const descriptionBox=(await row.locator('.production-description').boundingBox())!,buttonBox=(await row.locator('.production-stepper').boundingBox())!;
   expect(buttonBox.x).toBeGreaterThan(descriptionBox.x+descriptionBox.width);
   await page.locator('[data-produce=sword]').click();await expect(page.locator('#building-detail')).toContainText('Meč · 2 dny');
   await page.screenshot({path:'.preview/kovarna.png'});

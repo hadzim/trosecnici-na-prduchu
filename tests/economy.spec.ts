@@ -102,8 +102,10 @@ test('workshop button queues repeated waiting orders and starts when ingredients
   const b={id:'queue-fixture',kind:'toolshop',x:10,y:10,progress:1,materials:{}};
   s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);
  });
- const button=page.locator('[data-produce=axe]');await expect(button).toBeEnabled();await expect(button).toHaveText('Vyrobit až to půjde');
+ const button=page.locator('[data-produce=axe]'),minus=page.locator('[data-cancel-produce=axe]'),count=page.locator('[data-production-count=axe]');
+ await expect(button).toBeEnabled();await expect(button).toHaveText('+');await expect(button).toHaveAttribute('title',/Vyrobit až to půjde/);await expect(button).toHaveClass(/is-waiting/);await expect(minus).toBeDisabled();await expect(count).toHaveText('0');
  for(let i=0;i<3;i++)await button.click();
+ await expect(count).toHaveText('3');await minus.click();await expect(count).toHaveText('2');await button.click();await expect(count).toHaveText('3');
  await expect(page.locator('#building-detail')).toContainText('3× Sekera');
  await expect(page.locator('#building-detail')).toContainText('Čeká na suroviny.');
  const result=await page.evaluate(async()=>{
@@ -114,4 +116,5 @@ test('workshop button queues repeated waiting orders and starts when ingredients
    products:s.deathSites.filter((d:any)=>d.ownerId==='queue-fixture').flatMap((d:any)=>d.items).filter((i:any)=>i.kind==='axe').reduce((n:number,i:any)=>n+i.quantity,0)};
  });
  expect(result).toEqual({queued:2,products:1});await expect(page.locator('#building-detail')).toContainText('2× Sekera');
+ await expect(count).toHaveText('2');
 });
