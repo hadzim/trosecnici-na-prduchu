@@ -1,0 +1,59 @@
+import {test,expect} from '@playwright/test';
+test.beforeEach(async({page})=>{await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.scene.pause();});});
+
+test('slévárna spotřebuje rudu a uhlí a ocel i zbraně vznikají fyzicky na zemi',async({page})=>{
+  const r=await page.evaluate(()=>{
+    const s=(window as any).prduch,sim=s.settlement;
+    const factories=['foundry','toolshop','smithy'].map((kind,i)=>({id:kind,kind,x:10+i*5,y:10,progress:1,materials:{}}));sim.buildings.push(...factories);sim.update(0);
+    const foundry=sim.storages.find((s:any)=>s.id==='foundry');foundry.items={iron:1,coal:1};sim.update(1);const started={...foundry.items};sim.update(7);
+    const steel=s.deathSites.flatMap((d:any)=>d.items).filter((i:any)=>i.kind==='steel').reduce((n:number,i:any)=>n+i.quantity,0);
+    const tool=sim.storages.find((s:any)=>s.id==='toolshop');tool.items={wood:1,steel:1,rope:1};const queued=sim.queueProduction('toolshop','axe'),double=sim.queueProduction('toolshop','axe');sim.update(8);
+    const smith=sim.storages.find((s:any)=>s.id==='smithy');smith.items={steel:3,rope:1};const armor=sim.queueProduction('smithy','armor');sim.update(14);
+    return{started,steel,queued,double,armor,goods:s.deathSites.flatMap((d:any)=>d.items).map((i:any)=>i.kind),tool:tool.items,smith:smith.items,wrong:sim.queueProduction('foundry','sword')};
+  });
+  expect(r.started).toEqual({iron:0,coal:0});expect(r.steel).toBe(1);expect(r.queued).toBe(true);expect(r.double).toBe(false);expect(r.armor).toBe(true);expect(r.goods).toEqual(expect.arrayContaining(['steel','axe','armor']));expect(r.wrong).toBe(false);
+});
+
+test('nosiči doplňují zásobníky pouze fyzickou cestou a nejvýše po pěti',async({page})=>{
+  const r=await page.evaluate(async()=>{
+    const {Settlement}=await import('/src/settlement.ts' as string),{advanceSettler}=await import('/src/settlers.ts' as string);
+    const tiles=Array.from({length:225},(_,i)=>({x:i%15,y:Math.floor(i/15),terrain:'grass',variant:0}));
+    const p={...(window as any).prduch.people[2],x:2,y:2,spawn:{x:2,y:2},inventory:[],equipment:[],action:'carry',path:[]};
+    const world={seed:1,objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0}],tiles,tileAt:(x:number,y:number)=>tiles.find(t=>t.x===x&&t.y===y)};
+    const sim=new Settlement(world,[p],new Set(),[]);sim.storages[0].capacity=100;sim.storages[0].items={wood:20,steel:20,rope:20,coal:20};sim.buildings.push({id:'shop',kind:'toolshop',x:7,y:7,progress:1,materials:{}});
+    sim.update(0);const store=sim.storages.find((s:any)=>s.id==='shop');const before={...store.items};let walking=false,carried=false,max=0;
+    for(let i=0;i<1800;i++){sim.update(.1);walking||=p.path.length>0;carried||=p.inventory.length>0;advanceSettler(p,.1);max=Math.max(max,...Object.values(store.items) as number[]);}
+    return{before,items:store.items,max,walking,carried};
+  });
+  expect(r.before).toEqual({});expect(r.items).toEqual({rope:5,wood:5,steel:5});expect(r.max).toBeLessThanOrEqual(5);expect(r.walking).toBe(true);expect(r.carried).toBe(true);
+});
+
+test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na zemi',async({page})=>{
+  const r=await page.evaluate(async()=>{
+    const {respawnSettler,inventoryCount}=await import('/src/settlers.ts' as string);const s=(window as any).prduch,p=s.people[1],sim=s.settlement;
+    const initial={hands:inventoryCount(p),body:p.equipment.map((i:any)=>i.kind)};
+    sim.unequip(p,'armor');const ground=s.deathSites.at(-1).items.map((i:any)=>i.kind);const bodyEmpty=p.equipment.length===0;
+    p.inventory=[{kind:'armor',quantity:1},{kind:'axe',quantity:1}];const equipped=sim.equip(p,'armor');
+    p.inventory.push({kind:'wood',quantity:1});const hands=inventoryCount(p);p.health=0;const death=respawnSettler(p);
+    return{initial,ground,bodyEmpty,equipped,hands,dead:death.items.map((i:any)=>i.kind),after:p.equipment};
+  });
+  expect(r.initial).toEqual({hands:2,body:['armor']});expect(r.ground).toContain('armor');expect(r.bodyEmpty).toBe(true);expect(r.equipped).toBe(true);expect(r.hands).toBe(2);expect(r.dead).toEqual(expect.arrayContaining(['armor','axe','wood']));expect(r.after).toEqual([]);
+});
+
+test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',async({page})=>{
+  await page.locator('#build-menu-button').click();for(const kind of ['foundry','toolshop','smithy'])await expect(page.locator(`[data-build-kind=${kind}]`)).toBeVisible();
+  await page.evaluate(()=>{const s=(window as any).prduch,b={id:'smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
+  await expect(page.locator('[data-produce=sword]')).toBeDisabled();await expect(page.locator('[data-produce=armor]')).toBeDisabled();
+  await page.evaluate(()=>{const s=(window as any).prduch;s.settlement.storages.find((s:any)=>s.id==='smithy').items={steel:5,wood:5,rope:5};s.inspectBuilding(s.settlement.buildings.find((b:any)=>b.id==='smithy'));});
+  await page.locator('[data-produce=sword]').click();await expect(page.locator('#building-detail')).toContainText('Meč · 10 s');
+  await page.screenshot({path:'.preview/kovarna.png'});
+});
+
+test('nové budovy se vejdou do stavebního menu i na mobilu',async({page})=>{
+  await page.setViewportSize({width:390,height:667});await page.locator('#menu-toggle').click();await page.locator('#build-menu-button').click();
+  await expect(page.locator('[data-build-kind=smithy]')).toBeInViewport();
+  expect(await page.locator('#sidebar').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+  await page.evaluate(()=>{const s=(window as any).prduch,b={id:'mobile-smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
+  await expect(page.locator('[data-produce=armor]')).toBeInViewport();
+  expect(await page.locator('#sidebar').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+});

@@ -1,3 +1,5 @@
+import { drawFactory } from './factory-art';
+import { isFactory } from './production';
 import { bodySize, trunkHeight } from './body-size';
 import { BuildingLabel } from './building-label';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
@@ -558,7 +560,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   private notifyPeople() {
-    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory])]);
+    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory, p.equipment])]);
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
   }
 
@@ -715,6 +717,7 @@ export class IslandScene extends Phaser.Scene {
       const previousX = person.x, previousY = person.y;
       advanceSettler(person, dt);
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
+      createPersonTextures(this,person);
       sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
       sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
@@ -835,6 +838,7 @@ export class IslandScene extends Phaser.Scene {
       this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):top)-12);
       g.clear();
       if(b.progress<1)drawFoundation(g,size);
+      if(isFactory(b.kind)){drawFactory(g,b.kind,b.progress);continue;}
       if(b.kind==='warehouse'){drawWarehouse(g,b.progress);continue;}
       if(b.progress<=0)continue;
       if(b.kind==='tower') { drawTower(g,b.progress);continue; }

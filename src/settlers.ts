@@ -1,3 +1,4 @@
+import { startingEquipment } from './equipment';
 import { bodySize, fitsUnderTree } from './body-size';
 import type { World } from './world';
 
@@ -9,7 +10,7 @@ export const CARRY_CAPACITY=2;
 export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
 export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress';
-export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
+export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; equipment?: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0xe1d4b2, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
   { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
@@ -59,7 +60,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === SETTLER_PROFILES.length) break;
     }
     if (cells.length < SETTLER_PROFILES.length) continue;
-    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, size:1.5, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: [], path: [], health: 100 }));
+    return SETTLER_PROFILES.map((profile, i) => ({ ...profile, size:1.5, id: `settler-${i}`, x: cells[i].x, y: cells[i].y, spawn: { x: cells[i].x, y: cells[i].y }, inventory: startingEquipment(profile.appearance).filter(i=>i.kind!=='armor'), equipment:startingEquipment(profile.appearance).filter(i=>i.kind==='armor'), path: [], health: 100 }));
   }
   throw new Error('Na ostrově chybí místo pro celou posádku.');
 }
@@ -77,8 +78,8 @@ export function advanceSettler(person: Settler, delta: number) {
 /** Preserve possessions at the exact death location before returning to the landing site. */
 export function respawnSettler(person: Settler): DeathSite | null {
   if (person.health > 0) return null;
-  const site: DeathSite = { ownerId: person.id, x: person.x, y: person.y, items: person.inventory.map(item => ({ ...item })) };
-  person.inventory = [];
+  const site: DeathSite = { ownerId: person.id, x: person.x, y: person.y, items: [...person.inventory,...(person.equipment??[])].map(item => ({ ...item })) };
+  person.inventory = [];person.equipment=[];
   person.x = person.spawn.x; person.y = person.spawn.y;
   person.health = 100; person.path = [];
   person.action = 'move'; person.sheltered = undefined; person.workStatus = undefined;

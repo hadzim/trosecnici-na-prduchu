@@ -1,3 +1,4 @@
+import { equipped } from './equipment';
 import Phaser from 'phaser';
 import { type Species } from './world';
 import type { Settler } from './settlers';
@@ -232,24 +233,25 @@ export function drawTower(g:G, progress:number) {
   }
 }
 
-export function personTexture(person:Settler) {
-  return person.inventory.some(i=>i.quantity>0)?`${person.id}-hands-free`:person.id;
-}
+function gearKey(person:Settler) {return `${person.id}-gear-${Number(equipped(person,'armor'))}${Number(equipped(person,'shield'))}${Number(equipped(person,'sword'))}${Number(equipped(person,'bow'))}`;}
+export function personTexture(person:Settler) {return gearKey(person)+(person.inventory.some(i=>i.quantity>0)?'-hands-free':'');}
 export function createPersonTextures(scene:Phaser.Scene,person:Settler) {
-  createPersonArt(scene,person);createPersonArt(scene,person,{emptyHands:true});
+  createPersonArt(scene,person);
+  const keyed={...person,id:gearKey(person)};
+  createPersonArt(scene,keyed);createPersonArt(scene,keyed,{emptyHands:true});
 }
-export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: Settler, {emptyHands=false}:{emptyHands?:boolean}={}) {
+export function createPersonArt(scene: Phaser.Scene, { id, color, appearance, equipment }: Settler, {emptyHands=false}:{emptyHands?:boolean}={}) {
   if(emptyHands)id=`${id}-hands-free`;
   if (scene.textures.exists(id)) return;
   const g = scene.make.graphics({ x: 0, y: 0 });
-  const armor = appearance === 'armor', ninja = appearance === 'ninja', dress = ['blue-dress','red-dress','pink-dress'].includes(appearance);
+  const armor = (equipment??[]).some(i=>i.kind==='armor'&&i.quantity>0), ninja = appearance === 'ninja', dress = ['blue-dress','red-dress','pink-dress'].includes(appearance);
   const shorts=appearance==='brown-shorts',brownHair=shorts||appearance==='red-dress';
   const longHair=shorts||(dress&&appearance!=='red-dress');
   const hairDark=brownHair?0x62432e:0xcba65c,hair=brownHair?0x8c6140:0xefd387,hairLight=brownHair?0xba8d62:0xffe6a3;
   const dark = Phaser.Display.Color.IntegerToColor(color).darken(18).color;
   const darker = Phaser.Display.Color.IntegerToColor(color).darken(30).color;
   shadow(g, 80, 148, dress ? 48 : 38);
-  if(ninja) {
+  if(ninja&&(equipment??[]).some(i=>i.kind==='sword'&&i.quantity>0)) {
     // Two dark scabbards cross on the back; only the gold hilts are exposed.
     for(const side of [-1,1]) {
       const x=(value:number)=>80+side*(value-80);
@@ -361,13 +363,15 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.fillStyle(0x293d39); g.fillCircle(80, 86 - lift, 1.6); g.fillCircle(89, 85 - lift, 1.6);
     g.lineStyle(1.3, 0x986c4c); g.lineBetween(82, 93 - lift, 88, 92 - lift);
   }
-  if (armor && !emptyHands) {
+  if (!emptyHands&&(equipment??[]).some(i=>i.kind==='shield'&&i.quantity>0)) {
     // Both knights carry a metal-rimmed shield in their own heraldic colour.
     poly(g, [44, 110, 60, 103, 77, 110, 74, 134, 61, 148, 47, 134], 0xd5e1e3);
     poly(g, [48, 113, 60, 107, 73, 113, 71, 132, 61, 143, 51, 132], color);
     poly(g, [60, 107, 73, 113, 71, 132, 61, 143], dark);
     g.lineStyle(3, 0xf0dda0); g.lineBetween(60, 113, 61, 134); g.lineBetween(52, 121, 69, 121);
     g.fillStyle(0xf3eee1); for (const [x, y] of [[47, 112], [74, 112], [50, 133], [72, 133]]) g.fillCircle(x, y, 1.2);
+  }
+  if(!emptyHands&&appearance!=='ninja'&&(equipment??[]).some(i=>i.kind==='sword'&&i.quantity>0)) {
     // Straight double-edged sword with a bright blade and gold crossguard.
     poly(g, [108, 109, 126, 57, 131, 70, 117, 113], 0xe9f0e9);
     poly(g, [113, 111, 126, 57, 131, 70, 117, 113], 0xa9c0cc);
@@ -376,5 +380,6 @@ export function createPersonArt(scene: Phaser.Scene, { id, color, appearance }: 
     g.lineStyle(3.5, 0xe1c37c); g.lineBetween(102, 108, 121, 118);
     g.fillStyle(0xe1c37c); g.fillCircle(101, 128, 3);
   }
+  if(!emptyHands&&(equipment??[]).some(i=>i.kind==='bow'&&i.quantity>0)){g.lineStyle(3,0xb58a54);g.beginPath();g.arc(104,113,24,-1.3,1.3);g.strokePath();g.lineStyle(1,0xeee4bc);g.lineBetween(110,90,110,136);}
   g.generateTexture(id, 160, 172); g.destroy();
 }

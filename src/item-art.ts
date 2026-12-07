@@ -2,16 +2,30 @@ import Phaser from 'phaser';
 import {brick,poly} from './art';
 import {TOOL_KINDS} from './settlers';
 
-export const ITEM_KINDS=['wood','stone','iron','coal','gold','meat',...TOOL_KINDS];
+export const ITEM_KINDS=[...new Set(['wood','stone','iron','coal','gold','meat','steel','sword','shield','bow','armor','rope',...TOOL_KINDS])];
 export const isToolItem=(kind:string)=>(TOOL_KINDS as readonly string[]).includes(kind);
 type G=Phaser.GameObjects.Graphics;
 
 function smallItem(g:G,kind:string) {
-  if(kind==='wood') {
+  if(kind==='steel') {
+    brick(g,24,12,32,14,9,0xd3dfe0,0x748e9a,0x9cb3bd);
+  } else if(kind==='sword') {
+    poly(g,[12,31,31,2,35,11,17,34],0xcddde1);g.lineStyle(3,0xba9450);g.lineBetween(8,25,24,35);g.lineStyle(4,0x705238);g.lineBetween(10,36,16,29);
+  } else if(kind==='shield') {
+    poly(g,[9,7,24,2,39,7,36,25,24,37,12,25],0xc5d7dc);poly(g,[14,10,24,6,34,10,31,24,24,31,17,24],0x5086aa);
+  } else if(kind==='bow') {
+    g.lineStyle(3,0xb58a54);g.beginPath();g.arc(16,20,17,-1.3,1.3);g.strokePath();g.lineStyle(1,0xf5dfaa);g.lineBetween(20,4,20,36);
+  } else if(kind==='armor') {
+    poly(g,[10,7,18,3,24,8,30,3,39,7,35,17,31,14,33,34,15,34,17,14,12,17],0xabc0cc);g.lineStyle(2,0xe1e9e5);g.lineBetween(24,12,24,30);
+  } else if(kind==='wood') {
     g.lineStyle(13,0x825a35);g.lineBetween(10,25,37,11);
     g.lineStyle(2,0xb0834d);g.lineBetween(13,20,39,7);g.lineBetween(17,27,42,14);
     g.fillStyle(0xdaba7d);g.fillEllipse(10,25,15,12);
     g.lineStyle(1.3,0x9c7145);g.strokeEllipse(10,25,9,7);
+  } else if(kind==='rope') {
+    g.lineStyle(3.4,0xc9a46a);g.strokeEllipse(24,20,23,14);
+    g.lineStyle(2,0x8b6a43);g.strokeEllipse(24,20,13,8);
+    g.lineStyle(2.6,0xb08a55);g.lineBetween(32,12,39,6);
   } else if(isToolItem(kind)) {
     g.lineStyle(4,0xb58a54);g.lineBetween(10,34,29,8);
     if(kind==='axe') {

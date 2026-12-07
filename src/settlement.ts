@@ -1,11 +1,14 @@
+import { FACTORIES, RECIPES, factoryInputs, isFactory, type FactoryKind } from './production';
+import { isEquipment } from './equipment';
 import { findPath, walkable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import type { World, WorldObject } from './world';
 
 export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
-export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo' };
-export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 } };
-export const BUILDING_NAMES = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž' };
-export const FOOTPRINTS = {house:2,warehouse:3,tower:1};
+export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo', rope: 'Lano', steel:'Ocel', sword:'Meč', shield:'Štít', bow:'Luk', armor:'Brnění' };
+export type BuildingKind = 'house' | 'warehouse' | 'tower' | FactoryKind;
+export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 }, foundry:{wood:4,stone:6}, toolshop:{wood:5,stone:4}, smithy:{wood:4,stone:5} };
+export const BUILDING_NAMES: Record<BuildingKind, string> = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž', ...FACTORIES };
+export const FOOTPRINTS: Record<BuildingKind, number> = { house: 2, warehouse: 3, tower: 1, foundry:3,toolshop:3,smithy:3 };
 export function footprint(kind:Building['kind'],x:number,y:number) {
   const size=FOOTPRINTS[kind];
   return Array.from({length:size*size},(_,i)=>({x:x+i%size,y:y+Math.floor(i/size)}));
@@ -14,8 +17,8 @@ function targetSize(target:Cell) {
   const shaped=target as Cell & {kind?:Building['kind'];size?:number};
   return shaped.size??(shaped.kind?FOOTPRINTS[shaped.kind]:undefined)??1;
 }
-export interface Building extends Cell { id: string; kind: 'house' | 'warehouse' | 'tower'; progress: number; materials: Record<string, number> }
-export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; size?:number }
+export interface Building extends Cell { id: string; kind: BuildingKind; progress: number; materials: Record<string, number>; production?:{item:string;remaining:number}[] }
+export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; factory?:FactoryKind; size?:number }
 export function demolitionRefund(building:Building):InventoryItem[] {
   const materials=building.progress>=1?COSTS[building.kind]:building.materials;
   return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
@@ -23,7 +26,7 @@ export function demolitionRefund(building:Building):InventoryItem[] {
 interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean }
 const toolFor = (action: WorkAction) => action === 'chop' ? 'axe' : action === 'mine' || action === 'stone' ? 'pickaxe' : action === 'build' ? 'hammer' : undefined;
 const toolName = (tool:string) => tool==='axe'?'sekeru':tool==='hammer'?'kladivo':'krumpáč';
-const isTool=(kind:string)=>(TOOL_KINDS as readonly string[]).includes(kind);
+const isTool=(kind:string)=>(TOOL_KINDS as readonly string[]).includes(kind)||isEquipment(kind);
 const count = (items: Record<string,number>) => Object.values(items).reduce((a,b)=>a+b,0);
 const dist = (a: Cell, b: Cell) => {
   const size=targetSize(b);
@@ -48,6 +51,68 @@ export class Settlement {
     this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:6,items:{axe:2,pickaxe:2,hammer:2}});
   }
 
+  private updateProduction(dt:number) {
+    for(const building of this.buildings)if(building.progress>=1&&isFactory(building.kind)) {
+      let store=this.storages.find(s=>s.id===building.id);
+      if(!store){store={id:building.id,x:building.x,y:building.y,size:FOOTPRINTS[building.kind],capacity:factoryInputs(building.kind).length*5,items:{},factory:building.kind};this.storages.push(store);}
+      building.production??=[];
+      if(building.kind==='foundry'&&!building.production.length)this.queueProduction(building.id,'steel');
+      const current=building.production[0];if(!current)continue;
+      current.remaining=Math.max(0,current.remaining-dt);
+      if(current.remaining===0) {
+        const size=FOOTPRINTS[building.kind],cells:Cell[]=[];
+        for(let i=0;i<size;i++)cells.push({x:building.x+i,y:building.y-1},{x:building.x-1,y:building.y+i},{x:building.x+size,y:building.y+i},{x:building.x+i,y:building.y+size});
+        const position=cells.find(c=>walkable(this.world,this.blocked,c))??building;
+        this.dropItems(position,[{kind:current.item,quantity:1}],building.id);building.production.shift();
+      }
+    }
+  }
+  canProduce(id:string,item:string) {
+    const b=this.buildings.find(b=>b.id===id),recipe=RECIPES[item],store=this.storages.find(s=>s.id===id);
+    return !!b&&b.progress>=1&&!!recipe&&recipe.building===b.kind&&!!store&&(b.production?.length??0)<5&&Object.entries(recipe.inputs).every(([kind,n])=>(store.items[kind]??0)>=n);
+  }
+  queueProduction(id:string,item:string) {
+    if(!this.canProduce(id,item))return false;
+    const b=this.buildings.find(b=>b.id===id)!,store=this.storages.find(s=>s.id===id)!,recipe=RECIPES[item];
+    for(const [kind,n] of Object.entries(recipe.inputs))store.items[kind]-=n;
+    (b.production??=[]).push({item,remaining:recipe.seconds});return true;
+  }
+  private feedFactory(person:Settler) {
+    const stores=this.storages.filter(s=>s.factory).sort((a,b)=>dist(person,a)-dist(person,b));
+    for(const store of stores) {
+      const inputs=factoryInputs(store.factory!);
+      if(person.inventory.some(i=>i.quantity>0&&inputs.includes(i.kind)&&(store.items[i.kind]??0)<5)&&this.assign(person,'deposit',store.id,store))return true;
+    }
+    if(person.inventory.length)return false;
+    for(const store of stores)for(const kind of factoryInputs(store.factory!))if((store.items[kind]??0)<5) {
+      const transit=this.people.reduce((n,p)=>n+p.inventory.filter(i=>i.kind===kind).reduce((a,i)=>a+i.quantity,0),0);
+      if((store.items[kind]??0)+transit>=5)continue;
+      for(const source of this.stores(person))if((source.items[kind]??0)>0&&this.assign(person,'withdraw',source.id,source)) {this.jobs.get(person.id)!.item=kind;return true;}
+    }
+    return false;
+  }
+  equip(person:Settler,kind:string) {
+    if(kind!=='armor'||(person.equipment??[]).length)return false;
+    const item=person.inventory.find(i=>i.kind===kind&&i.quantity>0);if(!item)return false;
+    item.quantity--;person.equipment=[{kind,quantity:1}];this.clean(person);return true;
+  }
+  unequip(person:Settler,kind:string) {
+    const items=person.equipment??[],index=items.findIndex(i=>i.kind===kind);if(index<0)return false;
+    if(this.add(person,kind,1)===0)this.dropItems(person,[{kind,quantity:1}],person.id);
+    items.splice(index,1);return true;
+  }
+  takeEquipment(person:Settler,kind:string) {
+    if(!isEquipment(kind)||this.free(person)<1)return false;
+    for(const store of this.stores(person))if((store.items[kind]??0)>0) {
+      this.setAction(person,'move');
+      if(this.assign(person,'withdraw',store.id,store)){this.jobs.get(person.id)!.item=kind;return true;}
+    }
+    return false;
+  }
+  dropHeld(person:Settler,kind:string) {
+    const item=person.inventory.find(i=>i.kind===kind&&i.quantity>0);if(!item)return;
+    item.quantity--;this.dropItems(person,[{kind,quantity:1}],person.id);this.clean(person);
+  }
   setAction(person: Settler, action: WorkAction) {
     if(action==='hunt')action='move';
     this.groundTargets.delete(person.id);
@@ -73,6 +138,7 @@ export class Settlement {
     const building=this.buildings.find(b=>b.id===id);
     if(!building)return false;
     this.dropItems(building,demolitionRefund(building),building.id);
+    for(const job of building.production??[])this.dropItems(building,Object.entries(RECIPES[job.item].inputs).map(([kind,quantity])=>({kind,quantity})),building.id);
     const storage=this.storages.find(s=>s.id===id);
     if(storage) {
       this.dropItems(building,Object.entries(storage.items).map(([kind,quantity])=>({kind,quantity})),`${id}-storage`);
@@ -169,7 +235,7 @@ export class Settlement {
     const preferred=this.buildingTargets.get(person.id);
     return this.buildings.filter(b=>b.progress<1).sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred)||dist(person,a)-dist(person,b));
   }
-  private stores(person:Settler) {return [...this.storages].sort((a,b)=>dist(person,a)-dist(person,b));}
+  private stores(person:Settler) {return this.storages.filter(s=>!s.factory).sort((a,b)=>dist(person,a)-dist(person,b));}
   private canDeliver(kind:string) {
     return this.storages.some(s=>count(s.items)<s.capacity)||this.buildings.some(b=>this.missing(b,kind)>0);
   }
@@ -209,6 +275,7 @@ export class Settlement {
   }
   update(dt: number) {
     this.clock+=dt;
+    this.updateProduction(dt);
     for(const person of this.people) {
       this.enforceCapacity(person);
       if(person.health<=0) {this.jobs.delete(person.id);this.resourceTargets.delete(person.id);continue;}
@@ -237,7 +304,7 @@ export class Settlement {
       } else if(job.kind==='deposit') {
         for(const item of person.inventory) {
           if(item.kind===job.tool||(job.onlyTools&&!isTool(item.kind)))continue;
-          const amount=Math.max(0,Math.min(item.quantity,storage!.capacity-count(storage!.items)));
+          const amount=Math.max(0,Math.min(item.quantity,storage!.factory?(factoryInputs(storage!.factory).includes(item.kind)?5-(storage!.items[item.kind]??0):0):storage!.capacity-count(storage!.items)));
           storage!.items[item.kind]=(storage!.items[item.kind]??0)+amount;item.quantity-=amount;
         }
         this.clean(person);this.jobs.delete(person.id);this.nextScan.set(person.id,0);person.workStatus='Uložil předměty';
@@ -285,7 +352,8 @@ export class Settlement {
   private choose(person:Settler) {
     person.workStatus=undefined;
     const action=person.action??'move';
-    let effective=action;
+    if(action==='move'&&person.inventory.every(i=>isEquipment(i.kind)))return;
+    let effective:WorkAction=action;
     if(action==='auto') {
       const unfinished=this.sites(person)[0];
       effective=unfinished?this.missing(unfinished,'wood')?'chop':this.missing(unfinished,'stone')?'stone':'build':'chop';
@@ -295,6 +363,7 @@ export class Settlement {
       }
     }
     const required=toolFor(effective);
+    if((action==='carry'||action==='auto')&&this.feedFactory(person))return;
     if(action==='carry'&&this.returnTools(person))return;
     for(const site of this.sites(person).filter(b=>this.needsCargo(b,person)))if(this.assign(person,'supply',site.id,site)) {person.workStatus='Nese materiál na stavbu';return;}
     if(action!=='carry'&&this.returnTools(person,required))return;
