@@ -223,12 +223,23 @@ function refreshStablePanel(building: Building) {
     if(health)health.textContent=`zdraví ${Math.round(animal.health)}`;
   }
 }
+function productionQueueText(building:Building) {
+  const jobs=building.production??[];
+  if(!jobs.length)return 'Čeká na suroviny nebo zadání výroby.';
+  const active=jobs.find(job=>!job.waiting),parts:string[]=[];
+  if(active)parts.push(`${ITEMS[active.item]} · ${formatDuration(active.remaining)}`);
+  const queued=new Map<string,number>();
+  for(const job of jobs)if(job!==active)queued.set(job.item,(queued.get(job.item)??0)+1);
+  if(queued.size)parts.push(`Ve frontě: ${[...queued].map(([item,n])=>`${n}× ${ITEMS[item]}`).join(', ')}`);
+  if(jobs.some(job=>job.waiting))parts.push('Čeká na suroviny.');
+  return parts.join(' · ');
+}
 function renderFactory(building:Building) {
   const store=scene.settlement.storages.find(s=>s.id===building.id);
   const recipes=Object.entries(RECIPES).filter(([,r])=>r.building===building.kind);
-  const stamp=JSON.stringify([building.id,store?.items,building.production?.map(job=>[job.item,formatDuration(job.remaining)]),recipes.map(([item])=>scene.settlement.canProduce(building.id,item))]);
+  const stamp=JSON.stringify([building.id,store?.items,building.production?.map(job=>[job.item,job.waiting,formatDuration(job.remaining)]),recipes.map(([item])=>scene.settlement.canProduce(building.id,item))]);
   if(document.querySelector<HTMLElement>('.factory-detail')?.dataset.factoryStamp===stamp)return;
-  $('#context-content').innerHTML=`<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Nosiči sem přinášejí suroviny. Každá surovina má 5 míst. Výrobky čekají na políčku před vchodem.</p><div class="storage-items">${factoryInputs(building.kind).map(kind=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span><strong>${store?.items[kind]??0} / 5</strong></div>`).join('')}</div><h3>Výroba</h3>${recipes.map(([item,r])=>`<div class="production-row"><div class="production-description"><span class="item-label">${itemIcon(item)}<span>${ITEMS[item]}</span><small class="production-duration">${formatDuration(r.seconds)}</small></span><small class="production-cost">${Object.entries(r.inputs).map(([k,n])=>`${n}× ${ITEMS[k]}`).join(' + ')}</small></div><button class="production-button" data-produce="${item}" data-factory="${building.id}" aria-label="Vyrobit ${ITEMS[item]}" ${scene.settlement.canProduce(building.id,item)?'':'disabled'}>Vyrobit</button></div>`).join('')}<p class="section-hint">${building.production?.length?building.production.map((job,i)=>`${ITEMS[job.item]}${i===0?` · ${formatDuration(job.remaining)}`:''}`).join(' → '):'Čeká na suroviny nebo zadání výroby.'}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
+  $('#context-content').innerHTML=`<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Nosiči sem přinášejí suroviny. Každá surovina má 5 míst. Výrobky čekají na políčku před vchodem.</p><div class="storage-items">${factoryInputs(building.kind).map(kind=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span><strong>${store?.items[kind]??0} / 5</strong></div>`).join('')}</div><h3>Výroba</h3>${recipes.map(([item,r])=>`<div class="production-row"><div class="production-description"><span class="item-label">${itemIcon(item)}<span>${ITEMS[item]}</span><small class="production-duration">${formatDuration(r.seconds)}</small></span><small class="production-cost">${Object.entries(r.inputs).map(([k,n])=>`${n}× ${ITEMS[k]}`).join(' + ')}</small></div><button class="production-button" data-produce="${item}" data-factory="${building.id}" aria-label="Vyrobit ${ITEMS[item]}" ${scene.settlement.canQueueProduction(building.id,item)?'':'disabled'}>${scene.settlement.canProduce(building.id,item)?'Vyrobit':'Vyrobit až to půjde'}</button></div>`).join('')}<p class="section-hint">${productionQueueText(building)}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
   $('#building-detail').dataset.factoryStamp=stamp;
 }
 function renderTower(building:Building) {

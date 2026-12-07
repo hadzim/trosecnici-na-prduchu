@@ -12,7 +12,7 @@ test('slévárna spotřebuje rudu a uhlí a ocel i zbraně vznikají fyzicky na 
     const smith=sim.storages.find((s:any)=>s.id==='smithy');smith.items={steel:3,rope:1};const armor=sim.queueProduction('smithy','armor');sim.update(RECIPES.armor.seconds);
     return{idle,started,steel,queued,double,armor,goods:s.deathSites.flatMap((d:any)=>d.items).map((i:any)=>i.kind),outputs:s.deathSites.map((d:any)=>({ownerId:d.ownerId,x:d.x,y:d.y})),tool:tool.items,smith:smith.items,wrong:sim.queueProduction('foundry','sword')};
   });
-  expect(r.started).toEqual({iron:0,coal:0});expect(r.steel).toBe(1);expect(r.queued).toBe(true);expect(r.double).toBe(false);expect(r.armor).toBe(true);expect(r.goods).toEqual(expect.arrayContaining(['steel','axe','armor']));expect(r.wrong).toBe(false);
+  expect(r.started).toEqual({iron:0,coal:0});expect(r.steel).toBe(1);expect(r.queued).toBe(true);expect(r.double).toBe(true);expect(r.armor).toBe(true);expect(r.goods).toEqual(expect.arrayContaining(['steel','axe','armor']));expect(r.wrong).toBe(false);
   expect(r.idle).toEqual({iron:1,coal:1});
   expect(r.outputs).toEqual(expect.arrayContaining([{ownerId:'foundry',x:11,y:13},{ownerId:'toolshop',x:16,y:13},{ownerId:'smithy',x:21,y:13}]));
 });
@@ -46,7 +46,7 @@ test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na
 test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',async({page})=>{
   await page.locator('#build-menu-button').click();for(const kind of ['foundry','toolshop','smithy'])await expect(page.locator(`[data-build-kind=${kind}]`)).toBeVisible();
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
-  await expect(page.locator('[data-produce=sword]')).toBeDisabled();await expect(page.locator('[data-produce=armor]')).toBeDisabled();
+  await expect(page.locator('[data-produce=sword]')).toBeEnabled();await expect(page.locator('[data-produce=sword]')).toHaveText('Vyrobit až to půjde');await expect(page.locator('[data-produce=armor]')).toBeEnabled();
   await page.evaluate(()=>{const s=(window as any).prduch;s.settlement.storages.find((s:any)=>s.id==='smithy').items={steel:5,wood:5,rope:5};s.inspectBuilding(s.settlement.buildings.find((b:any)=>b.id==='smithy'));});
   const row=page.locator('.production-row:has([data-produce=sword])');
   await expect(row.locator('.production-description')).toContainText('Meč');

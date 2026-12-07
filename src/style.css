@@ -70,7 +70,7 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 .production-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;background:#ffffff09;border:1px solid #ffffff25;border-radius:7px;padding:7px 9px;margin:5px 0}
 .production-description{min-width:0}.production-description .item-label{font-size:13px;gap:5px;line-height:20px}.production-description .game-icon{width:20px;height:20px;flex-shrink:0}
 .production-description .production-duration{font-size:10px;color:#b9cbbf;margin-left:auto;white-space:nowrap}.production-cost{display:block;color:#b9cbbf;font-size:10px;line-height:1.35;margin-top:3px}
-.production-button{background:#d8eaaa;color:#243b2c;border:1px solid #adc387;border-radius:6px;padding:8px;font-size:11px;font-weight:600;white-space:nowrap;min-height:32px}.production-button:disabled{opacity:.4;cursor:default}
+.production-button{background:#d8eaaa;color:#243b2c;border:1px solid #adc387;border-radius:6px;padding:8px;font-size:11px;font-weight:600;white-space:normal;max-width:110px;line-height:1.25;min-height:32px}.production-button:disabled{opacity:.4;cursor:default}
 @media(max-height:850px){.production-row{padding:4px 6px;margin:3px 0;gap:5px}.production-description .item-label{font-size:12px;line-height:17px}.production-description .game-icon{width:17px;height:17px}.production-description .production-duration,.production-cost{font-size:9px}.production-cost{margin-top:2px}.production-button{padding:6px}}
 
 .build-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
