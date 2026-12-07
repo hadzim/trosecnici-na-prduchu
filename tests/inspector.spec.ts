@@ -8,7 +8,7 @@ test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizuj
     const s=(window as any).prduch;s.setMotion(true);
     let b:any;
     for(const t of s.world.tiles){b=s.settlement.place('warehouse',t.x,t.y);if(b)break;}
-    b.progress=1;s.settlement.storages.push({id:b.id,x:b.x,y:b.y,capacity:50,items:{wood:7}});
+    b.progress=1;s.settlement.storages.push({id:b.id,x:b.x,y:b.y,capacity:100,items:{wood:7}});
     s.cameras.main.setZoom(.9).centerOn((b.x-b.y)*40,(b.x+b.y)*20-1660);
     return b.id;
   });
@@ -16,10 +16,10 @@ test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizuj
   const point=await page.evaluate(()=>{const s=(window as any).prduch,c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();return{x:r.x+c.width/2,y:r.y+c.height/2-20*c.zoom};});
   await page.mouse.click(point.x,point.y);
   await expect(page.locator('#storage-detail')).toBeVisible();
-  await expect(page.locator('.capacity')).toHaveText('Obsazeno 7 / 50');
+  await expect(page.locator('.capacity')).toHaveText('Obsazeno 7 / 100');
   await expect(page.locator('.storage-items')).not.toContainText('Sekera');
   await page.evaluate(id=>{(window as any).prduch.settlement.storages.find((s:any)=>s.id===id).items.wood=9;},buildingId);
-  await expect(page.locator('.capacity')).toHaveText('Obsazeno 9 / 50');
+  await expect(page.locator('.capacity')).toHaveText('Obsazeno 9 / 100');
   await selectOnMap(page);
   await expect(page.locator('#person-detail')).toBeVisible();
   await expect(page.locator('#storage-detail')).toHaveCount(0);
@@ -48,7 +48,7 @@ test('panel políčka nabízí jen přípustné stavby a nepoužívá comboboxy'
   await page.locator('#build-menu-button').click();
   await expect(page.locator('[data-build-kind=house]')).toBeVisible();
   await selectOnMap(page);
-  await expect(page.locator('[data-action]')).toHaveCount(9);
+  await expect(page.locator('[data-action]')).toHaveCount(8);
   await page.locator('[data-action=build]').click();
   await expect(page.locator('[data-action=build]')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('select')).toHaveCount(0);

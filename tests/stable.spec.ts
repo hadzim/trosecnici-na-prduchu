@@ -74,7 +74,7 @@ test('vrak pojme lano, panel stáje nabízí zvětšení ohrady a zvířata se p
     return{animated,preserved,id:b.id,corral:b.corral.length,capacity:s.settlement.storages[0].capacity,rope:s.settlement.storages[0].items.rope,blocked:s.blocked.has(`${b.corral[0].x},${b.corral[0].y}`),sprite:s.stableAnimals.has('sheep-in-pen')};
   });
   expect(placed.animated&&placed.preserved).toBe(true);
-  expect(placed.capacity).toBe(7);
+  expect(placed.capacity).toBe(10);
   expect(placed.rope).toBe(1);
   expect(placed.corral).toBe(4);
   expect(placed.blocked).toBe(true);

@@ -11,7 +11,7 @@ for(const material of ['wood','stone'])test(`${material}: po těžbě jde nákla
     const source={id:'source',kind:material==='wood'?'pine':'stone',category:material==='wood'?'trees':'rocks',x:5,y:2,variant:0};
     const world={objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0},source],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<12?{x,y,terrain:'grass'}:undefined};
     const simDrops:any[]=[];const sim=new Settlement(world,[p],new Set(['1,1','5,2']),simDrops);
-    sim.storages[0].items={gold:7};
+    sim.storages[0].items={gold:10};
     const near=sim.place('house',8,3),far=sim.place('house',11,3);
     sim.target(p,source);
     const run=()=>{sim.update(.1);advanceSettler(p,.1);};
@@ -27,7 +27,7 @@ for(const material of ['wood','stone'])test(`${material}: po těžbě jde nákla
   expect(result.harvested.materials).toBe(0);
   const needed=material==='wood'?2:1,tool=material==='wood'?'axe':'pickaxe';
   expect(result.beforeUnload.near).toBe(needed);expect(result.beforeUnload.far).toBe(needed);
-  expect(result.beforeUnload.stock.gold).toBe(7);expect(result.beforeUnload.stock[material]??0).toBe(0);
+  expect(result.beforeUnload.stock.gold).toBe(10);expect(result.beforeUnload.stock[material]??0).toBe(0);
   expect(result.beforeUnload.ground).toBe(1);
   expect(result.stock[material]).toBe(1);expect(result.inventory).toEqual([{kind:tool,quantity:1}]);
 });
@@ -40,7 +40,7 @@ test('dva nosiči nepřeplní stavbu a přesunou přebytky na další parcelu',a
     const people=structuredClone((window as any).prduch.people.slice(0,2));
     people.forEach((p:any,i:number)=>Object.assign(p,{x:2,y:2+i,path:[],inventory:[{kind:'wood',quantity:2}],action:'carry'}));
     const world={objects:[{id:'wreck',kind:'wreck',category:'landmarks',x:1,y:1,variant:0}],tileAt:(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<12?{x,y,terrain:'grass'}:undefined};
-    const drops=[{ownerId:'tree',x:2,y:2,items:[{kind:'wood',quantity:2}]}];const sim=new Settlement(world,people,new Set(['1,1']),drops);sim.storages[0].items={gold:7};
+    const drops=[{ownerId:'tree',x:2,y:2,items:[{kind:'wood',quantity:2}]}];const sim=new Settlement(world,people,new Set(['1,1']),drops);sim.storages[0].items={gold:10};
     const near=sim.place('house',7,3),far=sim.place('house',10,3);
     sim.update(.1);const initial=people.map((p:any)=>sim.jobs.get(p.id)?.target);
     for(let i=0;i<600;i++){sim.update(.1);people.forEach((p:any)=>advanceSettler(p,.1));}

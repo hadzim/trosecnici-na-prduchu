@@ -27,7 +27,7 @@ async function clickWreck(page: Page) {
   });
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#storage-detail h2')).toContainText('Vrak');
-  await expect(page.locator('.capacity')).toContainText('/ 7');
+  await expect(page.locator('.capacity')).toContainText('/ 10');
 }
 
 test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page }) => {

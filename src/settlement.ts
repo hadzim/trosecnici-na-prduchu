@@ -76,7 +76,7 @@ export class Settlement {
   private corrals=new Map<string,CorralSimulation>();
   constructor(private world: World, private people: Settler[], private blocked: Set<string>, private drops: DeathSite[]) {
     const wreck = world.objects.find(o=>o.kind==='wreck') ?? people[0].spawn;
-    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:7,items:{axe:2,pickaxe:2,hammer:2,rope:1}});
+    this.storages.push({id:'wreck-store',x:wreck.x,y:wreck.y,capacity:10,items:{axe:2,pickaxe:2,hammer:2,rope:1}});
   }
 
   private updateProduction(dt:number) {
@@ -424,7 +424,7 @@ export class Settlement {
         person.workStatus=`Staví · ${Math.round(building!.progress*100)} %`;
         if(building!.progress>=1) {
           this.jobs.delete(person.id);
-          if(building!.kind==='warehouse')this.storages.push({id:building!.id,x:building!.x,y:building!.y,capacity:50,items:{},size:FOOTPRINTS.warehouse});
+          if(building!.kind==='warehouse')this.storages.push({id:building!.id,x:building!.x,y:building!.y,capacity:100,items:{},size:FOOTPRINTS.warehouse});
         }
       } else {
         const action=this.resourceAction(object!,person),required=toolFor(action);

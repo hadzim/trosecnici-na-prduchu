@@ -40,7 +40,7 @@ test('strážní věž stojí dvě dřeva a dva kameny a staví se dělníkem',a
   expect(result.unfunded).toBe(0);
   expect(result.kind).toBe('tower');expect(result.progress).toBe(1);
   expect(result.materials).toEqual({wood:2,stone:2});
-  expect(result.stock.wood).toBe(0);expect(result.stock.stone).toBe(0);expect(result.capacity).toBe(7);
+  expect(result.stock.wood).toBe(0);expect(result.stock.stone).toBe(0);expect(result.capacity).toBe(10);
   await expect(page.locator('#building-detail h2')).toHaveText('Strážní věž');
   await expect(page.locator('#building-detail')).not.toContainText('Schovaní obyvatelé');
   await page.locator('#clear-selection').click();
