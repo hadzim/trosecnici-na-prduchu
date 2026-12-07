@@ -804,7 +804,7 @@ export class IslandScene extends Phaser.Scene {
   setAction(action: WorkAction) { if (this.selectedPerson) { this.settlement.setAction(this.selectedPerson, action); this.notifyPeople(); } }
   placeBuilding(kind: Building['kind'], x: number, y: number) {
     const building = this.settlement.place(kind, x, y);
-    if (!building) { this.hooks.message('Celý půdorys musí být volný, bez vody, překážek a cest panáčků.'); return false; }
+    if (!building) { this.hooks.message('Celý půdorys musí být volný, bez vody a písku, překážek a cest panáčků.'); return false; }
     if (this.selectedPerson?.action === 'build') this.settlement.targetBuilding(this.selectedPerson, building);
     this.drawSettlement(); this.inspectBuilding(building); return true;
   }

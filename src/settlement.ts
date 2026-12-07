@@ -159,6 +159,7 @@ export class Settlement {
     return true;
   }
   private cellFree(x:number,y:number) {
+    if(this.world.tileAt(x,y)?.terrain!=='grass')return false;
     return !this.drops.some(d=>d.items.some(i=>i.quantity>0)&&Math.round(d.x)===x&&Math.round(d.y)===y) && walkable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));
   }
   private approach(person: Settler, target: Cell) {

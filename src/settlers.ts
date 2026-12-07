@@ -28,7 +28,7 @@ export function walkable(world: World, blocked: Set<string>, cell: Cell, size=1.
 }
 export function buildable(world: World, blocked: Set<string>, cell: Cell) {
   const terrain=world.tileAt(cell.x,cell.y)?.terrain;
-  return (terrain==='grass'||terrain==='sand')&&!blocked.has(key(cell));
+  return terrain==='grass'&&!blocked.has(key(cell));
 }
 /** Four neighbours prevent cutting diagonally through trees or across water. */
 export function findPath(world: World, blocked: Set<string>, start: Cell, goal: Cell, size=bodySize(start as Cell & {size?:number;kind?:string})): Cell[] | null {
