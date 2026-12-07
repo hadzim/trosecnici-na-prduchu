@@ -101,6 +101,7 @@ export class IslandScene extends Phaser.Scene {
   private stableVisuals=new Map<string,AnimalVisual>();
   private stableAnimals=new Map<string,Phaser.GameObjects.Image>();
   private lastWarning = -10000;
+  private nextFpsUpdate=0;
   private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
   private waves: { x: number; y: number; length: number; phase: number }[] = [];
@@ -771,6 +772,11 @@ export class IslandScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
+    if(_time>=this.nextFpsUpdate){
+      this.nextFpsUpdate=_time+500;
+      const label=document.querySelector('#fps-counter'),fps=this.game.loop.actualFps;
+      if(label)label.textContent=`${Number.isFinite(fps)?Math.round(Math.max(0,fps)):0} FPS`;
+    }
     const dt = Math.min(delta, 50) / 1000;
     const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();

@@ -79,3 +79,5 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 .build-cost>span{display:inline-flex;align-items:center;gap:3px}.build-cost .game-icon{width:17px;height:17px}
 #build-menu .build-grid .build-choice small{display:none}
 @media(max-height:700px){.build-grid{gap:5px}#build-menu .build-grid .build-choice{padding:4px!important;gap:2px!important}#build-menu .build-grid .building-icon{width:20px;height:20px}#build-menu>.section-hint{display:none}}
+
+.game-metrics{display:flex;align-items:center;gap:14px}#fps-counter{color:#b9cbc4;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:48px;text-align:right}@media(max-width:760px){.game-metrics{flex-direction:column;align-items:flex-end;gap:1px}#fps-counter{font-size:10px;line-height:1.2}}
