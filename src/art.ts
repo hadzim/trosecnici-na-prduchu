@@ -1,3 +1,4 @@
+import { MINERAL_MAX } from './minerals';
 import { equipped } from './equipment';
 import Phaser from 'phaser';
 import { type Species } from './world';
@@ -55,7 +56,7 @@ function berries(g: G) {
   }
 }
 
-function rock(g: G, kind: Species, variant: number) {
+function rock(g: G, kind: Species, variant: number, count=MINERAL_MAX) {
   const x = 80, y = 149;
   shadow(g, x, y, 60);
   brick(g, x - 19, y - 15, 29, 21, 13, 0xb7bdad, 0x8e9b91, 0x74867f, true);
@@ -63,7 +64,11 @@ function rock(g: G, kind: Species, variant: number) {
   brick(g, x + 13, y - 47, 29, 20, 14, 0xd1d2be, 0xa5afa0, 0x83968a, true);
   if (kind !== 'stone') {
     const c = { iron: [0xd69466, 0x996547, 0xb67c53], coal: [0x586365, 0x303f43, 0x405052], gold: [0xf8da78, 0xd29b45, 0xe9b650] }[kind as 'iron' | 'coal' | 'gold'];
-    for (const [dx, dy] of [[1, -28], [20, -23], [13, -48], [-18, -15]]) brick(g, x + dx, y + dy, 10, 7, 7, c[0], c[1], c[2]);
+    const spots=[[-24,-20],[-14,-18],[0,-26],[11,-22],[23,-27],[7,-44],[18,-47],[24,-38],[5,-34],[29,-16]];
+    for(const [dx,dy] of spots.slice(0,count)) {
+      g.fillStyle(c[1]);g.fillCircle(x+dx,y+dy,3.8);
+      g.fillStyle(c[0]);g.fillCircle(x+dx-.5,y+dy-1,2.7);
+    }
   }
 }
 
@@ -99,6 +104,9 @@ export function createArt(scene: Phaser.Scene) {
     else if (kind === 'wreck') wreck(g);
     else rock(g, kind, variant);
     g.generateTexture(`${kind}-${variant}`, 160, 172);
+  }
+  for(const kind of ['iron','coal','gold'] as const)for(let variant=0;variant<3;variant++)for(let count=0;count<=MINERAL_MAX;count++) {
+    g.clear();rock(g,kind,variant,count);g.generateTexture(`mineral-${kind}-${variant}-${count}`,160,172);
   }
   g.destroy();
   createAnimalTextures(scene);

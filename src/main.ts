@@ -1,3 +1,4 @@
+import { MINERAL_MAX, mineralRemaining } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory } from './production';
 import { EQUIPMENT_KINDS } from './equipment';
 import { itemIcon, actionIcon, buildingIcon } from './icons';
@@ -135,6 +136,7 @@ function renderSelection(object: WorldObject | null) {
   view = { kind: 'object', id: object.id };
   const info = SPECIES[object.kind];
   $('#context-content').innerHTML = `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x)+1}, ${Math.round(object.y)+1}]</p><p class="selection-description">${info.description}</p><p id="wildlife-state" class="section-hint"></p><span class="resource-tag">${info.resource}</span></section>`;
+  if(object.category==='minerals')$('#object-detail').insertAdjacentHTML('beforeend',`<p id="ore-count" class="health-status">Zbývá ${mineralRemaining(object)} / ${MINERAL_MAX} kusů · neobnovuje se</p>`);
   if (object.kind === 'wreck') renderStorage(scene.settlement, 'wreck-store', 'Vrak · skladiště');
   if (window.innerWidth <= 760) setSidebar(true);
 }
@@ -220,6 +222,10 @@ const { scene } = createGame(seed, {
   message: message => toast(message),
   population: () => renderLayers(),
   activity: status => {
+    if(view.kind==='object') {
+      const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id),label=document.querySelector('#ore-count');
+      if(object&&label){if(object.category==='minerals')label.textContent=`Zbývá ${mineralRemaining(object)} / ${MINERAL_MAX} kusů · neobnovuje se`;else renderSelection(object);}
+    }
     const element=document.querySelector('#wildlife-state');if(element)element.textContent=status;
     if(view.kind==='object') {
       const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id),title=document.querySelector('#object-detail h2');

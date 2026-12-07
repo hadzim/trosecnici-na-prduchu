@@ -1,3 +1,4 @@
+import { mineralRemaining } from './minerals';
 import { drawFactory } from './factory-art';
 import { isFactory } from './production';
 import { bodySize, trunkHeight } from './body-size';
@@ -395,6 +396,7 @@ export class IslandScene extends Phaser.Scene {
     return null;
   }
   private objectTexture(object:WorldObject) {
+    if(object.category==='minerals')return {key:`mineral-${object.kind}-${object.variant}-${mineralRemaining(object)}`,frame:undefined};
     return object.category==='animals'||object.category==='predators'?animalTexture(object):{key:`${object.kind}-${object.variant}`,frame:undefined};
   }
   private syncWildlifeArt(dt=0) {
@@ -442,6 +444,12 @@ export class IslandScene extends Phaser.Scene {
     for(const id of this.animalVisuals.keys())if(!live.has(id))this.animalVisuals.delete(id);
   }
 
+  private syncMineralArt() {
+    for(const object of this.world.objects)if(object.category==='minerals'||object.category==='rocks') {
+      const sprite=this.sprites.get(object.id);if(!sprite)continue;
+      const key=this.objectTexture(object).key;if(sprite.texture.key!==key)sprite.setTexture(key);
+    }
+  }
   selectObject(object: WorldObject | null) {
     if (object) this.selectPerson(null);
     this.selected = object;
@@ -779,6 +787,7 @@ export class IslandScene extends Phaser.Scene {
     const frame = Math.floor(_time / 80);
     if (Math.floor(_time / 250) !== this.settlementFrame) { this.settlementFrame = Math.floor(_time / 250); this.drawSettlement(); this.hooks.settlement(this.settlement); }
     if (frame !== this.lastMinimapFrame) {
+      this.syncMineralArt();
       this.lastMinimapFrame = frame; this.drawMinimap();
       const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
       const time=(seconds:number)=>`${Math.floor(Math.ceil(seconds)/60)}:${String(Math.ceil(seconds)%60).padStart(2,'0')}`;

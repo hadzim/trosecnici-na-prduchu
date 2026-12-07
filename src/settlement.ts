@@ -1,3 +1,4 @@
+import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
 import { findPath, walkable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
@@ -337,9 +338,15 @@ export class Settlement {
       } else {
         const action=this.resourceAction(object!),required=toolFor(action);
         if(required&&!this.has(person,required)) {this.jobs.delete(person.id);this.nextScan.set(person.id,0);continue;}
-        job.working=true;job.progress+=dt/(object!.category==='minerals'?8:4);
+        if(object!.category==='rocks'&&person.action==='mine'){this.jobs.delete(person.id);continue;}
+        job.working=true;job.progress+=dt/(object!.category==='minerals'?MINERAL_MINING_SECONDS:4);
         person.workStatus=`${ACTIONS[action]} · ${Math.min(100,Math.round(job.progress*100))} %`;
         if(job.progress>=1) {
+          if(object!.category==='minerals') {
+            const mineral=extractMineral(object!);
+            if(mineral){this.dropItems(object!,[{kind:mineral,quantity:1}],object!.id);this.harvestPiles.set(person.id,this.drops.length-1);}
+            this.jobs.delete(person.id);this.choose(person);continue;
+          }
           const kind=object!.category==='trees'?'wood':object!.category==='rocks'?'stone':object!.category==='animals'?'meat':object!.kind;
           this.dropItems(object!,[{kind,quantity:kind==='wood'?5:3}],object!.id);
           this.harvestPiles.set(person.id,this.drops.length-1);
