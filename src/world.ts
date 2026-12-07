@@ -1,3 +1,4 @@
+import { days, JUVENILE } from './game-time';
 import { MINERAL_MAX } from './minerals';
 import { bodySize, trunkHeight } from './body-size';
 export const MAP_SCALE = 2;
@@ -9,7 +10,7 @@ export const MAP_CENTER_Y = (MAP_SIZE - 1) * TILE_H / 2;
 export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
 export type Category = 'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
 export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
-export const ANIMAL_ADULT_AGE=120;
+export const ANIMAL_ADULT_AGE=JUVENILE;
 export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'wreck' | PredatorKind;
 export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
 export interface WorldObject { ore?:number; size?:number; trunkHeight?:number; id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string }

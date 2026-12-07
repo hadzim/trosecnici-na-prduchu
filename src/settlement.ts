@@ -1,3 +1,4 @@
+import { days, POSTPARTUM } from './game-time';
 import { hasBow, leaveTower } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory, type FactoryKind } from './production';
@@ -342,7 +343,7 @@ export class Settlement {
       } else if(job.kind==='build') {
         if(!this.has(person,'hammer')||building!.progress>=1) {this.jobs.delete(person.id);continue;}
         if(!Object.entries(COSTS[building!.kind]).every(([kind,n])=>(building!.materials[kind]??0)>=n)) {this.jobs.delete(person.id);this.nextScan.set(person.id,0);person.workStatus='Čeká na stavební materiál';continue;}
-        building!.progress=Math.min(1,building!.progress+dt/12);job.working=true;
+        building!.progress=Math.min(1,building!.progress+dt/days(3));job.working=true;
         person.workStatus=`Staví · ${Math.round(building!.progress*100)} %`;
         if(building!.progress>=1) {
           this.jobs.delete(person.id);
@@ -352,7 +353,7 @@ export class Settlement {
         const action=this.resourceAction(object!),required=toolFor(action);
         if(required&&!this.has(person,required)) {this.jobs.delete(person.id);this.nextScan.set(person.id,0);continue;}
         if(object!.category==='rocks'&&person.action==='mine'){this.jobs.delete(person.id);continue;}
-        job.working=true;job.progress+=dt/(object!.category==='minerals'?MINERAL_MINING_SECONDS:4);
+        job.working=true;job.progress+=dt/(object!.category==='minerals'?MINERAL_MINING_SECONDS:days(1));
         person.workStatus=`${ACTIONS[action]} · ${Math.min(100,Math.round(job.progress*100))} %`;
         if(job.progress>=1) {
           if(object!.category==='minerals') {

@@ -1,12 +1,13 @@
+import { days, GESTATION, BREEDING_INTERVAL, POSTPARTUM } from './game-time';
 import { inTowerZone, blockTowerZones, fleeTower, type TowerZone } from './tower-defense';
 import { bodySize } from './body-size';
 import { findPath, walkable, type Cell, type Settler } from './settlers';
 import { randomFrom, ANIMAL_ADULT_AGE, type PredatorKind, type World, type WorldObject } from './world';
 
 export const GROUP_RADIUS = 3;
-export const PREDATOR_SLEEP_SECONDS=120;
-export const BREEDING_INTERVAL_SECONDS=300;
-export const PREGNANCY_SECONDS=60;
+export const PREDATOR_SLEEP_SECONDS=days(8);
+export const BREEDING_INTERVAL_SECONDS=BREEDING_INTERVAL;
+export const PREGNANCY_SECONDS=GESTATION;
 export const HEART_SECONDS=5;
 export const isJuvenile=(object:WorldObject)=>(object.age??ANIMAL_ADULT_AGE)<ANIMAL_ADULT_AGE;
 export function isProtected(person: Settler, people: Settler[]) {
@@ -187,7 +188,7 @@ export class WildlifeSimulation {
     let id:string;do{id=`${mother.object.kind}-baby-${++this.birthSerial}`;}while(this.world.objects.some(o=>o.id===id));
     const baby:WorldObject={id,kind:mother.object.kind,category:mother.object.category,...position,variant:Math.floor(mother.random()*3),sex:mother.random()<.5?'male':'female',age:0,motherId:mother.object.id};
     this.world.objects.push(baby);this.agents.push(this.makeAgent(baby,this.agents.length+this.birthSerial));
-    mother.pregnancy=null;
+    mother.pregnancy=null;mother.breedingCooldown=POSTPARTUM;
     events.push({type:'born',baby});
   }
 

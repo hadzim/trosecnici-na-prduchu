@@ -1,3 +1,4 @@
+import { GameCalendar, formatDuration } from './game-time';
 import { towerZones, inTowerZone } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory } from './factory-art';
@@ -82,6 +83,7 @@ export class IslandScene extends Phaser.Scene {
   private pinchZoom = 1;
   private motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private simulationTime = 0;
+  calendar=new GameCalendar();
   private lastWaterFrame = -1;
   private lastMinimapFrame = -1;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -122,6 +124,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   loadIsland(seed: number) {
+    const date=document.querySelector('#game-date');if(date)date.textContent=this.calendar.reset();
     this.startPlacement(null);
     for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
     for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
@@ -712,6 +715,7 @@ export class IslandScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
     const dt = Math.min(delta, 50) / 1000;
+    const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();
     this.settlement.update(dt);
     const liveIds = new Set(this.world.objects.map(o => o.id));
@@ -793,7 +797,7 @@ export class IslandScene extends Phaser.Scene {
       this.syncMineralArt();
       this.lastMinimapFrame = frame; this.drawMinimap();
       const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
-      const time=(seconds:number)=>`${Math.floor(Math.ceil(seconds)/60)}:${String(Math.ceil(seconds)%60).padStart(2,'0')}`;
+      const time=formatDuration;
       if(agent) {
         const object=agent.object,states={wandering:'Prochází se',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera',mating:'Setkání s partnerem'};
         const age=isJuvenile(object)?`Mládě (${object.sex==='female'?'samička':'sameček'}) · dospěje za ${time(ANIMAL_ADULT_AGE-object.age!)}`:object.sex==='female'?'Dospělá samice':'Dospělý samec';

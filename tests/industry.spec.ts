@@ -2,13 +2,14 @@ import {test,expect} from '@playwright/test';
 test.beforeEach(async({page})=>{await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.scene.pause();});});
 
 test('slévárna spotřebuje rudu a uhlí a ocel i zbraně vznikají fyzicky na zemi',async({page})=>{
-  const r=await page.evaluate(()=>{
+  const r=await page.evaluate(async()=>{
+    const {RECIPES}=await import('/src/production.ts' as string);
     const s=(window as any).prduch,sim=s.settlement;
     const factories=['foundry','toolshop','smithy'].map((kind,i)=>({id:kind,kind,x:10+i*5,y:10,progress:1,materials:{}}));sim.buildings.push(...factories);sim.update(0);
-    const foundry=sim.storages.find((s:any)=>s.id==='foundry');foundry.items={iron:1,coal:1};sim.update(1);const started={...foundry.items};sim.update(7);
+    const foundry=sim.storages.find((s:any)=>s.id==='foundry');foundry.items={iron:1,coal:1};sim.update(1);const started={...foundry.items};sim.update(RECIPES.steel.seconds-1);
     const steel=s.deathSites.flatMap((d:any)=>d.items).filter((i:any)=>i.kind==='steel').reduce((n:number,i:any)=>n+i.quantity,0);
-    const tool=sim.storages.find((s:any)=>s.id==='toolshop');tool.items={wood:1,steel:1,rope:1};const queued=sim.queueProduction('toolshop','axe'),double=sim.queueProduction('toolshop','axe');sim.update(8);
-    const smith=sim.storages.find((s:any)=>s.id==='smithy');smith.items={steel:3,rope:1};const armor=sim.queueProduction('smithy','armor');sim.update(14);
+    const tool=sim.storages.find((s:any)=>s.id==='toolshop');tool.items={wood:1,steel:1,rope:1};const queued=sim.queueProduction('toolshop','axe'),double=sim.queueProduction('toolshop','axe');sim.update(RECIPES.axe.seconds);
+    const smith=sim.storages.find((s:any)=>s.id==='smithy');smith.items={steel:3,rope:1};const armor=sim.queueProduction('smithy','armor');sim.update(RECIPES.armor.seconds);
     return{started,steel,queued,double,armor,goods:s.deathSites.flatMap((d:any)=>d.items).map((i:any)=>i.kind),tool:tool.items,smith:smith.items,wrong:sim.queueProduction('foundry','sword')};
   });
   expect(r.started).toEqual({iron:0,coal:0});expect(r.steel).toBe(1);expect(r.queued).toBe(true);expect(r.double).toBe(false);expect(r.armor).toBe(true);expect(r.goods).toEqual(expect.arrayContaining(['steel','axe','armor']));expect(r.wrong).toBe(false);
@@ -45,7 +46,7 @@ test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
   await expect(page.locator('[data-produce=sword]')).toBeDisabled();await expect(page.locator('[data-produce=armor]')).toBeDisabled();
   await page.evaluate(()=>{const s=(window as any).prduch;s.settlement.storages.find((s:any)=>s.id==='smithy').items={steel:5,wood:5,rope:5};s.inspectBuilding(s.settlement.buildings.find((b:any)=>b.id==='smithy'));});
-  await page.locator('[data-produce=sword]').click();await expect(page.locator('#building-detail')).toContainText('Meč · 10 s');
+  await page.locator('[data-produce=sword]').click();await expect(page.locator('#building-detail')).toContainText('Meč · 2 dny');
   await page.screenshot({path:'.preview/kovarna.png'});
 });
 
