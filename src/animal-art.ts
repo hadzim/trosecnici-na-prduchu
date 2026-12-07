@@ -1,13 +1,13 @@
+import {IsoModel as Model,add,type V} from './iso-model';
 import { animalJuvenileAge as juvenileAge } from './game-time';
 import Phaser from 'phaser';
 
 import type { WorldObject } from './world';
 import type { WildlifeAgent } from './wildlife';
 
-type V = [number, number, number];
 type Style = 'sheep' | 'sheep-male' | 'deer' | 'deer-female' | 'boar' | 'hare' | 'horse' | 'donkey' | 'donkey-carrier' | 'wolf' | 'bear' | 'tiger' | 'jaguar';
 type Pose = 'idle' | 'walk' | 'run' | 'rest';
-interface Face { points: V[]; color: string; depth: number }
+
 export interface AnimalVisual {
   x: number; y: number; heading: number; phase: number; rest: number; pose: Pose; frame: number;
 }
@@ -19,71 +19,6 @@ const POSES: [Pose, number][] = [['idle', 1], ['walk', 6], ['run', 6], ['rest', 
 const DIRECTIONS = [0, 1, 3, 4, 5];
 const MIRROR = [false, false, true, false, false, false, true, true];
 const DRAW_DIRECTION = [0, 1, 0, 3, 4, 5, 4, 3];
-const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const normal = (v: V): V => { const length = Math.hypot(...v); return v.map(x => x / length) as V; };
-
-function shade(color: number, light: number) {
-  const channel = (shift: number) => Math.round(Math.min(255, ((color >> shift) & 255) * light));
-  return `rgb(${channel(16)},${channel(8)},${channel(0)})`;
-}
-
-// Bevelled solids, lit and projected with the same axes as the island.
-// Bake shared atlases once instead of rebuilding meshes for every animal/tick.
-class Model {
-  readonly faces: Face[] = [];
-  private cosine: number;
-  private sine: number;
-  constructor(direction: number) {
-    this.cosine = Math.cos(direction * Math.PI / 4);
-    this.sine = Math.sin(direction * Math.PI / 4);
-  }
-  private rotate([x, y, z]: V): V { return [x * this.cosine - y * this.sine, x * this.sine + y * this.cosine, z]; }
-  private face(points: V[], color: number) {
-    const rotated = points.map(p => this.rotate(p));
-    const n = normal(cross(sub(rotated[1], rotated[0]), sub(rotated[2], rotated[0])));
-    if (dot(n, [1, 1, 1]) <= .001) return;
-    this.faces.push({ points: rotated, color: shade(color, .8 + dot(n, [-.35, .55, .9]) * .3), depth: rotated.reduce((sum, p) => sum + p[0] + p[1] + p[2], 0) / points.length });
-  }
-  block(center: V, size: V, color: number, bevel = .17, pitch = 0, taper = 0) {
-    const [w, d, h] = size.map(n => n / 2), b = Math.min(w, d, h) * bevel;
-    const ring = (z: number, inset: number) => {
-      const x = w - inset, y = d - inset, cut = Math.min(b, x * .4, y * .4);
-      return [[-x + cut, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x + cut, y], [-x, y - cut], [-x, -y + cut]].map(([px, py]) => {
-        const c = Math.cos(pitch), s = Math.sin(pitch);
-        return add(center, [px * c + z * s, py, z * c - px * s]);
-      });
-    };
-    const tip = Math.min(w, d) * taper;
-    const rings = [ring(-h, b), ring(-h + b, 0), ring(h - b, tip), ring(h, b + tip)];
-    this.face([...rings[0]].reverse(), color); this.face(rings[3], color);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) {
-      const j = (i + 1) % 8;
-      this.face([rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], color);
-    }
-  }
-  bone(a: V, b: V, width: number, depth: number, color: number) {
-    const delta = sub(b, a), center = add(a, delta.map(n => n / 2) as V);
-    this.block(center, [width, depth, Math.hypot(...delta)], color, .3, Math.atan2(delta[0], delta[2]));
-  }
-  draw(context: CanvasRenderingContext2D) {
-    this.faces.sort((a, b) => a.depth - b.depth);
-    let top = GROUND;
-    for (const face of this.faces) {
-      context.beginPath();
-      face.points.forEach(([x, y, z], i) => {
-        const px = WIDTH / 2 + (x - y) * .9, py = GROUND + (x + y) * .45 - z;
-        top = Math.min(top, py);
-        if (i) context.lineTo(px, py); else context.moveTo(px, py);
-      });
-      context.closePath(); context.fillStyle = face.color; context.fill();
-      context.lineWidth = .45; context.strokeStyle = face.color; context.stroke();
-    }
-    return top;
-  }
-}
 
 interface Anatomy { length: number; width: number; height: number; leg: number; fur: number; pale: number; dark: number }
 const ANATOMY: Record<string, Anatomy> = {
