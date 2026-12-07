@@ -61,6 +61,7 @@ const dist = (a: Cell, b: Cell) => {
   return Math.hypot(a.x-Math.max(b.x,Math.min(a.x,b.x+size-1)),a.y-Math.max(b.y,Math.min(a.y,b.y+size-1)));
 };
 const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? false : action === 'catch' ? object.category === 'animals' && canTame(object.kind) : action === 'mine' ? object.category === 'minerals' : false;
+const TREE_WORK_RADIUS=6;
 
 export class Settlement {
   buildings: Building[] = [];
@@ -591,8 +592,20 @@ export class Settlement {
     const kinds=[...new Set(this.drops.flatMap(d=>d.items.filter(i=>i.quantity>0&&this.productMatches(effective,i.kind)).map(i=>i.kind)))];
     for(const kind of kinds)if(this.canDeliver(kind)&&this.fetchGround(person,kind))return;
     if(kinds.length) {person.workStatus='Čeká na místo ve skladu nebo na stavbu';return;}
-    const candidates=this.world.objects.filter(o=>matches(effective,o)).sort((a,b)=>dist(person,a)-dist(person,b));
-    for(const object of candidates.slice(0,15))if(this.assign(person,'resource',object.id,object))return;
+    for(const object of this.resourceCandidates(person,effective))if(this.assign(person,'resource',object.id,object))return;
+  }
+  private resourceCandidates(person:Settler,action:WorkAction) {
+    const objects=this.world.objects.filter(o=>matches(action,o));
+    if(action!=='chop')return objects.sort((a,b)=>dist(person,a)-dist(person,b)).slice(0,15);
+    const stores=this.storages.filter(s=>!s.factory);
+    const ranked=objects.map(object=>{
+      const storageDistance=Math.min(...stores.map(store=>dist(object,store)));
+      const buildingDistance=Math.min(...this.buildings.map(building=>dist(object,building)));
+      const tier=storageDistance<=TREE_WORK_RADIUS?0:buildingDistance<=TREE_WORK_RADIUS?1:2;
+      return {object,tier,proximity:tier===0?storageDistance:tier===1?buildingDistance:0,distance:dist(person,object)};
+    }).sort((a,b)=>a.tier-b.tier||a.proximity-b.proximity||a.distance-b.distance);
+    // Keep pathfinding bounded, but try the next priority if nearby trees are unreachable.
+    return [0,1,2].flatMap(tier=>ranked.filter(candidate=>candidate.tier===tier).slice(0,15).map(candidate=>candidate.object));
   }
   private productMatches(action:WorkAction,kind:string) {
     return action==='chop'?kind==='wood':action==='stone'?kind==='stone':action==='hunt'?kind==='meat':action==='mine'?['iron','coal','gold'].includes(kind):false;
