@@ -82,7 +82,7 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 
 .game-metrics{display:flex;align-items:center;gap:14px}#fps-counter{color:#b9cbc4;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:48px;text-align:right}@media(max-width:760px){.game-metrics{flex-direction:column;align-items:flex-end;gap:1px}#fps-counter{font-size:10px;line-height:1.2}}
 
-body:has(#inventory-panel) #inventory-button{color:var(--lime)}
+.sidebar:has(#inventory-panel) #inventory-button{background:#d8eaaa;color:#243b2c}
 .sidebar:has(#inventory-panel) .context-heading{margin-bottom:10px;padding-bottom:7px}
 #inventory-panel h2{margin-bottom:8px}#inventory-panel>.section-hint{font-size:11px;line-height:1.45;margin:0 0 10px}
 #inventory-panel .inventory-total{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;color:#b9cbc4;font-size:12px}#inventory-total{color:#d8eaaa;font-size:20px;font-variant-numeric:tabular-nums;margin-left:auto;margin-right:5px}
