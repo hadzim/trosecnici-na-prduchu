@@ -8,8 +8,8 @@
 </style>
 <main>
   <div class="eyebrow">OSTROV PRDUCH · VÝBĚR VZHLEDU</div>
-  <h1>Jakou stáj postavíme?</h1>
-  <p class="intro">Tři různé podoby ve stejném izometrickém pohledu. Každá má budovu 3 × 2 políčka a navazující ohradu 1 × 2. Tlačítkem si můžeš jednotlivý návrh zvětšit.</p>
+  <h1>Vybraná stáj: otevřené boxy a dřevěný šindel</h1>
+  <p class="intro">Zvolená varianta C má nově střechu z překládaných dřevěných šindelů. Budova zabírá 3 × 2 políčka a navazuje na ni ohrada 1 × 2. Původní návrhy A a B zůstávají pro porovnání.</p>
   <nav aria-label="Zobrazení návrhů">
     <button data-view="all" aria-pressed="true">Všechny vedle sebe</button>
     <button data-view="a" aria-pressed="false">A · Dřevěná</button>
@@ -19,7 +19,7 @@
   <div class="designs">
     <article data-design="a"><div class="art"><span class="letter">A</span><canvas width="720" height="570" aria-label="Dřevěná stáj se zelenou sedlovou střechou, seníkem a ohradou"></canvas></div><div class="description"><span class="tag">DŘEVO · SENÍK · ZELENÁ STŘECHA</span><h2>Ostrovní stodůlka</h2><p>Útulná dřevěná stáj na kamenné podezdívce. Výrazná sedlová střecha, seník nad vchodem a vrata s křížovou výztuhou.</p><div class="details">Tradiční farma, teplé dřevo a výrazná silueta.</div></div></article>
     <article data-design="b"><div class="art"><span class="letter">B</span><canvas width="720" height="570" aria-label="Světlá zděná stáj s červenou valbovou střechou a krytým zápražím"></canvas></div><div class="description"><span class="tag">SVĚTLÉ ZDIVO · TAŠKY · ZÁPRAŽÍ</span><h2>Vesnická stáj</h2><p>Světlé stěny, pískovcové rohy a červená valbová střecha. Nízké kryté zápraží a širší vrata dávají budově klidnější, robustní vzhled.</p><div class="details">Barevnější a zdobnější stavba pro rozrůstající se osadu.</div></div></article>
-    <article data-design="c"><div class="art"><span class="letter">C</span><canvas width="720" height="570" aria-label="Otevřený dřevěný přístřešek s modrozelenou střechou, dvěma boxy a senem"></canvas></div><div class="description"><span class="tag">OTEVŘENÉ BOXY · TRÁMY · SENO</span><h2>Pastýřský přístřešek</h2><p>Vzdušná stáj na dřevěných sloupech. Pod nízkou pultovou střechou jsou vidět dva boxy, zásoba sena a krmítko.</p><div class="details">Nejjednodušší podoba; zvířata a vybavení zůstávají na očích.</div></div></article>
+    <article data-design="c"><div class="art"><span class="letter">C</span><canvas width="720" height="570" aria-label="Otevřený dřevěný přístřešek se šindelovou střechou, dvěma boxy a senem"></canvas></div><div class="description"><span class="tag">OTEVŘENÉ BOXY · DŘEVĚNÝ ŠINDEL · SENO</span><h2>Pastýřský přístřešek</h2><p>Vzdušná stáj na dřevěných sloupech. Pod nízkou šindelovou střechou jsou vidět dva boxy, zásoba sena a krmítko.</p><div class="details">Vybraná varianta C s přírodní dřevěnou střechou.</div></div></article>
   </div>
   <footer>Ohrada, ovečky i okolí jsou u všech návrhů stejné. Vybíráme podobu budovy; cenu ani pravidla stáje tento náhled nemění.</footer>
 </main>
@@ -226,12 +226,17 @@ function designC(s){
   hay(s,.3,.3,.2,.6,.54);hay(s,.36,.33,.54,.48,.46);
   hay(s,1.8,.35,.2,.64,.62);
   s.box(1.8,1.25,.2,.73,.28,.22,wood);s.box(1.85,1.28,.42,.63,.22,.035,'#d7bd65');
-  const roof='#408a98';
-  s.roof([[-.14,-.12,2.01],[3.14,-.12,2.01],[3.14,2.16,1.57],[-.14,2.16,1.57]],roof,6,9);
-  s.beam([-.14,2.16,1.54],[3.14,2.16,1.54],.1,'#276774');
-  for(const x of [-.14,3.14])s.beam([x,-.12,1.98],[x,2.16,1.54],.08,lightWood);
-  // Small offset roof studs keep the shelter related to the children's buildings.
-  for(const x of [.3,1,1.7,2.4])for(const y of [.28,.9,1.52])s.box(x,y,2.01-(y+.12)*.193+.006,.085,.085,.025,'#65a5aa');
+  const at=(x,y,lift=0)=>[x,y,2.01-(y+.12)*.193+lift],dy=2.28/8,dx=3.28/16;
+  s.surface([at(-.14,-.12),at(3.14,-.12),at(3.14,2.195),at(-.14,2.195)],'#795b37');
+  for(let row=0;row<8;row++)for(let column=-1;column<16;column++){
+    const x=Math.max(-.14,-.14+(column+(row%2)*.5)*dx),X=Math.min(3.14,-.14+(column+1+(row%2)*.5)*dx-.008);if(X<=x)continue;
+    const y=-.12+row*dy,Y=y+dy+.035,color=['#b68b53','#a87a46','#c0985c','#af834b'][(column+row*3+12)%4];
+    s.surface([at(x,y,.04),at(X,y,.04),at(X,Y,.04),at(x,Y,.04)],color);
+    s.surface([at(x,Y,.04),at(X,Y,.04),at(X,Y,.005),at(x,Y,.005)],'#82613b',[0,1,0]);
+    if((column+row)%3===0){const u=x+(X-x)*.35;s.surface([at(u,y+.04,.041),at(u+.009,y+.04,.041),at(u+.009,Y-.03,.041),at(u,Y-.03,.041)],'#937043')}
+  }
+  s.beam([-.14,2.19,1.55],[3.14,2.19,1.55],.09,darkWood);
+  for(const x of [-.14,3.14])s.beam([x,-.12,2],[x,2.19,1.55],.08,lightWood);
 }
 function render(canvas,variant){
   const ctx=canvas.getContext('2d'),s=new Scene();floor(s);[designA,designB,designC][variant](s);corral(s);
@@ -243,5 +248,6 @@ document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener
   document.querySelectorAll('article').forEach(card=>card.hidden=value!=='all'&&card.dataset.design!==value);
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
 }));
+document.querySelector('[data-view=c]').click();
 </script>
 </html>
