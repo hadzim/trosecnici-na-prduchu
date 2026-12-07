@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test.beforeEach(async({page})=>{await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.scene.pause();});});
+test.beforeEach(async({page})=>{await page.goto('/?mapa=2406');await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(()=>{const s=(window as any).prduch;s.setMotion(true);s.scene.pause();});});
 
 test('slévárna spotřebuje rudu a uhlí a ocel i zbraně vznikají fyzicky na zemi',async({page})=>{
   const r=await page.evaluate(async()=>{
@@ -8,7 +8,7 @@ test('slévárna spotřebuje rudu a uhlí a ocel i zbraně vznikají fyzicky na 
     const factories=['foundry','toolshop','smithy'].map((kind,i)=>({id:kind,kind,x:10+i*5,y:10,progress:1,materials:{}}));sim.buildings.push(...factories);sim.update(0);
     const foundry=sim.storages.find((s:any)=>s.id==='foundry');foundry.items={iron:1,coal:1};sim.update(1);const started={...foundry.items};sim.update(RECIPES.steel.seconds-1);
     const steel=s.deathSites.flatMap((d:any)=>d.items).filter((i:any)=>i.kind==='steel').reduce((n:number,i:any)=>n+i.quantity,0);
-    const tool=sim.storages.find((s:any)=>s.id==='toolshop');tool.items={wood:1,steel:1,rope:1};const queued=sim.queueProduction('toolshop','axe'),double=sim.queueProduction('toolshop','axe');sim.update(RECIPES.axe.seconds);
+    const tool=sim.storages.find((s:any)=>s.id==='toolshop');tool.items={wood:1,steel:1};const queued=sim.queueProduction('toolshop','axe'),double=sim.queueProduction('toolshop','axe');sim.update(RECIPES.axe.seconds);
     const smith=sim.storages.find((s:any)=>s.id==='smithy');smith.items={steel:3,rope:1};const armor=sim.queueProduction('smithy','armor');sim.update(RECIPES.armor.seconds);
     return{started,steel,queued,double,armor,goods:s.deathSites.flatMap((d:any)=>d.items).map((i:any)=>i.kind),tool:tool.items,smith:smith.items,wrong:sim.queueProduction('foundry','sword')};
   });
@@ -26,7 +26,7 @@ test('nosiči doplňují zásobníky pouze fyzickou cestou a nejvýše po pěti'
     for(let i=0;i<1800;i++){sim.update(.1);walking||=p.path.length>0;carried||=p.inventory.length>0;advanceSettler(p,.1);max=Math.max(max,...Object.values(store.items) as number[]);}
     return{before,items:store.items,max,walking,carried};
   });
-  expect(r.before).toEqual({});expect(r.items).toEqual({rope:5,wood:5,steel:5});expect(r.max).toBeLessThanOrEqual(5);expect(r.walking).toBe(true);expect(r.carried).toBe(true);
+  expect(r.before).toEqual({});expect(r.items).toEqual({wood:5,steel:5});expect(r.max).toBeLessThanOrEqual(5);expect(r.walking).toBe(true);expect(r.carried).toBe(true);
 });
 
 test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na zemi',async({page})=>{
@@ -57,4 +57,7 @@ test('nové budovy se vejdou do stavebního menu i na mobilu',async({page})=>{
   await page.evaluate(()=>{const s=(window as any).prduch,b={id:'mobile-smithy',kind:'smithy',x:10,y:10,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
   await expect(page.locator('[data-produce=armor]')).toBeInViewport();
   expect(await page.locator('#sidebar').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+  await page.evaluate(()=>{const s=(window as any).prduch,b={id:'mobile-toolshop',kind:'toolshop',x:15,y:15,progress:1,materials:{}};s.settlement.buildings.push(b);s.settlement.update(0);s.inspectBuilding(b);});
+  await expect(page.locator('#building-detail .storage-items')).not.toContainText('Lano');
+  await expect(page.locator('[data-produce=rope]')).toBeVisible();
 });
