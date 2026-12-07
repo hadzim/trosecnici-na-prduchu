@@ -204,11 +204,6 @@ export class IslandScene extends Phaser.Scene {
       poly(this.terrain, points, (sand ? sandColors : grassColors)[tile.variant]);
       this.terrain.lineStyle(.7, sand ? 0xf1dfae : 0xbfce91, .21);
       this.terrain.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
-      // Softly raised round studs make the surface read as a construction toy.
-      for (const dx of [-17, 17]) {
-        this.terrain.fillStyle(sand ? 0xcbb77e : 0x819f5e, .35); this.terrain.fillEllipse(x + dx, y + 2, 13, 7);
-        this.terrain.fillStyle(sand ? 0xecda9e : 0xb1cc83, .4); this.terrain.fillEllipse(x + dx, y, 13, 7);
-      }
       if (!sand && random() < .12) {
         const px = x + (random() - .5) * 34, py = y + (random() - .5) * 10;
         this.terrain.lineStyle(1.3, 0x5b8b4c, .6); this.terrain.lineBetween(px, py, px - 2, py - 5); this.terrain.lineBetween(px, py, px + 3, py - 4);

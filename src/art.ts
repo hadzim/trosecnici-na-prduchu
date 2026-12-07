@@ -29,7 +29,7 @@ function pine(g: G, variant: number) {
   shadow(g, x, bottom - 4, 53);
   brick(g, x, bottom - 32, 13, 9, 29, 0xb2874b, 0x87613c, 0x684d34);
   const colors = variant === 1 ? [0x93bd61, 0x5b9650, 0x3c774c] : [0x79ab57, 0x4f8e4d, 0x34724a];
-  for (let i = 0; i < 3; i++) brick(g, x, bottom - 47 - i * 22, 65 - i * 16, 34 - i * 8, 24, colors[0], colors[1], colors[2], true);
+  for (let i = 0; i < 3; i++) brick(g, x, bottom - 47 - i * 22, 65 - i * 16, 34 - i * 8, 24, colors[0], colors[1], colors[2]);
 }
 
 function oak(g: G, variant: number) {
@@ -37,9 +37,9 @@ function oak(g: G, variant: number) {
   shadow(g, x, bottom - 4, 62);
   brick(g, x, bottom - 49, 16, 12, 47, 0xb58a4c, 0x886239, 0x705332);
   const top = variant === 2 ? 0xb1c86c : 0x9ec868;
-  brick(g, x - 18, bottom - 78, 42, 24, 28, top, 0x76a351, 0x588f46, true);
-  brick(g, x + 17, bottom - 75, 43, 26, 28, 0x9ac260, 0x75a14f, 0x588a46, true);
-  brick(g, x, bottom - 99, 52, 30, 30, 0xb5d478, 0x86b359, 0x679d4c, true);
+  brick(g, x - 18, bottom - 78, 42, 24, 28, top, 0x76a351, 0x588f46);
+  brick(g, x + 17, bottom - 75, 43, 26, 28, 0x9ac260, 0x75a14f, 0x588a46);
+  brick(g, x, bottom - 99, 52, 30, 30, 0xb5d478, 0x86b359, 0x679d4c);
 }
 
 function berries(g: G) {
