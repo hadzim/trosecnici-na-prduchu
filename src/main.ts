@@ -395,7 +395,7 @@ function renderPeople(people: Settler[], selected: string | null) {
   const detail=$('#person-detail');
   if (detail.dataset.person !== person.id) {
     detail.dataset.person = person.id;
-    detail.innerHTML = `<h3>${person.name}</h3><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
+    detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">Najít</button></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
     $('#person-state').insertAdjacentHTML('afterend', `<div id="person-actions" role="group" aria-label="${isCarrier(person)?'Činnost nosiče':'Akce trosečníka'}">${Object.entries(ACTIONS).filter(([id])=>!isCarrier(person)||id==='carry').map(([id,label])=>`<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`).join('')}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`);
 
   }
@@ -470,6 +470,10 @@ document.addEventListener('click', event => {
 
 
   if (target.closest('#give-move')) { setSidebar(false);  toast('Klikni na volnou zem, kam má panáček dojít.'); }
+  if(target.closest('#find-person')&&scene.selectedPerson){
+    scene.selectPerson(scene.selectedPerson.id,true);
+    if(window.innerWidth<=760)setSidebar(false);
+  }
   if (target.closest('#stop-person')) scene.stopPerson();
   if (target.closest('#leave-house')) scene.setAction('move');
 });

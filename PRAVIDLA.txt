@@ -343,6 +343,10 @@ Nad panelem jsou ikony informací o mapě, stavění, inventáře a postav.
 Informace o mapě otevře také název ostrova v horní liště.
 Seznam postav ukazuje jméno, zdraví, činnost a nesené předměty;
 kliknutí na řádek vybere stejnou postavu jako kliknutí na mapě.
+V detailu vybrané postavy je vedle jména tlačítko „Najít“. Přesune
+kameru na její aktuální polohu a při příliš vzdáleném pohledu ji
+přiblíží. Pracovní pokyn ani trasu nemění. Na mobilu se poté panel
+zavře, aby byla postava na mapě vidět; její výběr zůstává zachovaný.
 
 V průchodné mělké vodě se lidé, oslíci nosiči a zvířata pohybují
 poloviční rychlostí oproti souši. Zpomalení platí i při běhu a lovu.
