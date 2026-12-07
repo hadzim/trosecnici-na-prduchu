@@ -196,6 +196,7 @@ Kovárna:
 Vrak má kapacitu 10 kusů. Na začátku obsahuje:
   - 2 sekery, 2 krumpáče a 2 kladiva.
   - 2 lana.
+  - 1 luk.
 
 Dokončené skladiště má kapacitu 100 jednotlivých předmětů.
 Kapacita se počítá po kusech, nikoli po druzích zboží.
