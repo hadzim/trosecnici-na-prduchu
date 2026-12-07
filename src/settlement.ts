@@ -1,3 +1,4 @@
+import { hasBow, leaveTower } from './tower-defense';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory, type FactoryKind } from './production';
 import { isEquipment } from './equipment';
@@ -116,6 +117,7 @@ export class Settlement {
   }
   setAction(person: Settler, action: WorkAction) {
     if(action==='hunt')action='move';
+    leaveTower(person);
     this.groundTargets.delete(person.id);
     this.resourceTargets.delete(person.id);
     this.buildingTargets.delete(person.id);
@@ -149,6 +151,7 @@ export class Settlement {
     this.storages=this.storages.filter(s=>s.id!==id);
     for(const cell of footprint(building.kind,building.x,building.y))this.blocked.delete(`${cell.x},${cell.y}`);
     for(const person of this.people) {
+      if(person.tower===id)this.setAction(person,'move');
       const job=this.jobs.get(person.id),sheltered=person.sheltered===id,preferred=this.buildingTargets.get(person.id)===id;
       if(sheltered)person.sheltered=undefined;
       if(preferred)this.buildingTargets.delete(person.id);
@@ -159,6 +162,7 @@ export class Settlement {
     return true;
   }
   private cellFree(x:number,y:number) {
+    if(this.people.some(p=>p.towerExit?.x===x&&p.towerExit?.y===y))return false;
     if(this.world.tileAt(x,y)?.terrain!=='grass')return false;
     return !this.drops.some(d=>d.items.some(i=>i.quantity>0)&&Math.round(d.x)===x&&Math.round(d.y)===y) && walkable(this.world,this.blocked,{x,y}) && !this.world.objects.some(o=>Math.round(o.x)===x&&Math.round(o.y)===y) && !this.people.some(p=>(Math.round(p.x)===x&&Math.round(p.y)===y)||p.path.some(c=>c.x===x&&c.y===y));
   }
@@ -186,8 +190,12 @@ export class Settlement {
     person.sheltered = undefined; this.jobs.set(person.id, { kind, target, progress: 0 }); return true;
   }
   enter(person: Settler, building: Building) {
-    const occupied = this.people.filter(p => p.sheltered === building.id || (this.jobs.get(p.id)?.kind === 'shelter' && this.jobs.get(p.id)?.target === building.id)).length;
-    return building.kind === 'house' && building.progress >= 1 && occupied < 2 && this.assign(person, 'shelter', building.id, building);
+    if(person.tower===building.id||person.health<=0||building.progress<1)return false;
+    if(building.kind!=='house'&&building.kind!=='tower')return false;
+    if(building.kind==='tower'&&!hasBow(person))return false;
+    const occupied=this.people.filter(p=>p.sheltered===building.id||p.tower===building.id||(this.jobs.get(p.id)?.kind==='shelter'&&this.jobs.get(p.id)?.target===building.id)).length;
+    if(occupied>=2)return false;
+    this.setAction(person,'move');return this.assign(person,'shelter',building.id,building);
   }
   target(person: Settler, object: WorldObject) {
     const action = person.action ?? 'move';
@@ -281,6 +289,7 @@ export class Settlement {
     for(const person of this.people) {
       this.enforceCapacity(person);
       if(person.health<=0) {this.jobs.delete(person.id);this.resourceTargets.delete(person.id);continue;}
+      if(person.tower){person.workStatus='Hlídá ze strážní věže';continue;}
       if(person.sheltered) {person.workStatus='Schovaný v domě';continue;}
       let job=this.jobs.get(person.id);
       if(job)job.working=false;
@@ -323,8 +332,11 @@ export class Settlement {
         }
         drop!.items=drop!.items.filter(i=>i.quantity>0);this.jobs.delete(person.id);this.nextScan.set(person.id,0);
       } else if(job.kind==='shelter') {
-        if(this.people.filter(p=>p.sheltered===building!.id).length<2) {
-          this.putDown(person,()=>true);person.sheltered=building!.id;person.action='move';
+        if(this.people.filter(p=>p.sheltered===building!.id||p.tower===building!.id).length<2) {
+          if(building!.kind==='tower') {
+            if(!hasBow(person)){this.jobs.delete(person.id);continue;}
+            person.towerExit={x:person.x,y:person.y};person.x=building!.x;person.y=building!.y;person.tower=building!.id;person.path=[];person.action='move';
+          } else {this.putDown(person,()=>true);person.sheltered=building!.id;person.action='move';}
         }
         this.jobs.delete(person.id);
       } else if(job.kind==='build') {

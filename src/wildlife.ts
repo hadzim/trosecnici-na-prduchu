@@ -1,3 +1,4 @@
+import { inTowerZone, blockTowerZones, fleeTower, type TowerZone } from './tower-defense';
 import { bodySize } from './body-size';
 import { findPath, walkable, type Cell, type Settler } from './settlers';
 import { randomFrom, ANIMAL_ADULT_AGE, type PredatorKind, type World, type WorldObject } from './world';
@@ -9,7 +10,7 @@ export const PREGNANCY_SECONDS=60;
 export const HEART_SECONDS=5;
 export const isJuvenile=(object:WorldObject)=>(object.age??ANIMAL_ADULT_AGE)<ANIMAL_ADULT_AGE;
 export function isProtected(person: Settler, people: Settler[]) {
-  return person.health > 0 && (!!person.sheltered || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
+  return person.health > 0 && (!!person.sheltered || !!person.tower || people.some(other => other.id !== person.id && other.health > 0 && !other.sheltered && !other.tower && Math.hypot(person.x - other.x, person.y - other.y) <= GROUP_RADIUS));
 }
 export interface WildlifeAgent {
   object: WorldObject;
@@ -33,8 +34,9 @@ const rounded = (cell: Cell): Cell => ({ x: Math.round(cell.x), y: Math.round(ce
 
 export class WildlifeSimulation {
   agents: WildlifeAgent[];
+  private guardZones:TowerZone[]=[];
   private birthSerial=0;
-  constructor(private world: World, private people: Settler[], private blocked: Set<string>) {
+  constructor(private world: World, private people: Settler[], private blocked: Set<string>,private getGuardZones:()=>TowerZone[]=()=>[]) {
     const counts=new Map<string,number>();
     this.agents = world.objects.filter(o => o.category === 'animals' || o.category === 'predators').map((object, i) => {
       const count=counts.get(object.kind)??0;counts.set(object.kind,count+1);
@@ -49,17 +51,21 @@ export class WildlifeSimulation {
   }
 
   update(dt: number): WildlifeEvent[] {
+    this.guardZones=this.getGuardZones();
+    const outside=new Map(this.agents.filter(a=>a.object.category==='predators'&&!inTowerZone(a.object,this.guardZones)).map(a=>[a.object,{x:a.object.x,y:a.object.y}]));
     const events: WildlifeEvent[] = [];
-    const protectedPeople = this.people.filter(person => !person.sheltered && isProtected(person, this.people));
+    const protectedPeople = this.people.filter(person => !person.sheltered && !person.tower && isProtected(person, this.people));
     const dangerousGround = new Set(this.blocked);
     for (const person of protectedPeople) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
       const cell = { x: Math.round(person.x) + dx, y: Math.round(person.y) + dy };
       if (distance(cell, person) <= 2.5) dangerousGround.add(`${cell.x},${cell.y}`);
     }
+    const peacefulGround=new Set(dangerousGround);blockTowerZones(dangerousGround,this.world,this.guardZones);
     const livePrey = this.agents.filter(agent => agent.object.category === 'animals' && agent.object.health! > 0);
     const hunters = this.agents.filter(agent => agent.object.category === 'predators'&&!isJuvenile(agent.object)&&agent.sleeping<=0&&agent.eating<=0&&agent.hearts<=0);
     for (const agent of this.agents) {
       const object = agent.object, predator = object.category === 'predators';
+      if(fleeTower(agent,this.world,this.blocked,this.guardZones,dt))continue;
       if (object.health! <= 0) continue;
       const wasJuvenile=isJuvenile(object);
       object.age=Math.min(ANIMAL_ADULT_AGE,(object.age??ANIMAL_ADULT_AGE)+dt);
@@ -105,7 +111,7 @@ export class WildlifeSimulation {
       if (predator&&!isJuvenile(object)) {
         const preyTarget = livePrey.find(prey => prey.object.id === agent.targetId && prey.object.health! > 0);
         const target = personTarget?.health && !isProtected(personTarget, this.people) ? personTarget : preyTarget?.object;
-        if (target && walkable(this.world,this.blocked,rounded(target),bodySize(object)) && distance(object, target) <= 1.1 && !protectedPeople.some(person => distance(person, object) < 2.5)) {
+        if (target && !inTowerZone(object,this.guardZones)&&!inTowerZone(target,this.guardZones)&&walkable(this.world,this.blocked,rounded(target),bodySize(object)) && distance(object, target) <= 1.1 && !protectedPeople.some(person => distance(person, object) < 2.5)) {
           agent.state = 'attacking'; agent.path = [];
           if (agent.cooldown <= 0) {
             agent.cooldown = 1.4;
@@ -125,7 +131,7 @@ export class WildlifeSimulation {
         const candidates = [
           ...this.people.filter(person => person.health > 0 && !isProtected(person, this.people)),
           ...livePrey.filter(prey => prey.object.health! > 0).map(prey => prey.object),
-        ].filter(target => distance(object, target) < 11).sort((a, b) => distance(object, a) - distance(object, b));
+        ].filter(target=>!inTowerZone(target,this.guardZones)).filter(target => distance(object, target) < 11).sort((a, b) => distance(object, a) - distance(object, b));
         agent.targetId = null;
         for (const candidate of candidates.slice(0, 5)) {
           const route = findPath(this.world, dangerousGround, object, rounded(candidate));
@@ -154,6 +160,7 @@ export class WildlifeSimulation {
       this.world.objects = this.world.objects.filter(object => !dead.has(object.id));
     }
     this.reproduce(events);
+    for(const agent of this.agents){const old=outside.get(agent.object);if(old&&inTowerZone(agent.object,this.guardZones)){agent.object.x=old.x;agent.object.y=old.y;agent.path=[];agent.targetId=null;agent.think=0;}}
     return events;
   }
 

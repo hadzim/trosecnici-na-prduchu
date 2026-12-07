@@ -1,3 +1,4 @@
+import { hasBow, towerZones, inTowerZone } from './tower-defense';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import { FACTORIES, RECIPES, factoryInputs, isFactory } from './production';
 import { EQUIPMENT_KINDS } from './equipment';
@@ -168,6 +169,10 @@ function renderFactory(building:Building) {
   const recipes=Object.entries(RECIPES).filter(([,r])=>r.building===building.kind);
   $('#context-content').innerHTML=`<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Nosiči sem přinášejí suroviny. Každá surovina má 5 míst. Výrobky čekají na zemi u budovy.</p><div class="storage-items">${factoryInputs(building.kind).map(kind=>`<div><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span><strong>${store?.items[kind]??0} / 5</strong></div>`).join('')}</div><h3>Výroba</h3>${building.kind==='foundry'?'<p class="section-hint">Ocel se vyrábí automaticky.</p>':''}${recipes.map(([item,r])=>`<button class="production-choice" data-produce="${item}" data-factory="${building.id}" ${scene.settlement.canProduce(building.id,item)?'':'disabled'}><span class="item-label">${itemIcon(item)}${ITEMS[item]}</span><small>${Object.entries(r.inputs).map(([k,n])=>`${n}× ${ITEMS[k]}`).join(' + ')} · ${r.seconds} s</small></button>`).join('')}<p class="section-hint">${building.production?.length?building.production.map((job,i)=>`${ITEMS[job.item]}${i===0?` · ${Math.ceil(job.remaining)} s`:''}`).join(' → '):'Čeká na suroviny nebo zadání výroby.'}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
 }
+function renderTower(building:Building) {
+  const guards=scene.people.filter(p=>p.tower===building.id),zone=towerZones([building],scene.people)[0];
+  $('#context-content').innerHTML=`<section id="building-detail"><h2>${buildingIcon('tower')}Strážní věž</h2><p>Obsazeno ${guards.length} / 2</p><p id="tower-range">${zone?`Ochrana okolí: ${zone.radius} políček`:'Bez lučištníka okolí nechrání.'}</p><p class="section-hint">Jeden lučištník chrání 10 políček, dva 12. Postava musí mít luk v ruce.</p>${guards.map(p=>`<button class="person-stop" data-descend="${p.id}">${p.name} · sestoupit</button>`).join('')}<h3>Poslat lučištníka</h3>${scene.people.filter(p=>guards.length<2&&p.health>0&&!p.tower&&!p.sheltered&&hasBow(p)).map(p=>`<button class="person-stop" data-station="${p.id}" data-tower="${building.id}" ${guards.length>=2?'disabled':''}>${p.name} · na věž</button>`).join('')||(guards.length>=2?'<p>Věž je plně obsazená.</p>':'<p>Nejprve dej postavě do ruky luk. Pak ji pošli sem tlačítkem nebo pravým kliknutím na věž.</p>')}<button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
+}
 function renderBuilding(building: Building) {
   const stamp=JSON.stringify([building,scene.people.filter(p=>p.sheltered===building.id).map(p=>p.id),scene.settlement.storages.find(s=>s.id===building.id)]);
   const previous=document.querySelector<HTMLElement>('#building-detail, #storage-detail');
@@ -175,6 +180,7 @@ function renderBuilding(building: Building) {
   view={kind:'building',id:building.id};
   const title=BUILDING_NAMES[building.kind];
   if(building.progress>=1&&isFactory(building.kind)){renderFactory(building);return;}
+  if(building.kind==='tower'&&building.progress>=1){renderTower(building);return;}
   if(building.progress>=1 && building.kind==='warehouse') renderStorage(scene.settlement,building.id,title,building.kind);
   else $('#context-content').innerHTML=`<section id="building-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${title}</h2>${building.progress<1?`<p>Rozestavěno · ${Math.round(building.progress*100)} %</p><p>Dřevo ${building.materials.wood??0}/${COSTS[building.kind].wood}<br>Kámen ${building.materials.stone??0}/${COSTS[building.kind].stone}</p><p class="section-hint">Dokončí trosečník s akcí Stavět.</p>`:building.kind==='tower'?'<p>Dřevěná strážní věž s vyvýšeným ochozem, zábradlím a žlutou vlajkou.</p>':`<h3>Schovaní obyvatelé</h3><p>${scene.people.filter(p=>p.sheltered===building.id).map(p=>p.name).join(', ') || 'Dům je prázdný.'}</p><p>Obsazeno ${scene.people.filter(p=>p.sheltered===building.id).length} / 2</p>`}</section>`;
 
@@ -292,17 +298,22 @@ function renderPeople(people: Settler[], selected: string | null) {
     gear.dataset.stamp=gearStamp;
     gear.innerHTML=`<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment??[]).map(i=>ITEMS[i.kind]).join(', ')||'volné'}</p><div class="equipment-controls">${(person.equipment??[]).map(i=>`<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`).join('')}${person.inventory.filter(i=>i.kind==='armor').map(i=>`<button data-equip="${i.kind}" ${(person.equipment??[]).length?'disabled':''}>${itemIcon(i.kind)}Obléct brnění</button>`).join('')}${person.inventory.map(i=>`<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(k=>(scene.settlement.stock[k]??0)>0).map(k=>`<button data-take-gear="${k}" ${inventoryCount(person)>=2?'disabled':''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`).join('')}</div>`;
   }
-  $('#leave-house').hidden = !person.sheltered;
+  $('#leave-house').hidden = !person.sheltered&&!person.tower;
+  $('#leave-house').textContent=person.tower?'Sestoupit z věže':'Vyjít z domu';
   $('#person-state').textContent = personActivity(person);
   $('#person-health').textContent = `Zdraví ${person.health} / 100`;
   (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
-  $('#person-protection').textContent = person.sheltered ? 'V bezpečí uvnitř domu' : person.health <= 0 ? 'Za chvíli bude opět u lodi.' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
+  $('#person-protection').textContent = person.tower ? 'Na strážní věži' : person.sheltered ? 'V bezpečí uvnitř domu' : person.health <= 0 ? 'Za chvíli bude opět u lodi.' : inTowerZone(person,towerZones(scene.settlement.buildings,people)) ? 'Pod ochranou strážní věže' : isProtected(person, people) ? 'Ve skupince · chráněn před šelmami' : 'Sám · pozor na šelmy!';
   $('#person-location').textContent = `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
   $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
   $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;
 }
 document.addEventListener('click', event => {
   const target = event.target as HTMLElement;
+  const station=target.closest<HTMLElement>('[data-station]'),descend=target.closest<HTMLElement>('[data-descend]');
+  if(station){const p=scene.people.find(p=>p.id===station.dataset.station),b=scene.settlement.buildings.find(b=>b.id===station.dataset.tower);if(p&&b){if(!scene.settlement.enter(p,b))toast('Věž je plná nebo k ní není cesta.');renderTower(b);}}
+  if(descend){const p=scene.people.find(p=>p.id===descend.dataset.descend);if(p){const b=scene.settlement.buildings.find(b=>b.id===p.tower);scene.settlement.setAction(p,'move');if(b)renderTower(b);}}
+
   const production=target.closest<HTMLElement>('[data-produce]');
   if(production){scene.settlement.queueProduction(production.dataset.factory!,production.dataset.produce!);const b=scene.settlement.buildings.find(b=>b.id===production.dataset.factory);if(b)renderFactory(b);}
   const equipment=target.closest<HTMLElement>('[data-equip], [data-unequip], [data-drop-held], [data-take-gear]');

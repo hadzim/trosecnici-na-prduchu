@@ -10,7 +10,7 @@ export const CARRY_CAPACITY=2;
 export const TOOL_KINDS=['axe','pickaxe','hammer'] as const;
 export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
 export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress';
-export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; equipment?: InventoryItem[]; action?: WorkAction; sheltered?: string; workStatus?: string }
+export interface Settler extends Cell { size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; equipment?: InventoryItem[]; tower?:string; towerExit?:Cell; action?: WorkAction; sheltered?: string; workStatus?: string }
 const SETTLER_PROFILES = [
   { name: 'Jáchym', appearance: 'ninja', color: 0xe1d4b2, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
   { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
@@ -79,7 +79,7 @@ export function advanceSettler(person: Settler, delta: number) {
 export function respawnSettler(person: Settler): DeathSite | null {
   if (person.health > 0) return null;
   const site: DeathSite = { ownerId: person.id, x: person.x, y: person.y, items: [...person.inventory,...(person.equipment??[])].map(item => ({ ...item })) };
-  person.inventory = [];person.equipment=[];
+  person.inventory = [];person.equipment=[];person.tower=undefined;person.towerExit=undefined;
   person.x = person.spawn.x; person.y = person.spawn.y;
   person.health = 100; person.path = [];
   person.action = 'move'; person.sheltered = undefined; person.workStatus = undefined;

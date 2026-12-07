@@ -1,3 +1,4 @@
+import { towerZones, inTowerZone } from './tower-defense';
 import { mineralRemaining } from './minerals';
 import { drawFactory } from './factory-art';
 import { isFactory } from './production';
@@ -154,7 +155,7 @@ export class IslandScene extends Phaser.Scene {
       if (object.category !== 'animals' && object.category !== 'predators') this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
-    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked);
+    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked,()=>towerZones(this.settlement?.buildings??[],this.people));
     this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
     for (const person of this.people) {
@@ -374,8 +375,8 @@ export class IslandScene extends Phaser.Scene {
       const building=this.pickBuilding(x,y);
       if(building && building.progress<1) {
         this.setAction('build');this.settlement.targetBuilding(person,building);
-      } else if(building?.kind==='house') {
-        if(!this.settlement.enter(person,building)) this.hooks.message('Dům je plný nebo k němu není cesta. Vejdou se dva lidé.');
+      } else if(building?.kind==='house'||building?.kind==='tower') {
+        if(!this.settlement.enter(person,building)) this.hooks.message('Budova je plná, není k ní cesta nebo chybí luk. Na věži mohou být dva lučištníci.');
       } else this.movePerson(tile.x,tile.y);
     }
     this.notifyPeople();
@@ -465,7 +466,7 @@ export class IslandScene extends Phaser.Scene {
     this.selection.clear();
     if (this.selectedPerson) {
       const person = this.selectedPerson, pos = toWorld(person.x, person.y);
-      this.selection.lineStyle(2 / this.cameras.main.zoom, person.health <= 0 ? 0x879395 : isProtected(person, this.people) ? 0xb9ed96 : 0xf2a36f, .95);
+      this.selection.lineStyle(2 / this.cameras.main.zoom, person.health <= 0 ? 0x879395 : (isProtected(person, this.people)||inTowerZone(person,towerZones(this.settlement.buildings,this.people))) ? 0xb9ed96 : 0xf2a36f, .95);
       this.selection.strokeEllipse(pos.x, pos.y, 48, 25);
       if (person.path.length) {
         const points = [pos, ...person.path.map(cell => toWorld(cell.x, cell.y))];
@@ -549,6 +550,7 @@ export class IslandScene extends Phaser.Scene {
     const person = this.selectedPerson;
     if (!person) return false;
     if (person.health <= 0) { this.hooks.message('Trosečník se právě vrací k lodi.'); return false; }
+    if(person.tower)this.settlement.setAction(person,'move');
     // Finish the current edge when redirecting, so a new order never cuts a corner.
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
@@ -568,7 +570,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   private notifyPeople() {
-    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory, p.equipment])]);
+    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory, p.equipment, p.tower])]);
     if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
   }
 
@@ -651,7 +653,7 @@ export class IslandScene extends Phaser.Scene {
       const kind=pieces[index];image.setVisible(!!kind&&!person.sheltered&&person.health>0);if(!kind)return;
       const tool=isToolItem(kind),side=pieces.length===1?1:index===0?-1:1,flip=(side<0)!==body.flipX;
       image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,tool ? .75 : .6).setScale(tool?1:.7);
-      image.setPosition(p.x+side*(body.flipX?-20:20),body.y-47).setDepth(p.y+.2+index*.01).setFlipX(flip);
+      image.setPosition(body.x+side*(body.flipX?-20:20),body.y-47).setDepth(body.depth+.2+index*.01).setFlipX(flip);
       image.setRotation(tool&&working?(flip?-1:1)*(-.65+(Math.sin(time/100)+1)*.7):0);
     });
   }
@@ -727,15 +729,16 @@ export class IslandScene extends Phaser.Scene {
       const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
       createPersonTextures(this,person);
       sprite.setTexture(personTexture(person)).setVisible(!person.sheltered);
-      sprite.setPosition(pos.x, pos.y + 21 + (person.path.length ? Math.sin(_time / 90) * 1.5 : 0)).setDepth(pos.y);
+      const towerLift=person.tower?-160:0,guards=this.people.filter(p=>person.tower&&p.tower===person.tower),towerSide=guards.length>1?(guards.indexOf(person)?17:-17):0;
+      sprite.setPosition(pos.x+towerSide,pos.y+21+towerLift+(person.path.length?Math.sin(_time/90)*1.5:0)).setDepth(pos.y+(person.tower?.6:0));
       if (person.x !== previousX || person.y !== previousY) sprite.setFlipX(person.x - previousX - (person.y - previousY) < 0);
       const sink=this.wading.apply(sprite,this.world,person,21,8,_time/1000);
       this.syncHeldItems(person,_time);
-      this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118 + sink).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
+      this.nameLabels.get(person.id)!.setPosition(sprite.x, pos.y - 118 + sink + towerLift).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
       if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
       else if (person.health < 100 || this.selectedPerson?.id === person.id) {
-        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(pos.x - 19, pos.y - 112 + sink, 38, 5);
-        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(pos.x - 18, pos.y - 111 + sink, 36 * person.health / 100, 3);
+        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(sprite.x - 19, pos.y - 112 + sink + towerLift, 38, 5);
+        this.healthBars.fillStyle(person.health < 35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - 111 + sink + towerLift, 36 * person.health / 100, 3);
       }
     }
     for(const tree of this.world.objects)if(tree.category==='trees') {
