@@ -81,3 +81,14 @@ button.brand{background:transparent;text-align:left;padding:0;border-radius:10px
 @media(max-height:700px){.build-grid{gap:5px}#build-menu .build-grid .build-choice{padding:4px!important;gap:2px!important}#build-menu .build-grid .building-icon{width:20px;height:20px}#build-menu>.section-hint{display:none}}
 
 .game-metrics{display:flex;align-items:center;gap:14px}#fps-counter{color:#b9cbc4;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:48px;text-align:right}@media(max-width:760px){.game-metrics{flex-direction:column;align-items:flex-end;gap:1px}#fps-counter{font-size:10px;line-height:1.2}}
+
+body:has(#inventory-panel) #inventory-button{color:var(--lime)}
+.sidebar:has(#inventory-panel) .context-heading{margin-bottom:10px;padding-bottom:7px}
+#inventory-panel h2{margin-bottom:8px}#inventory-panel>.section-hint{font-size:11px;line-height:1.45;margin:0 0 10px}
+#inventory-panel .inventory-total{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;color:#b9cbc4;font-size:12px}#inventory-total{color:#d8eaaa;font-size:20px;font-variant-numeric:tabular-nums;margin-left:auto;margin-right:5px}
+.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.inventory-entry{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:4px;align-items:center;padding:9px 5px;background:#ffffff07;border:1px solid #ffffff15;border-radius:7px;min-width:0}
+.inventory-entry .game-icon{width:18px;height:18px}.inventory-entry>span{font-size:10px;overflow-wrap:anywhere}.inventory-entry>strong{font-size:14px;color:#d8eaaa;font-variant-numeric:tabular-nums}.inventory-entry.is-empty{opacity:.45}
+@media(max-height:750px){.inventory-entry{padding:5px}.inventory-grid{gap:4px}#inventory-panel>.section-hint{font-size:10px;margin-bottom:6px}#inventory-panel .inventory-total{margin:5px 0 7px}}
+
+@media(max-width:380px){.topbar .brand{gap:6px}.topbar .brand-mark{width:26px;height:26px}.topbar .brand-mark svg{width:23px;height:23px}.topbar .brand h1{font-size:11px;letter-spacing:.6px}}

@@ -1,3 +1,4 @@
+import {inventoryTotals} from './inventory';
 import {corralCapacity} from './corral-layout';
 import { formatDuration } from './game-time';
 import { calendarLifeCycle } from './game-time';
@@ -18,6 +19,7 @@ import { MAP_SIZE, SPECIES, objectName, BERRY_MAX, type Category, type World, ty
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const icons = {
+  inventory:icon('<path d="m3 7 9-4 9 4-9 4ZM3 7v10l9 4 9-4V7M12 11v10"/>'),
   menu: icon('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   help: icon('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 2-2.5 2-2.5 4M12 17h.01"/>'),
   plus: icon('<path d="M12 5v14M5 12h14"/>'),
@@ -39,6 +41,7 @@ $('#menu-toggle').innerHTML = icons.menu;
 $('#sidebar-map-button').innerHTML=icons.grid;
 $('#build-menu-button').innerHTML=actionIcon('build');
 $('#people-menu-button').innerHTML=icons.people;
+$('#inventory-button').innerHTML=`${icons.inventory}<span>Inventář</span>`;
 $('#help-button').innerHTML = `${icons.help}<span>Jak hrát</span>`;
 $('#zoom-in').innerHTML = icons.plus;
 $('#zoom-out').innerHTML = icons.minus;
@@ -73,7 +76,7 @@ function setSidebar(open: boolean, nonModal = false) {
 $('#menu-toggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
 $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
-type View = { kind: 'none' } | {kind:'map'} | {kind:'build-menu'} | {kind:'people'} | {kind:'drop';index:number} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
+type View = { kind: 'none' } | {kind:'inventory'} | {kind:'map'} | {kind:'build-menu'} | {kind:'people'} | {kind:'drop';index:number} | { kind: 'person'; id: string } | { kind: 'object'; id: string } | { kind: 'building'; id: string } | {kind:'tile';x:number;y:number};
 let view: View = { kind: 'none' };
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
@@ -83,6 +86,21 @@ function emptyPanel() {
 function personActivity(person: Settler) {
   return person.health <= 0 ? 'Vrací se k lodi' : person.workStatus ?? (person.path.length ? `Na cestě · zbývá ${person.path.length} políček` : 'Čeká na tvůj pokyn');
 }
+function renderInventory(){
+  const totals=inventoryTotals(scene.people,scene.settlement.storages,scene.deathSites,scene.settlement.buildings);
+  const stamp=JSON.stringify(totals);
+  if(view.kind==='inventory'&&document.querySelector<HTMLElement>('#inventory-panel')?.dataset.stamp===stamp)return;
+  view={kind:'inventory'};
+  const kinds=[...new Set([...Object.keys(ITEMS),...Object.keys(totals)])];
+  const count=Object.values(totals).reduce((sum,item)=>sum+item.total,0);
+  $('#context-content').innerHTML=`<section id="inventory-panel"><h2>Inventář</h2><p class="section-hint">Předměty v rukou, na těle, ve skladech a na zemi včetně rozestavěných staveb.</p><p class="inventory-total">Celkem <strong id="inventory-total">${count}</strong> ks</p><div class="inventory-grid">${kinds.map(kind=>{
+    const item=totals[kind]??{hands:0,equipped:0,storage:0,ground:0,total:0};
+    const detail=`V rukou: ${item.hands} · Na těle: ${item.equipped} · Ve skladech: ${item.storage} · Na zemi: ${item.ground}`;
+    return `<div class="inventory-entry${item.total?'':' is-empty'}" data-item="${kind}" title="${detail}">${itemIcon(kind)}<span>${ITEMS[kind]??kind}</span><strong aria-label="${ITEMS[kind]??kind}: ${item.total}">${item.total}</strong></div>`;
+  }).join('')}</div></section>`;
+  $('#inventory-panel').dataset.stamp=stamp;
+}
+
 function renderPeopleList(people: Settler[]) {
   const ids=JSON.stringify(people.map(person=>person.id));
   if(document.querySelector<HTMLElement>('#people-menu')?.dataset.ids!==ids) {
@@ -292,6 +310,7 @@ const { scene } = createGame(seed, {
   },
   site: (x,y) => { renderTile(x,y); if(window.innerWidth<=760) setSidebar(true,true); },
   settlement: settlement => {
+    if(view.kind==='inventory')renderInventory();
     if(view.kind==='drop')renderDrop(view.index);
     if(view.kind==='build-menu')renderBuildMenu();
     if(view.kind==='map') renderMapInfo();
@@ -321,6 +340,11 @@ function openMapInfo() {
 }
 $('#map-info-button').addEventListener('click',openMapInfo);
 $('#sidebar-map-button').addEventListener('click',openMapInfo);
+$('#inventory-button').addEventListener('click',()=>{
+  if(!world)return;
+  scene.startPlacement(null);scene.selectPerson(null);scene.selectObject(null);renderInventory();
+  if(window.innerWidth<=760)setSidebar(true);
+});
 $('#people-menu-button').addEventListener('click',()=>{
   if(!world)return;
   scene.startPlacement(null);scene.selectPerson(null);scene.selectObject(null);
