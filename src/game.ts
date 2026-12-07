@@ -364,10 +364,12 @@ export class IslandScene extends Phaser.Scene {
     }
     const object=this.pickObject(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
-    const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':object?.category==='animals'?'hunt':undefined;
+    const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':undefined;
     if(action && object) {
       this.setAction(action);
       this.settlement.target(person,object);
+    } else if(object?.category==='animals') {
+      this.hooks.message('Lov zv??at je zat?m vypnut?.');
     } else if(object?.category==='predators') {
       this.hooks.message('Šelmy zatím nelze lovit.');
     } else {

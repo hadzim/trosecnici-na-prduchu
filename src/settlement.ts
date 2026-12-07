@@ -1,7 +1,7 @@
 import { findPath, walkable, CARRY_CAPACITY, TOOL_KINDS, inventoryCount, type InventoryItem, type Cell, type Settler, type WorkAction, type DeathSite } from './settlers';
 import type { World, WorldObject } from './world';
 
-export const ACTIONS: Record<WorkAction, string> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', hunt: 'Zabít zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
+export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
 export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo' };
 export const COSTS = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 } };
 export const BUILDING_NAMES = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž' };
@@ -29,7 +29,7 @@ const dist = (a: Cell, b: Cell) => {
   const size=targetSize(b);
   return Math.hypot(a.x-Math.max(b.x,Math.min(a.x,b.x+size-1)),a.y-Math.max(b.y,Math.min(a.y,b.y+size-1)));
 };
-const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? object.category === 'animals' : action === 'mine' ? object.category === 'minerals' : false;
+const matches = (action: WorkAction, object: WorldObject) => action === 'chop' ? object.category === 'trees' : action === 'stone' ? object.category === 'rocks' : action === 'hunt' ? false : action === 'mine' ? object.category === 'minerals' : false;
 
 export class Settlement {
   buildings: Building[] = [];
@@ -49,6 +49,7 @@ export class Settlement {
   }
 
   setAction(person: Settler, action: WorkAction) {
+    if(action==='hunt')action='move';
     this.groundTargets.delete(person.id);
     this.resourceTargets.delete(person.id);
     this.buildingTargets.delete(person.id);
@@ -289,7 +290,7 @@ export class Settlement {
       const unfinished=this.sites(person)[0];
       effective=unfinished?this.missing(unfinished,'wood')?'chop':this.missing(unfinished,'stone')?'stone':'build':'chop';
       if(!unfinished) {
-        const choices:[WorkAction,number][]=[['chop',this.stock.wood??0],['stone',this.stock.stone??0],['hunt',this.stock.meat??0],['mine',(this.stock.iron??0)+(this.stock.coal??0)+(this.stock.gold??0)]];
+        const choices:[WorkAction,number][]=[['chop',this.stock.wood??0],['stone',this.stock.stone??0],['mine',(this.stock.iron??0)+(this.stock.coal??0)+(this.stock.gold??0)]];
         effective=choices.filter(([a])=>this.world.objects.some(o=>matches(a,o))||this.drops.some(d=>d.items.some(i=>i.quantity>0&&this.productMatches(a,i.kind)))).sort((a,b)=>a[1]-b[1])[0]?.[0]??'move';
       }
     }
