@@ -499,12 +499,19 @@ export class Settlement {
     person.sheltered = undefined; this.jobs.set(person.id, { kind, target, progress: 0 }); return true;
   }
   enter(person: Settler, building: Building) {
-    if(isCarrier(person)||person.tower===building.id||person.health<=0||building.progress<1)return false;
-    if(building.kind!=='house'&&building.kind!=='tower')return false;
-    if(building.kind==='tower'&&!hasBow(person))return false;
-    const occupied=this.people.filter(p=>p.sheltered===building.id||p.tower===building.id||(this.jobs.get(p.id)?.kind==='shelter'&&this.jobs.get(p.id)?.target===building.id)).length;
-    if(occupied>=(building.kind==='tower'?TOWER_CAPACITY:2))return false;
+    if(this.entryBlockReason(person,building))return false;
     this.setAction(person,'move');return this.assign(person,'shelter',building.id,building);
+  }
+  entryBlockReason(person:Settler,building:Building):string|null {
+    if(isCarrier(person))return 'Oslík nosič nemůže vstoupit do budovy.';
+    if(person.tower===building.id)return 'Postava už tuto věž obsazuje.';
+    if(person.health<=0)return 'Postava se právě vrací k lodi.';
+    if(building.progress<1)return 'Budova ještě není dokončená.';
+    if(building.kind!=='house'&&building.kind!=='tower')return 'Do této budovy nelze vstoupit.';
+    if(building.kind==='tower'&&!hasBow(person))return 'Pro obsazení věže musí mít postava luk v ruce.';
+    const occupied=this.people.filter(p=>p.sheltered===building.id||p.tower===building.id||(this.jobs.get(p.id)?.kind==='shelter'&&this.jobs.get(p.id)?.target===building.id)).length;
+    if(occupied>=(building.kind==='tower'?TOWER_CAPACITY:2))return building.kind==='tower'?'Věž je obsazená. Pojme jednoho lučištníka.':'Dům je plný.';
+    return null;
   }
   target(person: Settler, object: WorldObject) {
     if(isCarrier(person))return false;

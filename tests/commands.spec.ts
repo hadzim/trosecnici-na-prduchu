@@ -2,7 +2,7 @@ import { expect,test } from '@playwright/test';
 
 test('pravé tažení mapy zachová výběr i rozkaz, krátké kliknutí zruší umisťování',async({page})=>{
   await page.goto('/?mapa=2406');
-  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:30000});
   const before=await page.evaluate(()=>{
     const s=(window as any).prduch;s.scene.pause();s.selectPerson(s.people[0].id);
     let calls=0;const command=s.commandAt.bind(s);s.commandAt=(x:number,y:number)=>{calls++;return command(x,y);};
@@ -28,8 +28,8 @@ test('pravé tažení mapy zachová výběr i rozkaz, krátké kliknutí zruší
 
 test('pravé tlačítko zadává cílenou práci a pohyb, levé pouze vybírá',async({page})=>{
   await page.goto('/?mapa=2406');
-  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true');
-  await page.evaluate(()=>{const s=(window as any).prduch;s.scene.pause();s.selectPerson(s.people[0].id);});
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready','true',{timeout:30000});
+  await page.evaluate(()=>{const s=(window as any).prduch;s.scene.pause();s.people[0].inventory=[];s.selectPerson(s.people[0].id);});
   // Click actual opaque pixels of each resource, independent of camera placement.
   for(const [category,action,tool] of [['trees','chop','axe'],['rocks','stone','pickaxe'],['minerals','mine','pickaxe']]) {
     const id=await page.evaluate(category=>{

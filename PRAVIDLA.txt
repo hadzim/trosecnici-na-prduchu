@@ -346,6 +346,15 @@ Levé tlačítko vybírá postavu, zvíře, budovu či políčko.
 Pravé kliknutí s vybraným člověkem zadává akci podle cíle:
 strom = kácet, skála = těžit, parcela = stavět, předmět = přenášet,
 volné místo = dojít tam. Potřebný nástroj si postava nejdřív obstará.
+Při výběru postavy se u kurzoru myši zobrazuje ikonka a název akce
+pravého kliknutí: například „Pokácet strom“, „Vytěžit kámen“,
+„Vytěžit nerost“, „Přenést předměty“, „Stavět“, „Schovat se do domu“,
+„Obsadit věž“ nebo „Jít sem“. Text upozorní na vyzvednutí nástroje
+nebo čekání na něj. U věže bez luku, obsazené věže, plného domu
+a neprůchodného místa ukazuje nedostupnost a důvod. Věž pojme jen
+jednoho lučištníka, včetně rezervace pro postavu, která k ní jde.
+Nápověda odpovídá stejnému rozhodování jako samotné pravé kliknutí.
+Při tažení mapy, umisťování budovy a po opuštění mapy se skryje.
 Tažení mapy zůstává na pravém tlačítku; na mobilu se mapa posouvá
 tažením dvěma prsty.
 

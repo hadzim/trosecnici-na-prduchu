@@ -357,13 +357,26 @@ const { scene } = createGame(seed, {
     else if(view.kind==='object') { const object=world.objects.find(o=>view.kind==='object'&&o.id===view.id); if(object?.kind==='wreck') renderStorage(settlement,'wreck-store','Vrak · skladiště'); }
   },
   zoom: percent => { $('#zoom-label').textContent = `${percent} %`; },
-  hover: (name, x = 0, y = 0) => {
+  hover: (name, x = 0, y = 0, command) => {
     const label = $('#hover-label');
-    label.hidden = !name;
-    if (name) {
-      label.textContent = name;
-      label.style.left = `${Math.max(4, Math.min(x + 15, $('#map-area').clientWidth - 180))}px`;
-      label.style.top = `${Math.max(0, y - 33)}px`;
+    label.hidden = !name&&!command;
+    if(name||command){
+      const signature=JSON.stringify([name,command]);
+      if(label.dataset.signature!==signature){
+        label.dataset.signature=signature;label.replaceChildren();
+        label.classList.toggle('command-hint',!!command);label.classList.toggle('is-unavailable',!!command&&!command.available);
+        label.dataset.command=command?.icon??'';label.dataset.available=String(command?.available??true);
+        if(command){
+          const picture=document.createElement('span');picture.className='cursor-action-icon';
+          picture.innerHTML=command.icon in BUILDING_NAMES?buildingIcon(command.icon as Building['kind']):actionIcon(command.icon);
+          const content=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
+          title.textContent=command.label;detail.textContent=`${command.available?'Pravé tlačítko':'Nedostupné'}${command.detail?` · ${command.detail}`:''}`;
+          content.append(title,detail);label.append(picture,content);
+        }else label.textContent=name;
+      }
+      label.setAttribute('role','tooltip');
+      label.style.left = `${Math.max(4, Math.min(x + 18, $('#map-area').clientWidth-label.offsetWidth-6))}px`;
+      label.style.top = `${Math.max(4, Math.min(y-label.offsetHeight-12,$('#map-area').clientHeight-label.offsetHeight-4))}px`;
     }
   },
 });

@@ -1,5 +1,7 @@
 @import './fonts.css';
 
+#hover-label.command-hint{display:flex;align-items:center;gap:8px;white-space:normal;width:max-content;max-width:min(280px,calc(100% - 12px));border:1px solid #d8eaaa66}#hover-label[hidden]{display:none}#hover-label.command-hint strong{display:block;font-size:12px;line-height:1.35}#hover-label.command-hint small{display:block;font-size:10px;line-height:1.35;color:#c0d0bd;margin-top:3px}#hover-label .cursor-action-icon{display:flex;flex-shrink:0}#hover-label .cursor-action-icon svg{width:24px;height:24px}#hover-label.is-unavailable{border-color:#b78a5a;color:#e3c9a7}#hover-label.is-unavailable small{color:#c3b39f}
+
 .armor-toggle{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:32px;padding:5px 8px;margin:0 0 7px;background:#24474b;color:#d8eaaa;border:1px solid #ffffff25;border-radius:6px;font-size:12px;cursor:pointer}.armor-toggle .game-icon{width:20px;height:20px}.armor-toggle:hover{background:#365e56}.armor-toggle:disabled{opacity:.5;cursor:default}
 
 .person-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.person-heading h3{margin:0!important}.person-find{flex-shrink:0;padding:5px 10px;min-height:32px;background:#24474b;color:#d8eaaa;border:1px solid #ffffff25;border-radius:6px;font-size:12px;cursor:pointer}.person-find:hover{background:#365e56}

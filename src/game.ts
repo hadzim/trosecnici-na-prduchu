@@ -18,9 +18,9 @@ import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { drawStableShelter } from './stable-art';
 import { advanceAnimalVisual, animalTexture, carrierTexture, carrierCargoOffset, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
 import { createArt, createPersonTextures, poly, brick, drawHouse, drawTower, drawFoundation } from './art';
-import { createSettlers, isCarrier, actorMaxHealth, findPath, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
+import { createSettlers, isCarrier, actorMaxHealth, findPath, walkable, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
 import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
-import { Settlement, FOOTPRINTS, stableBase, type Building } from './settlement';
+import { Settlement, FOOTPRINTS, BUILDING_NAMES, stableBase, type Building } from './settlement';
 import type { WorkAction } from './settlers';
 import { generateWorld, toTile, toWorld, randomFrom, SPECIES, objectName, TILE_W, TILE_H, BERRY_MAX, type World, type WorldObject, type Category } from './world';
 import { animalTraits as rawAnimalTraits } from './animal-rules';
@@ -41,11 +41,16 @@ export interface AnimalStatus {
   strength: number;
 }
 
+export interface CursorCommandHint {label:string;icon:string;available:boolean;detail?:string}
+type ContextCommand={hint:CursorCommandHint}&(
+  {kind:'drop';index:number}|{kind:'resource';object:WorldObject;action:WorkAction}|{kind:'catch';object:WorldObject}|
+  {kind:'build'|'shelter'|'supply';building:Building}|{kind:'move';tile:Cell}|{kind:'blocked';message:string}
+);
 export interface MapHooks {
   ready: (world: World) => void;
   select: (object: WorldObject | null) => void;
   zoom: (percent: number) => void;
-  hover: (name: string | null, x?: number, y?: number) => void;
+  hover: (name: string | null, x?: number, y?: number, command?:CursorCommandHint) => void;
   position: (x: number, y: number) => void;
   people: (people: Settler[], selected: string | null) => void;
   personSelected: () => void;
@@ -75,6 +80,8 @@ export class IslandScene extends Phaser.Scene {
   private inspectedTower:string|null=null;
   private coverageKey='';
   private coverageRenderKey='';
+  private commandPointer:{x:number;y:number}|null=null;
+  private nextCursorUpdate=0;
   private placementPreview!: Phaser.GameObjects.Graphics;
   placementKind:Building['kind']|null=null;
   private placementPointer:{x:number;y:number}|null=null;
@@ -283,11 +290,12 @@ export class IslandScene extends Phaser.Scene {
       this.cameras.main.scrollY-=dy/this.cameras.main.zoom;
       this.clampCamera();this.hooks.hover(null);
     };
-    const cancelGesture=()=>{rightPress=null;this.pointers.clear();this.dragged=true;this.hadPinch=true;endDrag();};
+    const cancelGesture=()=>{rightPress=null;this.pointers.clear();this.commandPointer=null;this.hooks.hover(null);this.dragged=true;this.hadPinch=true;endDrag();};
     window.addEventListener('blur',cancelGesture);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGesture();});
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
+      this.commandPointer=null;
       if(event.button===2) {
         if(this.pointers.size) return;
         const pos=this.pointerPosition(event);
@@ -333,10 +341,7 @@ export class IslandScene extends Phaser.Scene {
           if (Math.hypot(pos.x - this.pointerStart.x, pos.y - this.pointerStart.y) > 5) this.dragged = true;
         }
       } else if (event.pointerType === 'mouse' && !this.placementKind) {
-        const person = this.pickPerson(pos.x, pos.y);
-        const object = this.pickObject(pos.x, pos.y);
-        this.hooks.hover(person?.name ?? (object ? objectName(object) : null), pos.x, pos.y);
-        canvas.style.cursor = person || object ? 'pointer' : this.selectedPerson ? 'crosshair' : '';
+        this.commandPointer=pos;this.refreshCursorHint();
       }
     });
     const release = (event: PointerEvent) => {
@@ -347,6 +352,7 @@ export class IslandScene extends Phaser.Scene {
         if(event.type==='pointerup'&&!start.dragged&&Math.hypot(pos.x-start.x,pos.y-start.y)<=5) {
           if(this.placementKind)this.startPlacement(null);else this.commandAt(pos.x,pos.y);
         }
+        if(event.type==='pointerup'&&event.pointerType==='mouse'){this.commandPointer=pos;this.refreshCursorHint();}
         return;
       }
       if (!this.pointers.has(event.pointerId)) return;
@@ -372,11 +378,12 @@ export class IslandScene extends Phaser.Scene {
         }
       }
       if (this.pointers.size < 2) endDrag();
+      if(event.type==='pointerup'&&event.pointerType==='mouse'){this.commandPointer=pos;this.refreshCursorHint();}
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('lostpointercapture', release);
-    canvas.addEventListener('pointerleave', () => {this.hooks.hover(null);this.placementPointer=null;this.placementPreview.clear();});
+    canvas.addEventListener('pointerleave', () => {this.commandPointer=null;this.hooks.hover(null);this.placementPointer=null;this.placementPreview.clear();});
     canvas.addEventListener('wheel', event => {
       event.preventDefault();
       const pos = this.pointerPosition(event);
@@ -403,43 +410,69 @@ export class IslandScene extends Phaser.Scene {
       return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
     });
   }
-  private commandAt(x:number,y:number) {
-    const person=this.selectedPerson;
-    if(!person) return;
+  private toolHint(label:string,icon:string,tool:string,toolName:string,detail:string):CursorCommandHint {
+    const person=this.selectedPerson!;
+    if(person.inventory.some(i=>i.kind===tool&&i.quantity>0))return{label,icon,available:true,detail};
+    const available=this.settlement.storages.some(s=>(s.items[tool]??0)>0)||this.deathSites.some(d=>d.items.some(i=>i.kind===tool&&i.quantity>0));
+    return{label,icon,available:true,detail:`${detail} · ${available?'nejdřív vyzvedne':'čeká na'} ${toolName}`};
+  }
+  private contextCommandAt(x:number,y:number):ContextCommand|null {
+    const person=this.selectedPerson;if(!person)return null;
+    const blocked=(label:string,message:string,icon='move'):ContextCommand=>({kind:'blocked',message,hint:{label,icon,available:false,detail:message}});
+    if(person.health<=0)return blocked('Postava se vrací k lodi','Počkej na oživení postavy.');
     const loose=this.pickDrop(x,y);
-    if(loose!==null) {
-      this.settlement.targetDrop(person,loose);this.notifyPeople();return;
-    }
-    const object=this.pickObject(x,y);
+    if(loose!==null)return{kind:'drop',index:loose,hint:{label:'Přenést předměty',icon:'carry',available:true}};
+    const object=this.pickObject(x,y),building=this.pickBuilding(x,y);
     const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
     if(isCarrier(person)){
-      const building=this.pickBuilding(x,y);
-      if(building&&building.progress<1)this.settlement.targetBuilding(person,building);
-      else if(object||building)this.hooks.message('Oslík nosič umí pouze nosit předměty.');
-      else this.movePerson(tile.x,tile.y);
-      this.notifyPeople();return;
+      if(building&&building.progress<1)return{kind:'supply',building,hint:{label:'Zásobovat stavbu',icon:'carry',available:true,detail:BUILDING_NAMES[building.kind]}};
+      if(object||building)return blocked('Tuto akci oslík neumí','Oslík nosič umí pouze nosit předměty.','carry');
+    }else{
+      if(object?.category==='animals'&&person.action==='catch'){
+        if(!canTame(object.kind))return blocked('Nelze ochočit','Ochočit lze ovce, koně a oslíky.','catch');
+        return{kind:'catch',object,hint:this.toolHint('Ochočit zvíře','catch','rope','lano',objectName(object))};
+      }
+      if(object?.category==='trees')return{kind:'resource',action:'chop',object,hint:this.toolHint('Pokácet strom','chop','axe','sekeru',objectName(object))};
+      if(object?.category==='rocks')return{kind:'resource',action:'stone',object,hint:this.toolHint('Vytěžit kámen','stone','pickaxe','krumpáč',objectName(object))};
+      if(object?.category==='minerals')return{kind:'resource',action:'mine',object,hint:this.toolHint('Vytěžit nerost','mine','pickaxe','krumpáč',objectName(object))};
+      if(object?.category==='animals')return blocked('Lov zvířat je vypnutý','Pro ochočení ovce, koně nebo oslíka zvol akci Chytit zvíře.','catch');
+      if(object?.category==='predators')return blocked('Šelmu nelze lovit','Šelmy zatím nelze lovit.','catch');
+      if(building&&building.progress<1)return{kind:'build',building,hint:this.toolHint('Stavět','build','hammer','kladivo',BUILDING_NAMES[building.kind])};
+      if(building?.kind==='tower'||building?.kind==='house'){
+        const label=building.kind==='tower'?'Obsadit věž':'Schovat se do domu',reason=this.settlement.entryBlockReason(person,building);
+        return reason?blocked(label,reason,building.kind):{kind:'shelter',building,hint:{label,icon:building.kind,available:true,detail:BUILDING_NAMES[building.kind]}};
+      }
+      if(building)return blocked('Použij levé tlačítko','Levým kliknutím otevřeš informace o budově.',building.kind);
     }
-    if(object?.category==='animals'&&person.action==='catch') {
-      if(!canTame(object.kind)){this.hooks.message('Ochočit lze ovce, koně a oslíky.');return;}
-      this.setAction('catch');this.settlement.target(person,object);this.notifyPeople();return;
+    if(!walkable(this.world,this.blocked,tile,bodySize(person)))return blocked('Sem nelze dojít','Místo není průchodné.');
+    return{kind:'move',tile,hint:{label:'Jít sem',icon:'move',available:true,detail:`Políčko ${tile.x+1}, ${tile.y+1}`}};
+  }
+  private refreshCursorHint() {
+    if(!this.commandPointer||this.placementKind)return;
+    const {x,y}=this.commandPointer;
+    if(this.selectedPerson){
+      const command=this.contextCommandAt(x,y);this.hooks.hover(null,x,y,command?.hint);
+      this.game.canvas.style.cursor=command?.hint.available?'crosshair':'not-allowed';
     }
-    const action:WorkAction|undefined=object?.category==='trees'?'chop':object?.category==='rocks'?'stone':object?.category==='minerals'?'mine':undefined;
-    if(action && object) {
-      this.setAction(action);
-      this.settlement.target(person,object);
-    } else if(object?.category==='animals') {
-      this.hooks.message('Lov zv??at je zat?m vypnut?.');
-    } else if(object?.category==='predators') {
-      this.hooks.message('Šelmy zatím nelze lovit.');
-    } else {
-      const building=this.pickBuilding(x,y);
-      if(building && building.progress<1) {
-        this.setAction('build');this.settlement.targetBuilding(person,building);
-      } else if(building?.kind==='house'||building?.kind==='tower') {
-        if(!this.settlement.enter(person,building)) this.hooks.message('Budova je plná, není k ní cesta nebo chybí luk. Na věži mohou být dva lučištníci.');
-      } else this.movePerson(tile.x,tile.y);
+    else {
+      const person=this.pickPerson(x,y),object=this.pickObject(x,y),building=this.pickBuilding(x,y);
+      this.hooks.hover(person?.name??(object?objectName(object):building?BUILDING_NAMES[building.kind]:null),x,y);
+      this.game.canvas.style.cursor=person||object||building?'pointer':'';
     }
-    this.notifyPeople();
+  }
+  private commandAt(x:number,y:number) {
+    const person=this.selectedPerson,command=this.contextCommandAt(x,y);if(!person||!command)return;
+    switch(command.kind){
+      case 'blocked':this.hooks.message(command.message);break;
+      case 'drop':this.settlement.targetDrop(person,command.index);break;
+      case 'resource':this.setAction(command.action);this.settlement.target(person,command.object);break;
+      case 'catch':this.setAction('catch');this.settlement.target(person,command.object);break;
+      case 'build':this.setAction('build');this.settlement.targetBuilding(person,command.building);break;
+      case 'supply':this.settlement.targetBuilding(person,command.building);break;
+      case 'shelter':if(!this.settlement.enter(person,command.building))this.hooks.message('K budově není cesta.');break;
+      case 'move':this.movePerson(command.tile.x,command.tile.y);break;
+    }
+    this.notifyPeople();this.refreshCursorHint();
   }
   private pointerDistance() { const p = [...this.pointers.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
 
@@ -798,6 +831,7 @@ export class IslandScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
+    if(_time>=this.nextCursorUpdate){this.nextCursorUpdate=_time+150;this.refreshCursorHint();}
     if(this.fpsWindowStart===null)this.fpsWindowStart=_time;
     else this.fpsFrames++;
     const fpsElapsed=_time-this.fpsWindowStart;
