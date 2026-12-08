@@ -1,0 +1,365 @@
+import {
+  count,
+  dist,
+  isTool,
+  productionAction,
+  resourceProduct,
+  toolFor,
+} from './settlement-helpers';
+
+import { compareDemand, compareEconomicDemand } from './economy';
+import { factoryInputs, isFactory } from './production';
+import {
+  CARRY_CAPACITY,
+  inventoryCount,
+  type Cell,
+  type DeathSite,
+  type InventoryItem,
+  type Settler,
+} from './settlers';
+import type { World } from './world';
+
+import { Building, COSTS, Job, Storage } from './definitions';
+
+export interface LogisticsSystemHost {
+  sortedRequests(
+    person: Settler,
+    kind?: string | undefined,
+    construction?: boolean | undefined,
+  ): { building: Building; kind: string; quantity: number }[];
+  assign(
+    person: Settler,
+    kind:
+      | 'build'
+      | 'resource'
+      | 'supply'
+      | 'deposit'
+      | 'shelter'
+      | 'loot'
+      | 'withdraw'
+      | 'tool'
+      | 'equip',
+    target: string,
+    position: Cell,
+  ): boolean;
+  corralWoodDemand: number;
+  reserveDemand: Record<string, number>;
+  jobs: Map<string, Job>;
+  people: Settler[];
+  drops: DeathSite[];
+  storages: Storage[];
+  corralWood: number;
+  corralWoodRequired(): number;
+  world: World;
+  demand: Record<string, number>;
+  buildingTargets: Map<string, string>;
+  buildings: Building[];
+  constructionDemand: Record<string, number>;
+  factoryDemand: Record<string, number>;
+  harvestPiles: Map<string, number>;
+}
+export class LogisticsSystem {
+  constructor(private host: LogisticsSystemHost) {}
+  deliverDemandCargo(person: Settler) {
+    for (const construction of [true, false]) {
+      for (const { building, kind } of this.host.sortedRequests(person, undefined, construction)) {
+        if (!this.has(person, kind)) continue;
+        const factory = building.progress >= 1 && isFactory(building.kind);
+        if (this.host.assign(person, factory ? 'deposit' : 'supply', building.id, building)) {
+          person.workStatus = factory ? 'Nese suroviny do výrobny' : 'Nese materiál na stavbu';
+          return true;
+        }
+      }
+      if (
+        construction &&
+        this.host.corralWoodDemand &&
+        this.deliverStockCargo(person, { wood: this.host.corralWoodDemand })
+      )
+        return true;
+    }
+    return this.deliverStockCargo(person, this.host.reserveDemand);
+  }
+  deliverStockCargo(person: Settler, requests: Record<string, number>) {
+    for (const kind of Object.keys(requests).sort((a, b) => compareDemand(a, b, requests)))
+      if (this.has(person, kind)) {
+        for (const store of this.stores(person))
+          if (
+            count(store.items) < store.capacity &&
+            this.host.assign(person, 'deposit', store.id, store)
+          ) {
+            const keep = toolFor(productionAction(kind)!);
+            if (person.action === 'auto' && keep && this.has(person, keep))
+              this.host.jobs.get(person.id)!.tool = keep;
+            person.workStatus = 'Doplňuje zásobu ve skladu';
+            return true;
+          }
+      }
+    return false;
+  }
+  fetchDemand(person: Settler, kind?: string, tier?: boolean) {
+    if (person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind))) return false;
+    for (const construction of [true, false]) {
+      if (tier !== undefined && tier !== construction) continue;
+      for (const { building, kind: product, quantity } of this.host.sortedRequests(
+        person,
+        kind,
+        construction,
+      )) {
+        const incoming = this.host.people
+          .filter((p) => p.id !== person.id && p.health > 0)
+          .reduce((sum, p) => {
+            const job = this.host.jobs.get(p.id);
+            if (job?.target === building.id && (job.kind === 'supply' || job.kind === 'deposit'))
+              return (
+                sum +
+                p.inventory.filter((i) => i.kind === product).reduce((n, i) => n + i.quantity, 0)
+              );
+            if (
+              job?.goal === building.id &&
+              job.item === product &&
+              (job.kind === 'withdraw' || job.kind === 'loot')
+            )
+              return sum + Math.min(quantity, this.free(p));
+            return sum;
+          }, 0);
+        if (incoming >= quantity) continue;
+        const ground = this.host.drops.some((d) =>
+          d.items.some((i) => i.kind === product && i.quantity > 0),
+        );
+        const stores = this.stores(person).filter((s) => (s.items[product] ?? 0) > 0);
+        if (!ground && !stores.length) continue;
+        if (!this.free(person)) {
+          if (this.returnTools(person)) return true;
+          continue;
+        }
+        if (ground && this.fetchGround(person, product, building)) return true;
+        for (const store of stores)
+          if (this.host.assign(person, 'withdraw', store.id, store)) {
+            const job = this.host.jobs.get(person.id)!;
+            job.item = product;
+            job.goal = building.id;
+            return true;
+          }
+      }
+      if (
+        construction &&
+        (!kind || kind === 'wood') &&
+        this.host.corralWoodDemand &&
+        this.stores(person).some((s) => count(s.items) < s.capacity) &&
+        this.host.drops.some((d) => d.items.some((i) => i.kind === 'wood' && i.quantity > 0))
+      ) {
+        if (!this.free(person)) return this.returnTools(person);
+        if (this.fetchGround(person, 'wood')) return true;
+      }
+    }
+    if (!kind)
+      for (const product of Object.keys(this.host.reserveDemand).sort((a, b) =>
+        compareDemand(a, b, {}, this.host.reserveDemand),
+      ))
+        if (this.fetchReserve(person, product)) return true;
+    return false;
+  }
+  fetchReserve(person: Settler, kind: string) {
+    if (
+      person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind)) ||
+      !this.host.reserveDemand[kind] ||
+      !this.stores(person).some((s) => count(s.items) < s.capacity)
+    )
+      return false;
+    if (!this.host.drops.some((d) => d.items.some((i) => i.kind === kind && i.quantity > 0)))
+      return false;
+    if (!this.free(person)) return this.returnTools(person);
+    if (!this.fetchGround(person, kind)) return false;
+    this.host.jobs.get(person.id)!.reserve = true;
+    return true;
+  }
+  availableSupply(kind: string, reserve = false) {
+    let total = reserve
+      ? 0
+      : this.host.storages.filter((s) => !s.factory).reduce((n, s) => n + (s.items[kind] ?? 0), 0);
+    // Expansion demand is already reduced by the wood reserved in ordinary stores.
+    if (!reserve && kind === 'wood')
+      total -= Math.min(this.host.corralWood, this.host.corralWoodRequired());
+    total += this.host.drops.reduce(
+      (n, d) => n + d.items.filter((i) => i.kind === kind).reduce((n, i) => n + i.quantity, 0),
+      0,
+    );
+    total += this.host.people
+      .filter((p) => p.health > 0)
+      .reduce(
+        (n, p) =>
+          n + p.inventory.filter((i) => i.kind === kind).reduce((n, i) => n + i.quantity, 0),
+        0,
+      );
+    for (const job of this.host.jobs.values())
+      if (job.kind === 'resource') {
+        const object = this.host.world.objects.find((o) => o.id === job.target);
+        if (object && resourceProduct(object) === kind)
+          total += kind === 'wood' ? 5 : kind === 'stone' ? 3 : 1;
+      }
+    return reserve ? Math.max(0, total - (this.host.demand[kind] ?? 0)) : total;
+  }
+  needsCargo(building: Building, person: Settler) {
+    return (
+      building.progress < 1 &&
+      person.inventory.some(
+        (item) =>
+          item.quantity > 0 &&
+          (item.kind === 'wood' || item.kind === 'stone') &&
+          this.missing(building, item.kind) > 0,
+      )
+    );
+  }
+  missing(building: Building, kind: string) {
+    if (
+      building.progress >= 1 &&
+      isFactory(building.kind) &&
+      factoryInputs(building.kind).includes(kind)
+    )
+      return Math.max(
+        0,
+        5 - (this.host.storages.find((s) => s.id === building.id)?.items[kind] ?? 0),
+      );
+    return building.progress < 1 && (kind === 'wood' || kind === 'stone')
+      ? Math.max(0, COSTS[building.kind][kind] - (building.materials[kind] ?? 0))
+      : 0;
+  }
+  has(person: Settler, kind: string) {
+    return person.inventory.some((i) => i.kind === kind && i.quantity > 0);
+  }
+  free(person: Settler) {
+    return Math.max(0, CARRY_CAPACITY - inventoryCount(person));
+  }
+  add(person: Settler, kind: string, quantity: number) {
+    const amount = Math.max(0, Math.min(quantity, this.free(person)));
+    if (amount) {
+      const item = person.inventory.find((i) => i.kind === kind);
+      if (item) item.quantity += amount;
+      else person.inventory.push({ kind, quantity: amount });
+    }
+    return amount;
+  }
+  clean(person: Settler) {
+    person.inventory = person.inventory.filter((i) => i.quantity > 0);
+  }
+  dropItems(position: Cell, items: InventoryItem[], ownerId: string) {
+    const present = items.filter((i) => i.quantity > 0).map((i) => ({ ...i }));
+    if (!present.length) return;
+    this.host.drops.push({ ownerId, x: position.x, y: position.y, items: present });
+  }
+  putDown(person: Settler, predicate: (item: InventoryItem) => boolean) {
+    this.dropItems(person, person.inventory.filter(predicate), person.id);
+    person.inventory = person.inventory.filter((i) => !predicate(i));
+  }
+  enforceCapacity(person: Settler) {
+    let free = CARRY_CAPACITY;
+    const excess: InventoryItem[] = [];
+    for (const item of person.inventory) {
+      const keep = Math.min(item.quantity, free);
+      if (item.quantity > keep) excess.push({ kind: item.kind, quantity: item.quantity - keep });
+      item.quantity = keep;
+      free -= keep;
+    }
+    this.clean(person);
+    this.dropItems(person, excess, person.id);
+  }
+  sites(person: Settler) {
+    const preferred = this.host.buildingTargets.get(person.id);
+    return this.host.buildings
+      .filter((b) => b.progress < 1)
+      .sort(
+        (a, b) =>
+          Number(b.id === preferred) - Number(a.id === preferred) ||
+          dist(person, a) - dist(person, b),
+      );
+  }
+  stores(person: Settler) {
+    return this.host.storages
+      .filter((s) => !s.factory)
+      .sort((a, b) => dist(person, a) - dist(person, b));
+  }
+  canDeliver(kind: string) {
+    return (
+      this.host.storages.some((s) => !s.factory && count(s.items) < s.capacity) ||
+      this.host.buildings.some((b) => this.missing(b, kind) > 0)
+    );
+  }
+  fetchGround(person: Settler, kind?: string, goal?: Building) {
+    const construction = this.host.constructionDemand,
+      factory = this.host.factoryDemand,
+      reserve = this.host.reserveDemand;
+    const compare = (a: string, b: string) =>
+      compareEconomicDemand(a, b, construction, factory, reserve);
+    const priority = (drop: DeathSite) =>
+      drop.items
+        .filter((i) => i.quantity > 0 && (!kind || i.kind === kind))
+        .map((i) => i.kind)
+        .sort(compare)[0] ?? '';
+    const candidates = this.host.drops
+      .map((drop, index) => ({ drop, index }))
+      .filter(({ drop }) =>
+        drop.items.some(
+          (i) =>
+            i.quantity > 0 &&
+            (!kind || i.kind === kind) &&
+            (kind && isTool(kind)
+              ? true
+              : goal
+                ? !!kind && this.missing(goal, kind) > 0
+                : this.canDeliver(i.kind)),
+        ),
+      );
+    candidates.sort(
+      (a, b) =>
+        compare(priority(a.drop), priority(b.drop)) ||
+        Number(b.index === this.host.harvestPiles.get(person.id)) -
+          Number(a.index === this.host.harvestPiles.get(person.id)) ||
+        dist(person, a.drop) - dist(person, b.drop),
+    );
+    for (const { drop, index } of candidates)
+      if (this.host.assign(person, 'loot', String(index), drop)) {
+        const job = this.host.jobs.get(person.id)!;
+        job.item = kind;
+        job.goal = goal?.id;
+        person.workStatus = 'Jde vyzvednout předměty';
+        return true;
+      }
+    return false;
+  }
+  fetchForSite(person: Settler) {
+    if (!this.free(person)) return false;
+    for (const site of this.sites(person))
+      for (const kind of ['wood', 'stone']) {
+        if (!this.missing(site, kind)) continue;
+        if (this.fetchGround(person, kind, site)) return true;
+        for (const store of this.stores(person))
+          if (
+            (store.items[kind] ?? 0) > 0 &&
+            this.host.assign(person, 'withdraw', store.id, store)
+          ) {
+            const job = this.host.jobs.get(person.id)!;
+            job.item = kind;
+            job.goal = site.id;
+            person.workStatus = 'Jde pro materiál do skladu';
+            return true;
+          }
+      }
+    return false;
+  }
+  returnTools(person: Settler, keep?: string) {
+    if (!person.inventory.some((i) => isTool(i.kind) && i.kind !== keep)) return false;
+    for (const store of this.stores(person))
+      if (
+        count(store.items) < store.capacity &&
+        this.host.assign(person, 'deposit', store.id, store)
+      ) {
+        const job = this.host.jobs.get(person.id)!;
+        job.tool = keep;
+        job.onlyTools = true;
+        person.workStatus = 'Vrací nástroje do skladu';
+        return true;
+      }
+    this.putDown(person, (i) => isTool(i.kind) && i.kind !== keep);
+    return false;
+  }
+}

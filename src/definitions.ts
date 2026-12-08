@@ -1,44 +1,149 @@
-import {days} from './game-time';
-import {FACTORIES,type FactoryKind} from './production';
-import {corralBlock,corralCapacity} from './corral-layout';
-import type {CorralAnimalState} from './corral-simulation';
-import type {Species} from './world';
-import type {Cell,InventoryItem,WorkAction} from './settlers';
-export const ACTIONS: Partial<Record<WorkAction, string>> = { move: 'Pohyb', chop: 'Pokácat strom', stone: 'Vytěžit kámen', catch: 'Chytit zvíře', mine: 'Vytěžit nerost', build: 'Stavět', carry: 'Nosit předměty', auto: 'Automatika' };
-export const ITEMS: Record<string, string> = { wood: 'Dřevo', stone: 'Kámen', meat: 'Maso', iron: 'Železo', coal: 'Uhlí', gold: 'Zlato', axe: 'Sekera', pickaxe: 'Krumpáč', hammer: 'Kladivo', rope: 'Lano', steel:'Ocel', sword:'Meč', shield:'Štít', bow:'Luk', armor:'Brnění' };
+import { corralBlock, corralCapacity } from './corral-layout';
+import type { CorralAnimalState } from './corral-simulation';
+import { days } from './game-time';
+import type { ItemKind } from './item-types';
+import { FACTORIES, type FactoryKind } from './production';
+import type { Cell, InventoryItem, WorkAction } from './settlers';
+import type { Species } from './world';
+export const ACTIONS: Partial<Record<WorkAction, string>> = {
+  move: 'Pohyb',
+  chop: 'Pokácat strom',
+  stone: 'Vytěžit kámen',
+  catch: 'Chytit zvíře',
+  mine: 'Vytěžit nerost',
+  build: 'Stavět',
+  carry: 'Nosit předměty',
+  auto: 'Automatika',
+};
+export const ITEMS: Record<string, string> = {
+  wood: 'Dřevo',
+  stone: 'Kámen',
+  meat: 'Maso',
+  iron: 'Železo',
+  coal: 'Uhlí',
+  gold: 'Zlato',
+  axe: 'Sekera',
+  pickaxe: 'Krumpáč',
+  hammer: 'Kladivo',
+  rope: 'Lano',
+  steel: 'Ocel',
+  sword: 'Meč',
+  shield: 'Štít',
+  bow: 'Luk',
+  armor: 'Brnění',
+} satisfies Record<ItemKind, string>;
 export type BuildingKind = 'house' | 'warehouse' | 'tower' | 'stable' | FactoryKind;
-export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = { house: { wood: 2, stone: 1 }, warehouse: { wood: 3, stone: 2 }, tower: { wood: 2, stone: 2 }, stable: { wood: 6, stone: 5 }, foundry:{wood:4,stone:6}, toolshop:{wood:5,stone:4}, smithy:{wood:4,stone:5} };
-export const BUILDING_NAMES: Record<BuildingKind, string> = { house: 'Dům', warehouse: 'Skladiště', tower: 'Strážní věž', stable: 'Stáj', ...FACTORIES };
-export const FOOTPRINTS: Record<BuildingKind, number> = { house: 2, warehouse: 3, tower: 1, stable: 3, foundry:3,toolshop:3,smithy:3 };
+export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
+  house: { wood: 2, stone: 1 },
+  warehouse: { wood: 3, stone: 2 },
+  tower: { wood: 2, stone: 2 },
+  stable: { wood: 6, stone: 5 },
+  foundry: { wood: 4, stone: 6 },
+  toolshop: { wood: 5, stone: 4 },
+  smithy: { wood: 4, stone: 5 },
+};
+export const BUILDING_NAMES: Record<BuildingKind, string> = {
+  house: 'Dům',
+  warehouse: 'Skladiště',
+  tower: 'Strážní věž',
+  stable: 'Stáj',
+  ...FACTORIES,
+};
+export const FOOTPRINTS: Record<BuildingKind, number> = {
+  house: 2,
+  warehouse: 3,
+  tower: 1,
+  stable: 3,
+  foundry: 3,
+  toolshop: 3,
+  smithy: 3,
+};
 export const CORRAL_COST = 3;
-export const DONKEY_TRAINING_TIME=days(3);
+export const DONKEY_TRAINING_TIME = days(3);
 export interface Livestock {
-  id: string; kind: Species; sex: 'male' | 'female'; age: number; health: number; variant?: number;
-  x?:number; y?:number; motherId?:string; size?:number; state?:CorralAnimalState; hearts?:number;
-  hunger?: number; thirst?: number; fear?: number; fatigue?: number;
-  pregnancy?: number | null; breedingCooldown?: number;
+  id: string;
+  kind: Species;
+  sex: 'male' | 'female';
+  age: number;
+  health: number;
+  variant?: number;
+  x?: number;
+  y?: number;
+  motherId?: string;
+  size?: number;
+  state?: CorralAnimalState;
+  hearts?: number;
+  hunger?: number;
+  thirst?: number;
+  fear?: number;
+  fatigue?: number;
+  pregnancy?: number | null;
+  breedingCooldown?: number;
 }
 export function stableBase(x: number, y: number): Cell[] {
-  return Array.from({ length: 6 }, (_, i) => ({ x: x + i % 3, y: y + Math.floor(i / 3) }));
+  return Array.from({ length: 6 }, (_, i) => ({ x: x + (i % 3), y: y + Math.floor(i / 3) }));
 }
-export function initialCorral(x:number,y:number):Cell[]{return corralBlock(x,y);}
+export function initialCorral(x: number, y: number): Cell[] {
+  return corralBlock(x, y);
+}
 export function footprint(kind: BuildingKind, x: number, y: number) {
   if (kind === 'stable') return [...stableBase(x, y), ...initialCorral(x, y)];
   const size = FOOTPRINTS[kind];
-  return Array.from({ length: size * size }, (_, i) => ({ x: x + i % size, y: y + Math.floor(i / size) }));
+  return Array.from({ length: size * size }, (_, i) => ({
+    x: x + (i % size),
+    y: y + Math.floor(i / size),
+  }));
 }
-export function targetSize(target:Cell) {
-  const shaped=target as Cell & {kind?:Building['kind'];size?:number};
-  return shaped.size??(shaped.kind?FOOTPRINTS[shaped.kind]:undefined)??1;
+export function targetSize(target: Cell) {
+  const shaped = target as Cell & { kind?: Building['kind']; size?: number };
+  return shaped.size ?? (shaped.kind ? FOOTPRINTS[shaped.kind] : undefined) ?? 1;
 }
-export interface Building extends Cell { id: string; kind: BuildingKind; progress: number; materials: Record<string, number>; production?:{item:string;remaining:number;waiting?:boolean}[]; corral?: Cell[]; animals?: Livestock[]; donkeyTraining?:{animalId:string;remaining:number} }
-export interface Storage extends Cell { id: string; capacity: number; items: Record<string, number>; factory?:FactoryKind; size?:number }
-export function demolitionRefund(building:Building):InventoryItem[] {
-  let materials:Record<string,number>;
-  if(building.progress>=1) {
-    materials={...COSTS[building.kind]};
-    if(building.kind==='stable')materials.wood+=Math.max(0,corralCapacity(building)-1)*CORRAL_COST;
-  } else materials=building.materials;
-  return Object.entries(materials).map(([kind,quantity])=>({kind,quantity:Math.floor(quantity/2)})).filter(item=>item.quantity>0);
+export interface Building extends Cell {
+  id: string;
+  kind: BuildingKind;
+  progress: number;
+  materials: Record<string, number>;
+  production?: { item: string; remaining: number; waiting?: boolean }[];
+  corral?: Cell[];
+  animals?: Livestock[];
+  donkeyTraining?: { animalId: string; remaining: number };
 }
-export interface Job { kind: 'resource' | 'build' | 'supply' | 'deposit' | 'shelter' | 'loot' | 'withdraw' | 'tool' | 'equip'; target: string; progress: number; tool?: string; working?:boolean; item?:string; goal?:string; onlyTools?:boolean; reserve?:boolean; source?:'ground'|'storage' }
+export interface Storage extends Cell {
+  id: string;
+  capacity: number;
+  items: Record<string, number>;
+  factory?: FactoryKind;
+  size?: number;
+}
+export function demolitionRefund(building: Building): InventoryItem[] {
+  let materials: Record<string, number>;
+  if (building.progress >= 1) {
+    materials = { ...COSTS[building.kind] };
+    if (building.kind === 'stable')
+      materials.wood += Math.max(0, corralCapacity(building) - 1) * CORRAL_COST;
+  } else materials = building.materials;
+  return Object.entries(materials)
+    .map(([kind, quantity]) => ({ kind, quantity: Math.floor(quantity / 2) }))
+    .filter((item) => item.quantity > 0);
+}
+export interface Job {
+  kind:
+    | 'resource'
+    | 'build'
+    | 'supply'
+    | 'deposit'
+    | 'shelter'
+    | 'loot'
+    | 'withdraw'
+    | 'tool'
+    | 'equip';
+  target: string;
+  progress: number;
+  tool?: string;
+  working?: boolean;
+  item?: string;
+  goal?: string;
+  onlyTools?: boolean;
+  reserve?: boolean;
+  source?: 'ground' | 'storage';
+}

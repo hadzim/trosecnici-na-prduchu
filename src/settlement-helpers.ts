@@ -1,0 +1,54 @@
+import { canTame, animalTraits as rawAnimalTraits } from './animal-rules';
+import { targetSize } from './definitions';
+import { isEquipment } from './equipment';
+import { calendarLifeCycle } from './game-time';
+import { TOOL_KINDS, type Cell, type WorkAction } from './settlers';
+import type { WorldObject } from './world';
+export const animalTraits = (kind: Parameters<typeof rawAnimalTraits>[0]) =>
+  calendarLifeCycle(rawAnimalTraits(kind));
+export const toolFor = (action: WorkAction) =>
+  action === 'chop'
+    ? 'axe'
+    : action === 'mine' || action === 'stone'
+      ? 'pickaxe'
+      : action === 'build'
+        ? 'hammer'
+        : action === 'catch'
+          ? 'rope'
+          : undefined;
+export const toolName = (tool: string) =>
+  tool === 'axe' ? 'sekeru' : tool === 'hammer' ? 'kladivo' : tool === 'rope' ? 'lano' : 'krumpáč';
+export const isTool = (kind: string) =>
+  (TOOL_KINDS as readonly string[]).includes(kind) || isEquipment(kind);
+export const count = (items: Record<string, number>) =>
+  Object.values(items).reduce((a, b) => a + b, 0);
+export const dist = (a: Cell, b: Cell) => {
+  const size = targetSize(b);
+  return Math.hypot(
+    a.x - Math.max(b.x, Math.min(a.x, b.x + size - 1)),
+    a.y - Math.max(b.y, Math.min(a.y, b.y + size - 1)),
+  );
+};
+export const matches = (action: WorkAction, object: WorldObject) =>
+  action === 'chop'
+    ? object.category === 'trees'
+    : action === 'stone'
+      ? object.category === 'rocks'
+      : action === 'hunt'
+        ? false
+        : action === 'catch'
+          ? object.category === 'animals' && canTame(object.kind)
+          : action === 'mine'
+            ? object.category === 'minerals'
+            : false;
+export const TREE_WORK_RADIUS = 6;
+export const resourceProduct = (object: WorldObject) =>
+  object.category === 'trees' ? 'wood' : object.category === 'rocks' ? 'stone' : object.kind;
+export const productionAction = (kind: string): WorkAction | undefined =>
+  kind === 'wood'
+    ? 'chop'
+    : kind === 'stone'
+      ? 'stone'
+      : ['iron', 'coal', 'gold'].includes(kind)
+        ? 'mine'
+        : undefined;
