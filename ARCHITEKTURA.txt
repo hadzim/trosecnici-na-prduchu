@@ -1,0 +1,82 @@
+ARCHITEKTURA HRY
+===============
+
+Herní pravidla pro hráče jsou v PRAVIDLA.txt. Tento soubor popisuje kód.
+
+ZÁKLADNÍ HRANICE
+
+1. Definice a data
+   definitions.ts: názvy, ceny, půdorysy, typy budov, skladů a pracovních úkolů.
+   item-types.ts: seznam identifikátorů předmětů a odvozený typ ItemKind.
+   production.ts: recepty a vstupy jednotlivých výroben.
+   game-time.ts, animal-rules.ts, body-size.ts: společná pravidla.
+   settlement.ts dočasně reexportuje původní názvy pro kompatibilitu.
+   Nové moduly mají typy importovat přímo z definitions.ts.
+
+2. Simulace
+   simulation.ts neimportuje Phaser ani DOM. Přijímá existující svět,
+   postavy a systémy a nabízí kroky času, osady, pohybu a divokých zvířat.
+   Kroky jsou samostatné, aby renderer zachoval dosavadní pořadí operací.
+   Čas simulace se předává v sekundách; převody herních dní jsou v game-time.ts.
+   Limit FPS a převod času snímku zůstávají v adaptéru game.ts.
+
+   Settlement je veřejná fasáda a koordinátor sdíleného stavu:
+   - ProductionSystem: objednávky, čekání na suroviny, výroba, refundace.
+   - EquipmentSystem: oblékání, svlékání, vyzvednutí a položení vybavení.
+   - StableSystem: ohrady, chytání, vypouštění, život zvířat, výcvik oslů.
+   - LogisticsSystem: hledání a přesouvání zásob, náklad, skladování.
+   - WorkerSystem: výběr práce a zdrojů podle ručního zadání a ekonomiky.
+
+   Každý systém přijímá vlastní typované rozhraní Host. Nemá přístup
+   k Phaser scéně ani uživatelskému rozhraní. Settlement sestavuje adaptéry
+   přes privátní createSystemContext. Živá data se čtou gettery, nikoli kopiemi.
+   V Settlement zůstává provádění pracovních úkolů, stavění, demolice,
+   plánování cest a výpočet poptávek. Není cílem skrýt je za obecný framework.
+   settlement-helpers.ts obsahuje sdílené výpočty bez vlastního stavu.
+
+3. Ovládání a grafika
+   game.ts je Phaser adaptér: kamera, vstup, hledání objektu pod kurzorem,
+   synchronizace grafiky, animace a předávání událostí do menu.
+   context-commands.ts rozhoduje o kontextové akci nad předanými daty.
+   Nápověda kurzoru i pravé kliknutí používají stejný výsledek rozhodování.
+   Zjištění nápovědy nemění úkol ani inventář postavy.
+   Grafické moduly (*-art.ts, iso-model.ts) se nemají používat v pravidlech.
+   Další renderer může využít stejné systémy; plný 3D renderer tato změna netvoří.
+
+4. Uživatelské rozhraní
+   main.ts propojuje hru s menu, spravuje aktuální View a deleguje kliknutí.
+   panel-state.ts definuje možné druhy výběru.
+   people-panel.ts, building-panel.ts, factory-panel.ts, stable-panel.ts,
+   inventory-panel.ts, map-panel.ts, ground-panel.ts a object-panel.ts
+   vykreslují příslušné informace. Vzájemné závislosti přijímají callbacky.
+   Panel nesmí provádět těžbu ani rozhodovat o prioritách ekonomiky.
+   Tlačítka mají dál stejné DOM identifikátory a data atributy.
+
+JAK PŘIDÁVAT FUNKCE
+
+- Nový předmět: ItemKind, název, priorita, ikonka, kresba a případný recept.
+  Úplnost názvů a priorit kontroluje TypeScript proti seznamu ItemKind.
+  Starší inventáře a úložiště zatím přijímají string klíče pro kompatibilitu;
+  ItemKind proto nepředstavuje validaci libovolných externích dat za běhu.
+- Nová budova: definice, pravidla konkrétního systému, grafika, panel a test.
+- Nová akce myši: nejprve kontextové rozhodnutí, potom provedení příkazu.
+- Změna pravidla: test pravidla bez prohlížeče, pro ovládání také browser test.
+- Změna vizuálu: grafický modul a kontrola ve hře, ne změna ekonomiky.
+
+OVĚŘOVÁNÍ
+
+npm run test:rules    Přímé testy pravidel v Node, bez Phaseru a prohlížeče.
+npm test             Integrace, ovládání a vizuální stav přes Playwright.
+npm run build        Kontrola TypeScriptu a produkční sestavení.
+npm run format       Jednotné formátování zdrojů a testů.
+npm run format:check Kontrola formátování bez změn souborů.
+
+Playwright nepřebírá tests/rules; ty spouští Node přes tsx.
+Stávající browser testy pravidel zůstávají jako regresní pojistka.
+Nové čisté scénáře patří do tests/rules, společné scénáře lze postupně převést.
+
+Při přesunu předmětů ověřovat zachování počtu a jediné fyzické umístění.
+Při rušení výroby rozlišovat rezervované a dosud nespotřebované suroviny.
+Při změně automatických pracovníků ověřovat ruční cíle a priority:
+stavby a rozšiřování ohrad > výrobny > nízkoprioritní zásoby.
+Refaktoring nesmí souběžně měnit vyvážení, rychlosti nebo recepty hry.
