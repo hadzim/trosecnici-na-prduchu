@@ -1,0 +1,50 @@
+import type { IslandScene } from './game';
+import type { View } from './panel-state';
+import { isCarrier } from './settlers';
+import { isJuvenile } from './wildlife';
+import { MAP_SIZE, type World } from './world';
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+export function createMapPanel(context: {
+  scene: IslandScene;
+  view: View;
+  world: World;
+  seed: number;
+  icons: Record<string, string>;
+}) {
+  function renderMapInfo() {
+    context.view = { kind: 'map' };
+    const land = context.world.tiles.filter(
+      (t) => t.terrain === 'grass' || t.terrain === 'sand',
+    ).length;
+    const buildings = context.scene.settlement.buildings;
+    const rows = [
+      ['Rozměry', `${MAP_SIZE} × ${MAP_SIZE} políček`],
+      ['Souš', `${land} políček`],
+      [
+        'Trosečníci',
+        String(context.scene.people.filter((p) => p.health > 0 && !isCarrier(p)).length),
+      ],
+      [
+        'Oslíci nosiči',
+        String(context.scene.people.filter((p) => p.health > 0 && isCarrier(p)).length),
+      ],
+      ['Zvířata', String(context.world.objects.filter((o) => o.category === 'animals').length)],
+      ['Šelmy', String(context.world.objects.filter((o) => o.category === 'predators').length)],
+      ['Mláďata', String(context.world.objects.filter(isJuvenile).length)],
+      ['Hotové budovy', String(buildings.filter((b) => b.progress >= 1).length)],
+      ['Parcely', String(buildings.filter((b) => b.progress < 1).length)],
+      [
+        'Kapacita skladů',
+        String(context.scene.settlement.storages.reduce((n, s) => n + s.capacity, 0)),
+      ],
+    ];
+    const stamp = JSON.stringify(rows);
+    if (document.querySelector<HTMLElement>('#map-detail')?.dataset.stamp === stamp) return;
+    $('#context-content').innerHTML =
+      `<section id="map-detail"><h2>Ostrov Prduch</h2><p class="section-hint">Přehled tohoto ostrova</p><div class="storage-items">${rows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
+    $('#map-detail').dataset.stamp = stamp;
+  }
+  return { renderMapInfo };
+}

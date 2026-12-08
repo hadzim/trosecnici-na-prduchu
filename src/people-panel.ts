@@ -1,0 +1,216 @@
+import { EQUIPMENT_KINDS } from './equipment';
+import type { IslandScene } from './game';
+import { actionIcon, itemIcon } from './icons';
+import type { View } from './panel-state';
+import { ACTIONS, ITEMS } from './settlement';
+import {
+  CARRY_CAPACITY,
+  actorMaxHealth,
+  inventoryCount,
+  isCarrier,
+  type Settler,
+} from './settlers';
+import { inTowerZone, towerZones } from './tower-defense';
+import { isProtected } from './wildlife';
+import { type World } from './world';
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+export function createPeoplePanel(context: {
+  scene: IslandScene;
+  view: View;
+  world: World;
+  seed: number;
+  icons: Record<string, string>;
+  emptyPanel: () => void;
+}) {
+  function personActivity(person: Settler) {
+    return person.health <= 0
+      ? isCarrier(person)
+        ? 'Uhynul'
+        : 'Vrací se k lodi'
+      : (person.workStatus ??
+          (person.path.length
+            ? `Na cestě · zbývá ${person.path.length} políček`
+            : 'Čeká na tvůj pokyn'));
+  }
+  function renderPeopleList(people: Settler[]) {
+    const ids = JSON.stringify(people.map((person) => person.id));
+    if (document.querySelector<HTMLElement>('#people-menu')?.dataset.ids !== ids) {
+      $('#context-content').innerHTML =
+        '<section id="people-menu"><h2>Postavičky</h2><p class="section-hint">Kliknutím vybereš postavu.</p><div class="people-list" role="group" aria-label="Postavičky na ostrově"></div></section>';
+      $('#people-menu').dataset.ids = ids;
+      for (const person of people) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'people-choice';
+        row.dataset.selectPerson = person.id;
+        row.innerHTML =
+          '<span class="people-summary"><strong></strong><span class="people-health"></span></span><span class="people-work"><small class="people-activity"></small><span class="people-cargo"></span></span>';
+        const entry = document.createElement('div');
+        entry.className = 'people-list-entry';
+        const find = document.createElement('button');
+        find.type = 'button';
+        find.className = 'person-find people-find';
+        find.dataset.findPerson = person.id;
+        find.title = `Najít ${person.name} na mapě`;
+        find.setAttribute('aria-label', find.title);
+        find.innerHTML = context.icons.search;
+        entry.append(row, find);
+        $('#people-menu .people-list').append(entry);
+      }
+    }
+    for (const [index, person] of people.entries()) {
+      const row = $('#people-menu .people-list').children[index].querySelector<HTMLButtonElement>(
+        '.people-choice',
+      )!;
+      const health = `${Math.round(person.health)} / ${actorMaxHealth(person)}`;
+      const activity = personActivity(person);
+      row.querySelector('strong')!.textContent = person.name;
+      row.querySelector('.people-health')!.textContent = health;
+      row.querySelector('.people-activity')!.textContent = activity;
+      row.dataset.health =
+        person.health <= actorMaxHealth(person) * 0.35
+          ? 'low'
+          : person.health <= actorMaxHealth(person) * 0.7
+            ? 'medium'
+            : 'high';
+      const carried = person.inventory.filter((item) => item.quantity > 0);
+      const cargoLabel =
+        carried.map((item) => `${ITEMS[item.kind] ?? item.kind} ×${item.quantity}`).join(', ') ||
+        (isCarrier(person) ? 'prázdné brašny' : 'prázdné ruce');
+      const cargoStamp = JSON.stringify(carried);
+      if (row.dataset.cargo !== cargoStamp) {
+        row.querySelector('.people-cargo')!.innerHTML = carried
+          .map(
+            (item) =>
+              `<span class="people-held" title="${ITEMS[item.kind] ?? item.kind} ×${item.quantity}">${itemIcon(item.kind)}<span>${item.quantity}</span></span>`,
+          )
+          .join('');
+        row.dataset.cargo = cargoStamp;
+      }
+      row.querySelector('.people-cargo')!.setAttribute('aria-label', `V rukou: ${cargoLabel}`);
+      row.title = `${activity} · V rukou: ${cargoLabel}`;
+      row.setAttribute(
+        'aria-label',
+        `${person.name}, zdraví ${health}, ${activity}, v rukou: ${cargoLabel}`,
+      );
+    }
+  }
+  function renderPeople(people: Settler[], selected: string | null) {
+    if (context.view.kind === 'people') {
+      renderPeopleList(people);
+      return;
+    }
+    if (context.view.kind !== 'person') return;
+    const person = people.find((p) => p.id === selected);
+    if (!person) {
+      context.emptyPanel();
+      return;
+    }
+    const host = $('#context-content');
+    if (!host.querySelector('#person-detail'))
+      host.innerHTML = '<section id="person-detail"></section>';
+    const detail = $('#person-detail');
+    if (detail.dataset.person !== person.id) {
+      detail.dataset.person = person.id;
+      detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
+      $('#person-state').insertAdjacentHTML(
+        'afterend',
+        `<div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
+          ACTIONS,
+        )
+          .filter(([id]) => !isCarrier(person) || id === 'carry')
+          .map(
+            ([id, label]) =>
+              `<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`,
+          )
+          .join(
+            '',
+          )}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`,
+      );
+    }
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]'))
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.action === (person.action ?? 'move')),
+      );
+    const armor = $('#person-armor'),
+      worn = person.equipment?.some((i) => i.kind === 'armor' && i.quantity > 0) ?? false;
+    const dressing = context.scene.settlement.jobs.get(person.id)?.kind === 'equip',
+      canDress = context.scene.settlement.canWearArmor(person);
+    const armorStamp = JSON.stringify([isCarrier(person), worn, dressing, canDress]);
+    if (armor.dataset.stamp !== armorStamp) {
+      armor.dataset.stamp = armorStamp;
+      armor.innerHTML = isCarrier(person)
+        ? ''
+        : `<button class="armor-toggle" ${worn ? 'data-unequip="armor"' : 'data-wear-armor="true"'} ${!worn && (!canDress || dressing) ? 'disabled' : ''} title="${worn ? 'Sundat brnění. Při plných rukou zůstane na zemi.' : canDress ? 'Obléct brnění z ruky, ze země nebo ze skladu. 300 zdraví, poloviční rychlost.' : 'Brnění není k dispozici.'}">${itemIcon('armor')}<span>${worn ? 'Sundat brnění' : dressing ? 'Jde si obléct brnění' : 'Obléct brnění'}</span></button>`;
+    }
+    $('#person-cargo').innerHTML =
+      `${isCarrier(person) ? 'Brašny' : 'Náklad'} ${inventoryCount(person)}/${CARRY_CAPACITY}: ` +
+      (person.inventory
+        .map(
+          (item) =>
+            `<span class="cargo-item">${itemIcon(item.kind)}${ITEMS[item.kind] ?? item.kind} ${item.quantity}</span>`,
+        )
+        .join(', ') || 'prázdný');
+    const gear = $('#person-equipment');
+    const gearStamp = JSON.stringify([
+      person.inventory,
+      person.equipment,
+      context.scene.settlement.stock,
+    ]);
+    if (gear.dataset.stamp !== gearStamp) {
+      gear.dataset.stamp = gearStamp;
+      if (isCarrier(person))
+        gear.innerHTML = `<div class="equipment-controls">${person.inventory.map((item) => `<button data-drop-held="${item.kind}">${itemIcon(item.kind)}Položit</button>`).join('')}</div>`;
+      else
+        gear.innerHTML = `<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment ?? []).map((i) => ITEMS[i.kind]).join(', ') || 'volné'}</p><div class="equipment-controls">${(
+          person.equipment ?? []
+        )
+          .filter((i) => i.kind !== 'armor')
+          .map(
+            (i) =>
+              `<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`,
+          )
+          .join(
+            '',
+          )}${person.inventory.map((i) => `<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(
+          (k) => k !== 'armor' && (context.scene.settlement.stock[k] ?? 0) > 0,
+        )
+          .map(
+            (k) =>
+              `<button data-take-gear="${k}" ${inventoryCount(person) >= 2 ? 'disabled' : ''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`,
+          )
+          .join('')}</div>`;
+    }
+    $('#leave-house').hidden = !person.sheltered && !person.tower;
+    $('#leave-house').textContent = person.tower ? 'Sestoupit z věže' : 'Vyjít z domu';
+    $('#person-state').textContent = personActivity(person);
+    $('#person-health').textContent =
+      `Zdraví ${Math.round(person.health)} / ${actorMaxHealth(person)}`;
+    (document.querySelector('#health-meter') as HTMLMeterElement).max = actorMaxHealth(person);
+    (document.querySelector('#health-meter') as HTMLMeterElement).low =
+      actorMaxHealth(person) * 0.35;
+    (document.querySelector('#health-meter') as HTMLMeterElement).high =
+      actorMaxHealth(person) * 0.7;
+    (document.querySelector('#health-meter') as HTMLMeterElement).optimum = actorMaxHealth(person);
+    (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
+    $('#person-protection').textContent = person.tower
+      ? 'Na strážní věži'
+      : person.sheltered
+        ? 'V bezpečí uvnitř domu'
+        : person.health <= 0
+          ? 'Za chvíli bude opět u lodi.'
+          : inTowerZone(person, towerZones(context.scene.settlement.buildings, people))
+            ? 'Pod ochranou strážní věže'
+            : isProtected(person, people)
+              ? 'Ve skupince · chráněn před šelmami'
+              : 'Sám · pozor na šelmy!';
+    $('#person-location').textContent =
+      `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
+    $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
+    $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;
+  }
+  return { personActivity, renderPeopleList, renderPeople };
+}
