@@ -1,29 +1,68 @@
-import {corralFenceEdges,wateringCells} from './corral-layout';
-import {advancePersonVisual,humanTexture,personHandOffsets,personPieces,type PersonVisual} from './person-art';
-import { canTame } from './animal-rules';
-import { GameCalendar, formatDuration } from './game-time';
-import { animalJuvenileAge as juvenileAge } from './game-time';
-import { calendarLifeCycle } from './game-time';
-const animalTraits=(kind:Parameters<typeof rawAnimalTraits>[0])=>calendarLifeCycle(rawAnimalTraits(kind));
-import { towerZones, inTowerZone, towerPerimeter, TOWER_RADIUS } from './tower-defense';
-import { mineralRemaining } from './minerals';
-import { drawFactory, factoryArtHeight } from './factory-art';
-import { isFactory } from './production';
-import { bodySize, trunkHeight } from './body-size';
-import { BuildingLabel } from './building-label';
-import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import Phaser from 'phaser';
-import { ShallowWaterEffect } from './shallow-water';
-import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
-import { drawStableShelter } from './stable-art';
-import { advanceAnimalVisual, animalTexture, carrierTexture, carrierCargoOffset, ANIMAL_GROUND_OFFSET, type AnimalVisual } from './animal-art';
-import { createArt, createPersonTextures, poly, brick, drawHouse, drawTower, drawFoundation } from './art';
-import { createSettlers, isCarrier, actorMaxHealth, findPath, walkable, advanceSettler, respawnSettler, type Settler, type DeathSite, type Cell } from './settlers';
-import { WildlifeSimulation, isProtected, isJuvenile } from './wildlife';
-import { Settlement, FOOTPRINTS, BUILDING_NAMES, stableBase, type Building } from './settlement';
-import type { WorkAction } from './settlers';
-import { generateWorld, toTile, toWorld, randomFrom, SPECIES, objectName, TILE_W, TILE_H, BERRY_MAX, type World, type WorldObject, type Category } from './world';
+import {
+  advanceAnimalVisual,
+  ANIMAL_GROUND_OFFSET,
+  animalTexture,
+  carrierCargoOffset,
+  carrierTexture,
+  type AnimalVisual,
+} from './animal-art';
 import { animalTraits as rawAnimalTraits } from './animal-rules';
+import { createArt, createPersonTextures, drawFoundation, drawHouse, drawTower, poly } from './art';
+import { bodySize } from './body-size';
+import { BuildingLabel } from './building-label';
+import { ContextCommands, type CursorCommandHint } from './context-commands';
+import { corralFenceEdges, wateringCells } from './corral-layout';
+import { drawFactory, factoryArtHeight } from './factory-art';
+import {
+  calendarLifeCycle,
+  formatDuration,
+  GameCalendar,
+  animalJuvenileAge as juvenileAge,
+} from './game-time';
+import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
+import { mineralRemaining } from './minerals';
+import {
+  advancePersonVisual,
+  humanTexture,
+  personHandOffsets,
+  personPieces,
+  type PersonVisual,
+} from './person-art';
+import { isFactory } from './production';
+import { BUILDING_NAMES, FOOTPRINTS, Settlement, stableBase, type Building } from './settlement';
+import type { WorkAction } from './settlers';
+import {
+  actorMaxHealth,
+  createSettlers,
+  findPath,
+  isCarrier,
+  respawnSettler,
+  type DeathSite,
+  type Settler,
+} from './settlers';
+import { ShallowWaterEffect } from './shallow-water';
+import { GameSimulation } from './simulation';
+import { drawStableShelter } from './stable-art';
+import { inTowerZone, TOWER_RADIUS, towerPerimeter, towerZones } from './tower-defense';
+import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
+import { isJuvenile, isProtected, WildlifeSimulation } from './wildlife';
+import {
+  BERRY_MAX,
+  generateWorld,
+  objectName,
+  randomFrom,
+  TILE_H,
+  TILE_W,
+  toTile,
+  toWorld,
+  type Category,
+  type World,
+  type WorldObject,
+} from './world';
+export type { CursorCommandHint } from './context-commands';
+const animalTraits = (kind: Parameters<typeof rawAnimalTraits>[0]) =>
+  calendarLifeCycle(rawAnimalTraits(kind));
 
 /** Dynamický stav jednoho vybraného zvířete, předávaný do bočního panelu. */
 export interface AnimalStatus {
@@ -41,16 +80,11 @@ export interface AnimalStatus {
   strength: number;
 }
 
-export interface CursorCommandHint {label:string;icon:string;available:boolean;detail?:string}
-type ContextCommand={hint:CursorCommandHint}&(
-  {kind:'drop';index:number}|{kind:'resource';object:WorldObject;action:WorkAction}|{kind:'catch';object:WorldObject}|
-  {kind:'build'|'shelter'|'supply';building:Building}|{kind:'move';tile:Cell}|{kind:'blocked';message:string}
-);
 export interface MapHooks {
   ready: (world: World) => void;
   select: (object: WorldObject | null) => void;
   zoom: (percent: number) => void;
-  hover: (name: string | null, x?: number, y?: number, command?:CursorCommandHint) => void;
+  hover: (name: string | null, x?: number, y?: number, command?: CursorCommandHint) => void;
   position: (x: number, y: number) => void;
   people: (people: Settler[], selected: string | null) => void;
   personSelected: () => void;
@@ -60,35 +94,62 @@ export interface MapHooks {
   site: (x: number, y: number) => void;
   settlement: (settlement: Settlement) => void;
   building: (building: Building) => void;
-  drop: (index:number) => void;
-  placement?: (kind:Building['kind']|null) => void;
+  drop: (index: number) => void;
+  placement?: (kind: Building['kind'] | null) => void;
 }
 
 export class IslandScene extends Phaser.Scene {
+  private contextCommands = (() => {
+    const owner = this;
+    return new ContextCommands({
+      get selectedPerson() {
+        return owner.selectedPerson;
+      },
+      get settlement() {
+        return owner.settlement;
+      },
+      get deathSites() {
+        return owner.deathSites;
+      },
+      get world() {
+        return owner.world;
+      },
+      get blocked() {
+        return owner.blocked;
+      },
+      screenToTile: (x, y) => {
+        const p = this.cameras.main.getWorldPoint(x, y);
+        return toTile(p.x, p.y);
+      },
+      pickDrop: (x, y) => this.pickDrop(x, y),
+      pickObject: (x, y) => this.pickObject(x, y),
+      pickBuilding: (x, y) => this.pickBuilding(x, y),
+    });
+  })();
   world!: World;
   people: Settler[] = [];
   deathSites: DeathSite[] = [];
   settlement!: Settlement;
   private buildingArt = new Map<string, Phaser.GameObjects.Graphics>();
   private buildingLabels = new Map<string, BuildingLabel>();
-  private groundItems=new Map<string,Phaser.GameObjects.Image>();
-  private heldItems=new Map<string,Phaser.GameObjects.Image[]>();
-  private groundSignature='';
+  private groundItems = new Map<string, Phaser.GameObjects.Image>();
+  private heldItems = new Map<string, Phaser.GameObjects.Image[]>();
+  private groundSignature = '';
   private towerCoverageArt!: Phaser.GameObjects.Graphics;
   private towerBoundaryArt!: Phaser.GameObjects.Graphics;
-  private towerBoundaryKey='';
-  private inspectedTower:string|null=null;
-  private coverageKey='';
-  private coverageRenderKey='';
-  private commandPointer:{x:number;y:number}|null=null;
-  private nextCursorUpdate=0;
+  private towerBoundaryKey = '';
+  private inspectedTower: string | null = null;
+  private coverageKey = '';
+  private coverageRenderKey = '';
+  private commandPointer: { x: number; y: number } | null = null;
+  private nextCursorUpdate = 0;
   private placementPreview!: Phaser.GameObjects.Graphics;
-  placementKind:Building['kind']|null=null;
-  private placementPointer:{x:number;y:number}|null=null;
+  placementKind: Building['kind'] | null = null;
+  private placementPointer: { x: number; y: number } | null = null;
   private settlementFrame = -1;
   selectedPerson: Settler | null = null;
-  private carrierVisuals=new Map<string,AnimalVisual>();
-  private personVisuals=new Map<string,PersonVisual>();
+  private carrierVisuals = new Map<string, AnimalVisual>();
+  private personVisuals = new Map<string, PersonVisual>();
   private peopleSprites = new Map<string, Phaser.GameObjects.Image>();
   private wading = new ShallowWaterEffect();
   private nameLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -102,18 +163,18 @@ export class IslandScene extends Phaser.Scene {
   private water!: Phaser.GameObjects.Graphics;
   private sprites = new Map<string, Phaser.GameObjects.Image>();
   wildlife!: WildlifeSimulation;
-  private heartBubbles=new Map<string,Phaser.GameObjects.Container>();
-  private sleepBubbles=new Map<string,Phaser.GameObjects.Container>();
-  private animalVisuals=new Map<string,AnimalVisual>();
-  private stableGround=new Map<string,Phaser.GameObjects.Graphics>();
-  private stableFences=new Map<string,Phaser.GameObjects.Graphics[]>();
-  private stableSignatures=new Map<string,string>();
-  private stableBubbles=new Map<string,Phaser.GameObjects.Text>();
-  private stableVisuals=new Map<string,AnimalVisual>();
-  private stableAnimals=new Map<string,Phaser.GameObjects.Image>();
+  private heartBubbles = new Map<string, Phaser.GameObjects.Container>();
+  private sleepBubbles = new Map<string, Phaser.GameObjects.Container>();
+  private animalVisuals = new Map<string, AnimalVisual>();
+  private stableGround = new Map<string, Phaser.GameObjects.Graphics>();
+  private stableFences = new Map<string, Phaser.GameObjects.Graphics[]>();
+  private stableSignatures = new Map<string, string>();
+  private stableBubbles = new Map<string, Phaser.GameObjects.Text>();
+  private stableVisuals = new Map<string, AnimalVisual>();
+  private stableAnimals = new Map<string, Phaser.GameObjects.Image>();
   private lastWarning = -10000;
-  private fpsWindowStart:number|null=null;
-  private fpsFrames=0;
+  private fpsWindowStart: number | null = null;
+  private fpsFrames = 0;
   private healthBars!: Phaser.GameObjects.Graphics;
   private blocked = new Set<string>();
   private waves: { x: number; y: number; length: number; phase: number }[] = [];
@@ -130,7 +191,8 @@ export class IslandScene extends Phaser.Scene {
   private pinchZoom = 1;
   private motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private simulationTime = 0;
-  calendar=new GameCalendar();
+  calendar = new GameCalendar();
+  private simulation!: GameSimulation;
   private lastWaterFrame = -1;
   private lastMinimapFrame = -1;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -153,44 +215,80 @@ export class IslandScene extends Phaser.Scene {
     this.grid = this.add.graphics().setDepth(-9999).setVisible(false);
     this.selection = this.add.graphics().setDepth(10000);
     this.healthBars = this.add.graphics().setDepth(9997);
-    this.placementPreview=this.add.graphics().setDepth(9994);
-    this.towerCoverageArt=this.add.graphics().setDepth(-9998);
-    this.towerBoundaryArt=this.add.graphics().setDepth(-9996);
+    this.placementPreview = this.add.graphics().setDepth(9994);
+    this.towerCoverageArt = this.add.graphics().setDepth(-9998);
+    this.towerBoundaryArt = this.add.graphics().setDepth(-9996);
     this.setupInput();
     this.loadIsland(this.initialSeed);
     this.scale.on('resize', () => this.fit());
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,PLUS,MINUS,HOME') as Record<string, Phaser.Input.Keyboard.Key>;
-    this.input.keyboard!.on('keydown-HOME', () => { if (!document.querySelector('dialog[open]')) this.fit(); });
-    this.input.keyboard!.on('keydown-PLUS', () => { if (!document.querySelector('dialog[open]')) this.zoomBy(1.2); });
-    this.input.keyboard!.on('keydown-MINUS', () => { if (!document.querySelector('dialog[open]')) this.zoomBy(1 / 1.2); });
-    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => { if (event.key === '=' && !document.querySelector('dialog[open]')) this.zoomBy(1.2); });
-    this.minimap.addEventListener('pointerdown', event => {
-      const rect = this.minimap.getBoundingClientRect();
-      this.panFromMinimap((event.clientX - rect.left) / rect.width * this.minimap.width, (event.clientY - rect.top) / rect.height * this.minimap.height);
+    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,PLUS,MINUS,HOME') as Record<
+      string,
+      Phaser.Input.Keyboard.Key
+    >;
+    this.input.keyboard!.on('keydown-HOME', () => {
+      if (!document.querySelector('dialog[open]')) this.fit();
     });
-    this.minimap.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.fit(); } });
+    this.input.keyboard!.on('keydown-PLUS', () => {
+      if (!document.querySelector('dialog[open]')) this.zoomBy(1.2);
+    });
+    this.input.keyboard!.on('keydown-MINUS', () => {
+      if (!document.querySelector('dialog[open]')) this.zoomBy(1 / 1.2);
+    });
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      if (event.key === '=' && !document.querySelector('dialog[open]')) this.zoomBy(1.2);
+    });
+    this.minimap.addEventListener('pointerdown', (event) => {
+      const rect = this.minimap.getBoundingClientRect();
+      this.panFromMinimap(
+        ((event.clientX - rect.left) / rect.width) * this.minimap.width,
+        ((event.clientY - rect.top) / rect.height) * this.minimap.height,
+      );
+    });
+    this.minimap.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        this.fit();
+      }
+    });
   }
 
   loadIsland(seed: number) {
-    const date=document.querySelector('#game-date');if(date)date.textContent=this.calendar.reset();
+    const date = document.querySelector('#game-date');
+    if (date) date.textContent = this.calendar.reset();
     this.startPlacement(null);
-    for(const bubble of this.heartBubbles.values())bubble.destroy();this.heartBubbles.clear();
-    for(const bubble of this.sleepBubbles.values())bubble.destroy();this.sleepBubbles.clear();
-    this.animalVisuals.clear();this.stableVisuals.clear();
-    for(const text of this.stableBubbles.values())text.destroy();this.stableBubbles.clear();
-    for(const g of this.stableGround.values())g.destroy();this.stableGround.clear();
-    for(const list of this.stableFences.values())for(const g of list)g.destroy();this.stableFences.clear();this.stableSignatures.clear();
-    for(const sprite of this.stableAnimals.values())sprite.destroy();this.stableAnimals.clear();
-    for(const image of this.groundItems.values())image.destroy();this.groundItems.clear();
-    for(const images of this.heldItems.values())for(const image of images)image.destroy();this.heldItems.clear();this.groundSignature='';
+    for (const bubble of this.heartBubbles.values()) bubble.destroy();
+    this.heartBubbles.clear();
+    for (const bubble of this.sleepBubbles.values()) bubble.destroy();
+    this.sleepBubbles.clear();
+    this.animalVisuals.clear();
+    this.stableVisuals.clear();
+    for (const text of this.stableBubbles.values()) text.destroy();
+    this.stableBubbles.clear();
+    for (const g of this.stableGround.values()) g.destroy();
+    this.stableGround.clear();
+    for (const list of this.stableFences.values()) for (const g of list) g.destroy();
+    this.stableFences.clear();
+    this.stableSignatures.clear();
+    for (const sprite of this.stableAnimals.values()) sprite.destroy();
+    this.stableAnimals.clear();
+    for (const image of this.groundItems.values()) image.destroy();
+    this.groundItems.clear();
+    for (const images of this.heldItems.values()) for (const image of images) image.destroy();
+    this.heldItems.clear();
+    this.groundSignature = '';
     for (const art of this.buildingArt.values()) art.destroy();
     for (const label of this.buildingLabels.values()) label.destroy();
-    this.buildingArt.clear(); this.buildingLabels.clear();
+    this.buildingArt.clear();
+    this.buildingLabels.clear();
     this.deathSites = [];
     for (const sprite of this.peopleSprites.values()) sprite.destroy();
     for (const label of this.nameLabels.values()) label.destroy();
-    this.peopleSprites.clear(); this.nameLabels.clear();this.carrierVisuals.clear();this.personVisuals.clear(); this.selectedPerson = null;
+    this.peopleSprites.clear();
+    this.nameLabels.clear();
+    this.carrierVisuals.clear();
+    this.personVisuals.clear();
+    this.selectedPerson = null;
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
     this.blocked.clear();
@@ -203,25 +301,40 @@ export class IslandScene extends Phaser.Scene {
     const random = randomFrom(seed ^ 0xabcd);
     for (const object of this.world.objects) {
       const pos = toWorld(object.x, object.y);
-      const art=this.objectTexture(object);
-      const sprite = this.add.image(pos.x, pos.y + 21, art.key, art.frame).setOrigin(.5, 1).setDepth(pos.y);
-      if(object.category==='trees')sprite.setDepth(pos.y+.5);
+      const art = this.objectTexture(object);
+      const sprite = this.add
+        .image(pos.x, pos.y + 21, art.key, art.frame)
+        .setOrigin(0.5, 1)
+        .setDepth(pos.y);
+      if (object.category === 'trees') sprite.setDepth(pos.y + 0.5);
       sprite.setVisible(!this.hidden.has(object.category));
       this.sprites.set(object.id, sprite);
-      if (object.category !== 'animals' && object.category !== 'predators') this.blocked.add(`${object.x},${object.y}`);
+      if (object.category !== 'animals' && object.category !== 'predators')
+        this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
-    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked,()=>towerZones(this.settlement?.buildings??[],this.people));
+    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked, () =>
+      towerZones(this.settlement?.buildings ?? [], this.people),
+    );
     this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
+    this.simulation = new GameSimulation(
+      this.world,
+      this.people,
+      this.settlement,
+      this.wildlife,
+      this.calendar,
+    );
     this.syncPeopleArt();
-    this.peopleSignature = ''; this.notifyPeople();
+    this.peopleSignature = '';
+    this.notifyPeople();
     for (let i = 0; i < 120; i++) {
-      const x = (random() - .5) * 9000;
-      const y = (random() - .5) * 5200;
+      const x = (random() - 0.5) * 9000;
+      const y = (random() - 0.5) * 5200;
       const tile = toTile(x, y);
       const terrain = this.world.tileAt(tile.x, tile.y)?.terrain;
-      if (!terrain || terrain === 'sea' || terrain === 'shallows' || terrain === 'pond') this.waves.push({ x, y, length: 10 + random() * 22, phase: random() * Math.PI * 2 });
+      if (!terrain || terrain === 'sea' || terrain === 'shallows' || terrain === 'pond')
+        this.waves.push({ x, y, length: 10 + random() * 22, phase: random() * Math.PI * 2 });
     }
     this.lastWaterFrame = -1;
     this.drawMinimapBase();
@@ -236,9 +349,16 @@ export class IslandScene extends Phaser.Scene {
     this.terrain.setVisible(true);
     this.terrain.clear();
     this.grid.clear();
-    const land = this.world.tiles.filter(tile => tile.terrain === 'grass' || tile.terrain === 'sand');
-    const positions = land.map(tile => toWorld(tile.x, tile.y));
-    this.bounds = { minX: Math.min(...positions.map(p => p.x)) - 40, maxX: Math.max(...positions.map(p => p.x)) + 40, minY: Math.min(...positions.map(p => p.y)) - 85, maxY: Math.max(...positions.map(p => p.y)) + 50 };
+    const land = this.world.tiles.filter(
+      (tile) => tile.terrain === 'grass' || tile.terrain === 'sand',
+    );
+    const positions = land.map((tile) => toWorld(tile.x, tile.y));
+    this.bounds = {
+      minX: Math.min(...positions.map((p) => p.x)) - 40,
+      maxX: Math.max(...positions.map((p) => p.x)) + 40,
+      minY: Math.min(...positions.map((p) => p.y)) - 85,
+      maxY: Math.max(...positions.map((p) => p.y)) + 50,
+    };
     const sandColors = [0xe3cd8c, 0xdec887, 0xe7d294, 0xe0ca8c];
     const grassColors = [0x89b857, 0x8dbb5b, 0x93bf61, 0x84b252];
     const random = randomFrom(this.world.seed ^ 0x11223);
@@ -247,34 +367,90 @@ export class IslandScene extends Phaser.Scene {
       if (tile.terrain === 'sea') continue;
       const points = [x, y - 20, x + 40, y, x, y + 20, x - 40, y];
       if (tile.terrain === 'shallows' || tile.terrain === 'pond') {
-        poly(this.terrain, points, tile.terrain === 'pond' ? 0x64aaa0 : [0x55a7a5, 0x59aba7, 0x5caeaa, 0x57a9a7][tile.variant]);
-        this.terrain.lineStyle(1, 0x8bc3b2, .15); this.terrain.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
+        poly(
+          this.terrain,
+          points,
+          tile.terrain === 'pond'
+            ? 0x64aaa0
+            : [0x55a7a5, 0x59aba7, 0x5caeaa, 0x57a9a7][tile.variant],
+        );
+        this.terrain.lineStyle(1, 0x8bc3b2, 0.15);
+        this.terrain.strokePoints(
+          [
+            { x, y: y - 20 },
+            { x: x + 40, y },
+            { x, y: y + 20 },
+            { x: x - 40, y },
+          ],
+          true,
+        );
         continue;
       }
       const sand = tile.terrain === 'sand';
       // All land has the same height. Its shallow brick edge is purely visual.
-      poly(this.terrain, [x - 40, y, x, y + 20, x, y + 28, x - 40, y + 8], sand ? 0xc3ac73 : 0x789354);
-      poly(this.terrain, [x, y + 20, x + 40, y, x + 40, y + 8, x, y + 28], sand ? 0xb49f6b : 0x6d894f);
+      poly(
+        this.terrain,
+        [x - 40, y, x, y + 20, x, y + 28, x - 40, y + 8],
+        sand ? 0xc3ac73 : 0x789354,
+      );
+      poly(
+        this.terrain,
+        [x, y + 20, x + 40, y, x + 40, y + 8, x, y + 28],
+        sand ? 0xb49f6b : 0x6d894f,
+      );
       poly(this.terrain, points, (sand ? sandColors : grassColors)[tile.variant]);
-      this.terrain.lineStyle(.7, sand ? 0xf1dfae : 0xbfce91, .21);
-      this.terrain.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
-      if (!sand && random() < .12) {
-        const px = x + (random() - .5) * 34, py = y + (random() - .5) * 10;
-        this.terrain.lineStyle(1.3, 0x5b8b4c, .6); this.terrain.lineBetween(px, py, px - 2, py - 5); this.terrain.lineBetween(px, py, px + 3, py - 4);
-        if (random() < .4) { this.terrain.fillStyle(0xefe3aa); this.terrain.fillCircle(px + 2, py - 5, 1.8); }
+      this.terrain.lineStyle(0.7, sand ? 0xf1dfae : 0xbfce91, 0.21);
+      this.terrain.strokePoints(
+        [
+          { x, y: y - 20 },
+          { x: x + 40, y },
+          { x, y: y + 20 },
+          { x: x - 40, y },
+        ],
+        true,
+      );
+      if (!sand && random() < 0.12) {
+        const px = x + (random() - 0.5) * 34,
+          py = y + (random() - 0.5) * 10;
+        this.terrain.lineStyle(1.3, 0x5b8b4c, 0.6);
+        this.terrain.lineBetween(px, py, px - 2, py - 5);
+        this.terrain.lineBetween(px, py, px + 3, py - 4);
+        if (random() < 0.4) {
+          this.terrain.fillStyle(0xefe3aa);
+          this.terrain.fillCircle(px + 2, py - 5, 1.8);
+        }
       }
-      this.grid.lineStyle(1.1, 0xf3edc0, .6);
-      this.grid.strokePoints([{ x, y: y - 20 }, { x: x + 40, y }, { x, y: y + 20 }, { x: x - 40, y }], true);
+      this.grid.lineStyle(1.1, 0xf3edc0, 0.6);
+      this.grid.strokePoints(
+        [
+          { x, y: y - 20 },
+          { x: x + 40, y },
+          { x, y: y + 20 },
+          { x: x - 40, y },
+        ],
+        true,
+      );
     }
     // Bake the static island once rather than replaying thousands of drawing commands each frame.
-    const left = Math.floor(this.bounds.minX - 100), top = Math.floor(this.bounds.minY - 30);
-    const width = Math.ceil(this.bounds.maxX - left + 100), height = Math.ceil(this.bounds.maxY - top + 60);
+    const left = Math.floor(this.bounds.minX - 100),
+      top = Math.floor(this.bounds.minY - 30);
+    const width = Math.ceil(this.bounds.maxX - left + 100),
+      height = Math.ceil(this.bounds.maxY - top + 60);
     // Overlap one pixel at the borders to prevent filtering seams when zoomed out.
-    for (let y = 0; y < height; y += 2046) for (let x = 0; x < width; x += 2046) {
-      const image = this.add.renderTexture(left + x - 1, top + y - 1, Math.min(2046, width - x) + 2, Math.min(2046, height - y) + 2).setOrigin(0, 0).setDepth(-10000);
-      image.draw(this.terrain, -left - x + 1, -top - y + 1);
-      this.terrainImages.push(image);
-    }
+    for (let y = 0; y < height; y += 2046)
+      for (let x = 0; x < width; x += 2046) {
+        const image = this.add
+          .renderTexture(
+            left + x - 1,
+            top + y - 1,
+            Math.min(2046, width - x) + 2,
+            Math.min(2046, height - y) + 2,
+          )
+          .setOrigin(0, 0)
+          .setDepth(-10000);
+        image.draw(this.terrain, -left - x + 1, -top - y + 1);
+        this.terrainImages.push(image);
+      }
     this.terrain.setVisible(false);
   }
 
@@ -282,26 +458,48 @@ export class IslandScene extends Phaser.Scene {
     const canvas = this.game.canvas;
     const holder = document.querySelector('#game')!;
     this.input.addPointer(2);
-    let rightPress: { id:number; x:number; y:number; lastX:number; lastY:number; dragged:boolean } | null = null;
-    const endDrag=()=>{holder.classList.remove('dragging');canvas.style.cursor=this.placementKind?'crosshair':'';};
-    const pan=(dx:number,dy:number)=>{
-      holder.classList.add('dragging');canvas.style.cursor='grabbing';
-      this.cameras.main.scrollX-=dx/this.cameras.main.zoom;
-      this.cameras.main.scrollY-=dy/this.cameras.main.zoom;
-      this.clampCamera();this.hooks.hover(null);
+    let rightPress: {
+      id: number;
+      x: number;
+      y: number;
+      lastX: number;
+      lastY: number;
+      dragged: boolean;
+    } | null = null;
+    const endDrag = () => {
+      holder.classList.remove('dragging');
+      canvas.style.cursor = this.placementKind ? 'crosshair' : '';
     };
-    const cancelGesture=()=>{rightPress=null;this.pointers.clear();this.commandPointer=null;this.hooks.hover(null);this.dragged=true;this.hadPinch=true;endDrag();};
-    window.addEventListener('blur',cancelGesture);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGesture();});
-    canvas.addEventListener('contextmenu', event => event.preventDefault());
-    canvas.addEventListener('pointerdown', event => {
-      this.commandPointer=null;
-      if(event.button===2) {
-        if(this.pointers.size) return;
-        const pos=this.pointerPosition(event);
-        rightPress={id:event.pointerId,...pos,lastX:pos.x,lastY:pos.y,dragged:false};
+    const pan = (dx: number, dy: number) => {
+      holder.classList.add('dragging');
+      canvas.style.cursor = 'grabbing';
+      this.cameras.main.scrollX -= dx / this.cameras.main.zoom;
+      this.cameras.main.scrollY -= dy / this.cameras.main.zoom;
+      this.clampCamera();
+      this.hooks.hover(null);
+    };
+    const cancelGesture = () => {
+      rightPress = null;
+      this.pointers.clear();
+      this.commandPointer = null;
+      this.hooks.hover(null);
+      this.dragged = true;
+      this.hadPinch = true;
+      endDrag();
+    };
+    window.addEventListener('blur', cancelGesture);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelGesture();
+    });
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    canvas.addEventListener('pointerdown', (event) => {
+      this.commandPointer = null;
+      if (event.button === 2) {
+        if (this.pointers.size) return;
+        const pos = this.pointerPosition(event);
+        rightPress = { id: event.pointerId, ...pos, lastX: pos.x, lastY: pos.y, dragged: false };
         canvas.setPointerCapture(event.pointerId);
-        (holder as HTMLElement).focus({preventScroll:true});
+        (holder as HTMLElement).focus({ preventScroll: true });
         this.hooks.hover(null);
         return;
       }
@@ -310,266 +508,412 @@ export class IslandScene extends Phaser.Scene {
       (holder as HTMLElement).focus({ preventScroll: true });
       const pos = this.pointerPosition(event);
       this.pointers.set(event.pointerId, pos);
-      this.placementPointer=pos;
-      if (this.pointers.size === 1) { this.pointerStart = pos; this.dragged = false; this.hadPinch = false; }
-      if (this.pointers.size === 2) { this.hadPinch = true; this.dragged = true; this.pinchDistance = this.pointerDistance();this.pinchZoom=this.cameras.main.zoom; }
+      this.placementPointer = pos;
+      if (this.pointers.size === 1) {
+        this.pointerStart = pos;
+        this.dragged = false;
+        this.hadPinch = false;
+      }
+      if (this.pointers.size === 2) {
+        this.hadPinch = true;
+        this.dragged = true;
+        this.pinchDistance = this.pointerDistance();
+        this.pinchZoom = this.cameras.main.zoom;
+      }
       this.hooks.hover(null);
     });
-    canvas.addEventListener('pointermove', event => {
+    canvas.addEventListener('pointermove', (event) => {
       const pos = this.pointerPosition(event);
-      this.placementPointer=pos;
-      if(rightPress?.id===event.pointerId) {
-        if(Math.hypot(pos.x-rightPress.x,pos.y-rightPress.y)>5)rightPress.dragged=true;
-        if(rightPress.dragged)pan(pos.x-rightPress.lastX,pos.y-rightPress.lastY);
-        rightPress.lastX=pos.x;rightPress.lastY=pos.y;
+      this.placementPointer = pos;
+      if (rightPress?.id === event.pointerId) {
+        if (Math.hypot(pos.x - rightPress.x, pos.y - rightPress.y) > 5) rightPress.dragged = true;
+        if (rightPress.dragged) pan(pos.x - rightPress.lastX, pos.y - rightPress.lastY);
+        rightPress.lastX = pos.x;
+        rightPress.lastY = pos.y;
         return;
       }
       const previous = this.pointers.get(event.pointerId);
-      if(this.placementKind&&!previous)canvas.style.cursor='crosshair';
+      if (this.placementKind && !previous) canvas.style.cursor = 'crosshair';
       if (previous) {
-        const before=[...this.pointers.values()].slice(0,2);
+        const before = [...this.pointers.values()].slice(0, 2);
         this.pointers.set(event.pointerId, pos);
         if (this.pointers.size > 1) {
           const distance = this.pointerDistance();
-          const points = [...this.pointers.values()].slice(0,2);
-          const center={x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
-          pan(center.x-(before[0].x+before[1].x)/2,center.y-(before[0].y+before[1].y)/2);
+          const points = [...this.pointers.values()].slice(0, 2);
+          const center = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+          pan(
+            center.x - (before[0].x + before[1].x) / 2,
+            center.y - (before[0].y + before[1].y) / 2,
+          );
           // Measure from the gesture's start: hitting a zoom limit temporarily
           // must not change the final zoom of a two-finger translation.
-          if (this.pinchDistance > 0) this.zoomBy(this.pinchZoom*distance/this.pinchDistance/this.cameras.main.zoom, center.x,center.y);
+          if (this.pinchDistance > 0)
+            this.zoomBy(
+              (this.pinchZoom * distance) / this.pinchDistance / this.cameras.main.zoom,
+              center.x,
+              center.y,
+            );
         } else {
-          if (Math.hypot(pos.x - this.pointerStart.x, pos.y - this.pointerStart.y) > 5) this.dragged = true;
+          if (Math.hypot(pos.x - this.pointerStart.x, pos.y - this.pointerStart.y) > 5)
+            this.dragged = true;
         }
       } else if (event.pointerType === 'mouse' && !this.placementKind) {
-        this.commandPointer=pos;this.refreshCursorHint();
+        this.commandPointer = pos;
+        this.refreshCursorHint();
       }
     });
     const release = (event: PointerEvent) => {
-      if(rightPress?.id===event.pointerId) {
-        const pos=this.pointerPosition(event),start=rightPress;
-        rightPress=null;
+      if (rightPress?.id === event.pointerId) {
+        const pos = this.pointerPosition(event),
+          start = rightPress;
+        rightPress = null;
         endDrag();
-        if(event.type==='pointerup'&&!start.dragged&&Math.hypot(pos.x-start.x,pos.y-start.y)<=5) {
-          if(this.placementKind)this.startPlacement(null);else this.commandAt(pos.x,pos.y);
+        if (
+          event.type === 'pointerup' &&
+          !start.dragged &&
+          Math.hypot(pos.x - start.x, pos.y - start.y) <= 5
+        ) {
+          if (this.placementKind) this.startPlacement(null);
+          else this.commandAt(pos.x, pos.y);
         }
-        if(event.type==='pointerup'&&event.pointerType==='mouse'){this.commandPointer=pos;this.refreshCursorHint();}
+        if (event.type === 'pointerup' && event.pointerType === 'mouse') {
+          this.commandPointer = pos;
+          this.refreshCursorHint();
+        }
         return;
       }
       if (!this.pointers.has(event.pointerId)) return;
       const pos = this.pointerPosition(event);
       this.pointers.delete(event.pointerId);
-      if (event.type === 'pointerup' && event.button===0 && !this.dragged && !this.hadPinch) {
+      if (event.type === 'pointerup' && event.button === 0 && !this.dragged && !this.hadPinch) {
         const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
         const tile = toTile(point.x, point.y);
-        if(this.placementKind) {
-          if(this.placeBuilding(this.placementKind,tile.x,tile.y))this.startPlacement(null);
+        if (this.placementKind) {
+          if (this.placeBuilding(this.placementKind, tile.x, tile.y)) this.startPlacement(null);
         } else {
-        const building = this.pickBuilding(pos.x,pos.y);
-        const person = this.pickPerson(pos.x, pos.y);
-        const dropIndex=this.pickDrop(pos.x,pos.y);
-        // Left click only inspects; commands use the right button.
-        if (person) this.selectPerson(person.id);
-        else if(dropIndex!==null) {this.selectPerson(null);this.selectObject(null);this.hooks.drop(dropIndex);}
-        else if (building) this.inspectBuilding(building);
-        else {
-          const object = this.pickObject(pos.x, pos.y);
-          if (object) this.selectObject(object); else { this.selectPerson(null); this.selectObject(null); this.hooks.site(tile.x, tile.y); }
-        }
+          const building = this.pickBuilding(pos.x, pos.y);
+          const person = this.pickPerson(pos.x, pos.y);
+          const dropIndex = this.pickDrop(pos.x, pos.y);
+          // Left click only inspects; commands use the right button.
+          if (person) this.selectPerson(person.id);
+          else if (dropIndex !== null) {
+            this.selectPerson(null);
+            this.selectObject(null);
+            this.hooks.drop(dropIndex);
+          } else if (building) this.inspectBuilding(building);
+          else {
+            const object = this.pickObject(pos.x, pos.y);
+            if (object) this.selectObject(object);
+            else {
+              this.selectPerson(null);
+              this.selectObject(null);
+              this.hooks.site(tile.x, tile.y);
+            }
+          }
         }
       }
       if (this.pointers.size < 2) endDrag();
-      if(event.type==='pointerup'&&event.pointerType==='mouse'){this.commandPointer=pos;this.refreshCursorHint();}
+      if (event.type === 'pointerup' && event.pointerType === 'mouse') {
+        this.commandPointer = pos;
+        this.refreshCursorHint();
+      }
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('lostpointercapture', release);
-    canvas.addEventListener('pointerleave', () => {this.commandPointer=null;this.hooks.hover(null);this.placementPointer=null;this.placementPreview.clear();});
-    canvas.addEventListener('wheel', event => {
-      event.preventDefault();
-      const pos = this.pointerPosition(event);
-      this.zoomBy(Math.exp(-event.deltaY * .0012), pos.x, pos.y);
+    canvas.addEventListener('pointerleave', () => {
+      this.commandPointer = null;
       this.hooks.hover(null);
-    }, { passive: false });
+      this.placementPointer = null;
+      this.placementPreview.clear();
+    });
+    canvas.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        const pos = this.pointerPosition(event);
+        this.zoomBy(Math.exp(-event.deltaY * 0.0012), pos.x, pos.y);
+        this.hooks.hover(null);
+      },
+      { passive: false },
+    );
   }
 
-  private pointerPosition(event: MouseEvent) { const rect = this.game.canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * this.scale.width / rect.width, y: (event.clientY - rect.top) * this.scale.height / rect.height }; }
-  private pickBuilding(x:number,y:number) {
-    const point=this.cameras.main.getWorldPoint(x,y);
-    return [...this.settlement.buildings].sort((a,b)=>b.x+b.y+2*FOOTPRINTS[b.kind]-a.x-a.y-2*FOOTPRINTS[a.kind]).find(b=>{
-      if(b.kind==='stable') {
-        const tile=toTile(point.x,point.y),cells=[...stableBase(b.x,b.y),...(b.corral??[])];
-        if(cells.some(c=>c.x===tile.x&&c.y===tile.y))return true;
-        const center=toWorld(b.x+1.5,b.y+1);
-        return Math.abs(center.x-point.x)<115&&point.y>center.y-184&&point.y<center.y+35;
-      }
-      const size=FOOTPRINTS[b.kind],p=toWorld(b.x+(size-1)/2,b.y+(size-1)/2);
-      if(b.progress<=0) {
-        const tile=toTile(point.x,point.y);
-        return (tile.x>=b.x&&tile.x<b.x+size&&tile.y>=b.y&&tile.y<b.y+size)||!!this.buildingLabels.get(b.id)?.getBounds().contains(point.x,point.y);
-      }
-      return Math.abs(p.x-point.x)<(b.kind==='tower'?80:44*size) && point.y>p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):b.kind==='tower'?245:100*size) && point.y<p.y+24*size;
-    });
+  private pointerPosition(event: MouseEvent) {
+    const rect = this.game.canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) * this.scale.width) / rect.width,
+      y: ((event.clientY - rect.top) * this.scale.height) / rect.height,
+    };
   }
-  private toolHint(label:string,icon:string,tool:string,toolName:string,detail:string):CursorCommandHint {
-    const person=this.selectedPerson!;
-    if(person.inventory.some(i=>i.kind===tool&&i.quantity>0))return{label,icon,available:true,detail};
-    const available=this.settlement.storages.some(s=>(s.items[tool]??0)>0)||this.deathSites.some(d=>d.items.some(i=>i.kind===tool&&i.quantity>0));
-    return{label,icon,available:true,detail:`${detail} · ${available?'nejdřív vyzvedne':'čeká na'} ${toolName}`};
+  private pickBuilding(x: number, y: number) {
+    const point = this.cameras.main.getWorldPoint(x, y);
+    return [...this.settlement.buildings]
+      .sort((a, b) => b.x + b.y + 2 * FOOTPRINTS[b.kind] - a.x - a.y - 2 * FOOTPRINTS[a.kind])
+      .find((b) => {
+        if (b.kind === 'stable') {
+          const tile = toTile(point.x, point.y),
+            cells = [...stableBase(b.x, b.y), ...(b.corral ?? [])];
+          if (cells.some((c) => c.x === tile.x && c.y === tile.y)) return true;
+          const center = toWorld(b.x + 1.5, b.y + 1);
+          return (
+            Math.abs(center.x - point.x) < 115 &&
+            point.y > center.y - 184 &&
+            point.y < center.y + 35
+          );
+        }
+        const size = FOOTPRINTS[b.kind],
+          p = toWorld(b.x + (size - 1) / 2, b.y + (size - 1) / 2);
+        if (b.progress <= 0) {
+          const tile = toTile(point.x, point.y);
+          return (
+            (tile.x >= b.x && tile.x < b.x + size && tile.y >= b.y && tile.y < b.y + size) ||
+            !!this.buildingLabels.get(b.id)?.getBounds().contains(point.x, point.y)
+          );
+        }
+        return (
+          Math.abs(p.x - point.x) < (b.kind === 'tower' ? 80 : 44 * size) &&
+          point.y >
+            p.y -
+              (b.kind === 'warehouse'
+                ? warehouseArtHeight(b.progress)
+                : isFactory(b.kind)
+                  ? factoryArtHeight(b.kind, b.progress)
+                  : b.kind === 'tower'
+                    ? 245
+                    : 100 * size) &&
+          point.y < p.y + 24 * size
+        );
+      });
   }
-  private contextCommandAt(x:number,y:number):ContextCommand|null {
-    const person=this.selectedPerson;if(!person)return null;
-    const blocked=(label:string,message:string,icon='move'):ContextCommand=>({kind:'blocked',message,hint:{label,icon,available:false,detail:message}});
-    if(person.health<=0)return blocked('Postava se vrací k lodi','Počkej na oživení postavy.');
-    const loose=this.pickDrop(x,y);
-    if(loose!==null)return{kind:'drop',index:loose,hint:{label:'Přenést předměty',icon:'carry',available:true}};
-    const object=this.pickObject(x,y),building=this.pickBuilding(x,y);
-    const point=this.cameras.main.getWorldPoint(x,y),tile=toTile(point.x,point.y);
-    if(isCarrier(person)){
-      if(building&&building.progress<1)return{kind:'supply',building,hint:{label:'Zásobovat stavbu',icon:'carry',available:true,detail:BUILDING_NAMES[building.kind]}};
-      if(object||building)return blocked('Tuto akci oslík neumí','Oslík nosič umí pouze nosit předměty.','carry');
-    }else{
-      if(object?.category==='animals'&&person.action==='catch'){
-        if(!canTame(object.kind))return blocked('Nelze ochočit','Ochočit lze ovce, koně a oslíky.','catch');
-        return{kind:'catch',object,hint:this.toolHint('Ochočit zvíře','catch','rope','lano',objectName(object))};
-      }
-      if(object?.category==='trees')return{kind:'resource',action:'chop',object,hint:this.toolHint('Pokácet strom','chop','axe','sekeru',objectName(object))};
-      if(object?.category==='rocks')return{kind:'resource',action:'stone',object,hint:this.toolHint('Vytěžit kámen','stone','pickaxe','krumpáč',objectName(object))};
-      if(object?.category==='minerals')return{kind:'resource',action:'mine',object,hint:this.toolHint('Vytěžit nerost','mine','pickaxe','krumpáč',objectName(object))};
-      if(object?.category==='animals')return blocked('Lov zvířat je vypnutý','Pro ochočení ovce, koně nebo oslíka zvol akci Chytit zvíře.','catch');
-      if(object?.category==='predators')return blocked('Šelmu nelze lovit','Šelmy zatím nelze lovit.','catch');
-      if(building&&building.progress<1)return{kind:'build',building,hint:this.toolHint('Stavět','build','hammer','kladivo',BUILDING_NAMES[building.kind])};
-      if(building?.kind==='tower'||building?.kind==='house'){
-        const label=building.kind==='tower'?'Obsadit věž':'Schovat se do domu',reason=this.settlement.entryBlockReason(person,building);
-        return reason?blocked(label,reason,building.kind):{kind:'shelter',building,hint:{label,icon:building.kind,available:true,detail:BUILDING_NAMES[building.kind]}};
-      }
-      if(building)return blocked('Použij levé tlačítko','Levým kliknutím otevřeš informace o budově.',building.kind);
-    }
-    if(!walkable(this.world,this.blocked,tile,bodySize(person)))return blocked('Sem nelze dojít','Místo není průchodné.');
-    return{kind:'move',tile,hint:{label:'Jít sem',icon:'move',available:true,detail:`Políčko ${tile.x+1}, ${tile.y+1}`}};
-  }
+
   private refreshCursorHint() {
-    if(!this.commandPointer||this.placementKind)return;
-    const {x,y}=this.commandPointer;
-    if(this.selectedPerson){
-      const command=this.contextCommandAt(x,y);this.hooks.hover(null,x,y,command?.hint);
-      this.game.canvas.style.cursor=command?.hint.available?'crosshair':'not-allowed';
-    }
-    else {
-      const person=this.pickPerson(x,y),object=this.pickObject(x,y),building=this.pickBuilding(x,y);
-      this.hooks.hover(person?.name??(object?objectName(object):building?BUILDING_NAMES[building.kind]:null),x,y);
-      this.game.canvas.style.cursor=person||object||building?'pointer':'';
+    if (!this.commandPointer || this.placementKind) return;
+    const { x, y } = this.commandPointer;
+    if (this.selectedPerson) {
+      const command = this.contextCommands.contextCommandAt(x, y);
+      this.hooks.hover(null, x, y, command?.hint);
+      this.game.canvas.style.cursor = command?.hint.available ? 'crosshair' : 'not-allowed';
+    } else {
+      const person = this.pickPerson(x, y),
+        object = this.pickObject(x, y),
+        building = this.pickBuilding(x, y);
+      this.hooks.hover(
+        person?.name ??
+          (object ? objectName(object) : building ? BUILDING_NAMES[building.kind] : null),
+        x,
+        y,
+      );
+      this.game.canvas.style.cursor = person || object || building ? 'pointer' : '';
     }
   }
-  private commandAt(x:number,y:number) {
-    const person=this.selectedPerson,command=this.contextCommandAt(x,y);if(!person||!command)return;
-    switch(command.kind){
-      case 'blocked':this.hooks.message(command.message);break;
-      case 'drop':this.settlement.targetDrop(person,command.index);break;
-      case 'resource':this.setAction(command.action);this.settlement.target(person,command.object);break;
-      case 'catch':this.setAction('catch');this.settlement.target(person,command.object);break;
-      case 'build':this.setAction('build');this.settlement.targetBuilding(person,command.building);break;
-      case 'supply':this.settlement.targetBuilding(person,command.building);break;
-      case 'shelter':if(!this.settlement.enter(person,command.building))this.hooks.message('K budově není cesta.');break;
-      case 'move':this.movePerson(command.tile.x,command.tile.y);break;
+  private commandAt(x: number, y: number) {
+    const person = this.selectedPerson,
+      command = this.contextCommands.contextCommandAt(x, y);
+    if (!person || !command) return;
+    switch (command.kind) {
+      case 'blocked':
+        this.hooks.message(command.message);
+        break;
+      case 'drop':
+        this.settlement.targetDrop(person, command.index);
+        break;
+      case 'resource':
+        this.setAction(command.action);
+        this.settlement.target(person, command.object);
+        break;
+      case 'catch':
+        this.setAction('catch');
+        this.settlement.target(person, command.object);
+        break;
+      case 'build':
+        this.setAction('build');
+        this.settlement.targetBuilding(person, command.building);
+        break;
+      case 'supply':
+        this.settlement.targetBuilding(person, command.building);
+        break;
+      case 'shelter':
+        if (!this.settlement.enter(person, command.building))
+          this.hooks.message('K budově není cesta.');
+        break;
+      case 'move':
+        this.movePerson(command.tile.x, command.tile.y);
+        break;
     }
-    this.notifyPeople();this.refreshCursorHint();
+    this.notifyPeople();
+    this.refreshCursorHint();
   }
-  private pointerDistance() { const p = [...this.pointers.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+  private pointerDistance() {
+    const p = [...this.pointers.values()];
+    return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  }
 
   private pickObject(screenX: number, screenY: number): WorldObject | null {
     const pos = this.cameras.main.getWorldPoint(screenX, screenY);
-    const objects = [...this.world.objects].sort((a, b) => this.sprites.get(b.id)!.depth - this.sprites.get(a.id)!.depth);
+    const objects = [...this.world.objects].sort(
+      (a, b) => this.sprites.get(b.id)!.depth - this.sprites.get(a.id)!.depth,
+    );
     for (const object of objects) {
       const sprite = this.sprites.get(object.id)!;
-      if(object.category==='trees'&&sprite.alpha<1) {
-        const occupant=this.world.objects.find(o=>(o.category==='animals'||o.category==='predators')&&Math.round(o.x)===object.x&&Math.round(o.y)===object.y&&this.imageHit(this.sprites.get(o.id)!,pos.x,pos.y));
-        if(occupant)return occupant;
+      if (object.category === 'trees' && sprite.alpha < 1) {
+        const occupant = this.world.objects.find(
+          (o) =>
+            (o.category === 'animals' || o.category === 'predators') &&
+            Math.round(o.x) === object.x &&
+            Math.round(o.y) === object.y &&
+            this.imageHit(this.sprites.get(o.id)!, pos.x, pos.y),
+        );
+        if (occupant) return occupant;
       }
-      if(this.imageHit(sprite,pos.x,pos.y))return object;
+      if (this.imageHit(sprite, pos.x, pos.y)) return object;
     }
     return null;
   }
-  private objectTexture(object:WorldObject) {
-    if(object.category==='minerals')return {key:`mineral-${object.kind}-${object.variant}-${mineralRemaining(object)}`,frame:undefined};
-    if(object.category==='animals'||object.category==='predators') return animalTexture(object);
-    if(object.category==='berries') return { key: `berries-${Math.max(0, Math.min(BERRY_MAX, Math.floor(object.berries ?? 0)))}`, frame: undefined };
-    return {key:`${object.kind}-${object.variant}`,frame:undefined};
+  private objectTexture(object: WorldObject) {
+    if (object.category === 'minerals')
+      return {
+        key: `mineral-${object.kind}-${object.variant}-${mineralRemaining(object)}`,
+        frame: undefined,
+      };
+    if (object.category === 'animals' || object.category === 'predators')
+      return animalTexture(object);
+    if (object.category === 'berries')
+      return {
+        key: `berries-${Math.max(0, Math.min(BERRY_MAX, Math.floor(object.berries ?? 0)))}`,
+        frame: undefined,
+      };
+    return { key: `${object.kind}-${object.variant}`, frame: undefined };
   }
-  private syncWildlifeArt(dt=0) {
-    const sleeping=new Set<string>(),hearts=new Set<string>();
-    for(const agent of this.wildlife.agents) {
-      const object=agent.object,p=toWorld(object.x,object.y);
-      const visual=advanceAnimalVisual(agent,this.animalVisuals.get(object.id),dt);
-      this.animalVisuals.set(object.id,visual);
-      const art=animalTexture(object,visual);
-      let sprite=this.sprites.get(object.id);
-      if(!sprite){sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);this.sprites.set(object.id,sprite);}
-      const scale=.55+.45*Math.min(1,(object.age??juvenileAge(object.kind))/juvenileAge(object.kind));
-      const sleep=agent.state==='sleeping',sy=scale*(visual.rest===1?1+Math.sin(this.simulationTime*1.8)*.008:1);
-      sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale,sy).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*sy).setDepth(p.y).setVisible(!this.hidden.has(object.category));
-      this.wading.apply(sprite,this.world,object,ANIMAL_GROUND_OFFSET,6,this.simulationTime);
-      const artTop=(sprite.frame.customData as {silhouetteTop:number}).silhouetteTop;
-      const bubbleY=sprite.y-(sprite.height-artTop)*sy-8;
-      if(agent.state==='attacking')sprite.setTint(0xffbf99);
-      else if(object.variant===1)sprite.setTint(0xfff1de);
-      else if(object.variant===2)sprite.setTint(0xeaf0ff);
-      else sprite.clearTint();
-      if(agent.hearts>0&&!sleep) {
-        hearts.add(object.id);let bubble=this.heartBubbles.get(object.id);
-        if(!bubble){
-          const background=this.add.graphics().fillStyle(0xfff0e2,.96).fillRoundedRect(-25,-36,50,33,10).fillTriangle(-10,-4,-5,4,0,-4);
-          const heart=this.add.graphics().fillStyle(0xe66580);
-          heart.fillCircle(-6,-24,7);heart.fillCircle(6,-24,7);heart.fillTriangle(-12,-22,12,-22,0,-9);
-          bubble=this.add.container(p.x,p.y-80*scale,[background,heart]).setDepth(9993);this.heartBubbles.set(object.id,bubble);
-        }
-        bubble.setPosition(p.x,bubbleY).setVisible(!this.hidden.has(object.category));
+  private syncWildlifeArt(dt = 0) {
+    const sleeping = new Set<string>(),
+      hearts = new Set<string>();
+    for (const agent of this.wildlife.agents) {
+      const object = agent.object,
+        p = toWorld(object.x, object.y);
+      const visual = advanceAnimalVisual(agent, this.animalVisuals.get(object.id), dt);
+      this.animalVisuals.set(object.id, visual);
+      const art = animalTexture(object, visual);
+      let sprite = this.sprites.get(object.id);
+      if (!sprite) {
+        sprite = this.add.image(p.x, p.y, art.key, art.frame).setOrigin(0.5, 1);
+        this.sprites.set(object.id, sprite);
       }
-      if(sleep) {
-        sleeping.add(object.id);let bubble=this.sleepBubbles.get(object.id);
-        if(!bubble){
-          const background=this.add.graphics().fillStyle(0xf2f1d9,.96).fillRoundedRect(-31,-31,62,28,8).fillTriangle(-12,-4,-7,4,-2,-4);
-          const text=this.add.text(0,-29,'Zzzz',{fontFamily:'Segoe UI',fontSize:'18px',color:'#32505a'}).setOrigin(.5,0);
-          bubble=this.add.container(p.x,p.y-65,[background,text]).setDepth(9993);this.sleepBubbles.set(object.id,bubble);
+      const scale =
+        0.55 +
+        0.45 * Math.min(1, (object.age ?? juvenileAge(object.kind)) / juvenileAge(object.kind));
+      const sleep = agent.state === 'sleeping',
+        sy = scale * (visual.rest === 1 ? 1 + Math.sin(this.simulationTime * 1.8) * 0.008 : 1);
+      sprite
+        .setTexture(art.key, art.frame)
+        .setFlipX(art.flip)
+        .setScale(scale, sy)
+        .setPosition(p.x, p.y + ANIMAL_GROUND_OFFSET * sy)
+        .setDepth(p.y)
+        .setVisible(!this.hidden.has(object.category));
+      this.wading.apply(sprite, this.world, object, ANIMAL_GROUND_OFFSET, 6, this.simulationTime);
+      const artTop = (sprite.frame.customData as { silhouetteTop: number }).silhouetteTop;
+      const bubbleY = sprite.y - (sprite.height - artTop) * sy - 8;
+      if (agent.state === 'attacking') sprite.setTint(0xffbf99);
+      else if (object.variant === 1) sprite.setTint(0xfff1de);
+      else if (object.variant === 2) sprite.setTint(0xeaf0ff);
+      else sprite.clearTint();
+      if (agent.hearts > 0 && !sleep) {
+        hearts.add(object.id);
+        let bubble = this.heartBubbles.get(object.id);
+        if (!bubble) {
+          const background = this.add
+            .graphics()
+            .fillStyle(0xfff0e2, 0.96)
+            .fillRoundedRect(-25, -36, 50, 33, 10)
+            .fillTriangle(-10, -4, -5, 4, 0, -4);
+          const heart = this.add.graphics().fillStyle(0xe66580);
+          heart.fillCircle(-6, -24, 7);
+          heart.fillCircle(6, -24, 7);
+          heart.fillTriangle(-12, -22, 12, -22, 0, -9);
+          bubble = this.add.container(p.x, p.y - 80 * scale, [background, heart]).setDepth(9993);
+          this.heartBubbles.set(object.id, bubble);
         }
-        bubble.setPosition(p.x,bubbleY).setVisible(!this.hidden.has(object.category));
+        bubble.setPosition(p.x, bubbleY).setVisible(!this.hidden.has(object.category));
+      }
+      if (sleep) {
+        sleeping.add(object.id);
+        let bubble = this.sleepBubbles.get(object.id);
+        if (!bubble) {
+          const background = this.add
+            .graphics()
+            .fillStyle(0xf2f1d9, 0.96)
+            .fillRoundedRect(-31, -31, 62, 28, 8)
+            .fillTriangle(-12, -4, -7, 4, -2, -4);
+          const text = this.add
+            .text(0, -29, 'Zzzz', { fontFamily: 'Segoe UI', fontSize: '18px', color: '#32505a' })
+            .setOrigin(0.5, 0);
+          bubble = this.add.container(p.x, p.y - 65, [background, text]).setDepth(9993);
+          this.sleepBubbles.set(object.id, bubble);
+        }
+        bubble.setPosition(p.x, bubbleY).setVisible(!this.hidden.has(object.category));
       }
     }
-    for(const [id,bubble] of this.heartBubbles)if(!hearts.has(id)){bubble.destroy();this.heartBubbles.delete(id);}
-    for(const [id,bubble] of this.sleepBubbles)if(!sleeping.has(id)){bubble.destroy();this.sleepBubbles.delete(id);}
-    const live=new Set(this.wildlife.agents.map(a=>a.object.id));
-    for(const id of this.animalVisuals.keys())if(!live.has(id))this.animalVisuals.delete(id);
+    for (const [id, bubble] of this.heartBubbles)
+      if (!hearts.has(id)) {
+        bubble.destroy();
+        this.heartBubbles.delete(id);
+      }
+    for (const [id, bubble] of this.sleepBubbles)
+      if (!sleeping.has(id)) {
+        bubble.destroy();
+        this.sleepBubbles.delete(id);
+      }
+    const live = new Set(this.wildlife.agents.map((a) => a.object.id));
+    for (const id of this.animalVisuals.keys()) if (!live.has(id)) this.animalVisuals.delete(id);
   }
 
   private syncBerryArt() {
     for (const object of this.world.objects) {
-      if(!['berries','minerals','rocks'].includes(object.category))continue;
-      const sprite=this.sprites.get(object.id);if(!sprite)continue;
-      const key=this.objectTexture(object).key;
+      if (!['berries', 'minerals', 'rocks'].includes(object.category)) continue;
+      const sprite = this.sprites.get(object.id);
+      if (!sprite) continue;
+      const key = this.objectTexture(object).key;
       if (sprite.texture.key !== key) sprite.setTexture(key);
     }
   }
 
   selectObject(object: WorldObject | null) {
     if (object) this.selectPerson(null);
-    this.inspectedTower=null;
+    this.inspectedTower = null;
     this.selected = object;
     this.selectedTile = object ? `${Math.round(object.x)},${Math.round(object.y)}` : '';
     this.hooks.select(object);
     this.drawSelection();
   }
   inspectBuilding(building: Building) {
-    this.selectPerson(null); this.selected=null; this.selection.clear(); this.inspectedTower=building.kind==='tower'?building.id:null;this.drawPlacement(); this.hooks.building(building);
+    this.selectPerson(null);
+    this.selected = null;
+    this.selection.clear();
+    this.inspectedTower = building.kind === 'tower' ? building.id : null;
+    this.drawPlacement();
+    this.hooks.building(building);
   }
 
   private drawSelection() {
     this.selection.clear();
     if (this.selectedPerson) {
-      const person = this.selectedPerson, pos = toWorld(person.x, person.y);
-      this.selection.lineStyle(2 / this.cameras.main.zoom, person.health <= 0 ? 0x879395 : (isProtected(person, this.people)||inTowerZone(person,towerZones(this.settlement.buildings,this.people))) ? 0xb9ed96 : 0xf2a36f, .95);
+      const person = this.selectedPerson,
+        pos = toWorld(person.x, person.y);
+      this.selection.lineStyle(
+        2 / this.cameras.main.zoom,
+        person.health <= 0
+          ? 0x879395
+          : isProtected(person, this.people) ||
+              inTowerZone(person, towerZones(this.settlement.buildings, this.people))
+            ? 0xb9ed96
+            : 0xf2a36f,
+        0.95,
+      );
       this.selection.strokeEllipse(pos.x, pos.y, 48, 25);
       if (person.path.length) {
-        const points = [pos, ...person.path.map(cell => toWorld(cell.x, cell.y))];
-        this.selection.lineStyle(2 / this.cameras.main.zoom, 0xfff0a6, .65);
+        const points = [pos, ...person.path.map((cell) => toWorld(cell.x, cell.y))];
+        this.selection.lineStyle(2 / this.cameras.main.zoom, 0xfff0a6, 0.65);
         this.selection.strokePoints(points, false);
         const end = points[points.length - 1];
         this.selection.strokeCircle(end.x, end.y, 10);
@@ -578,12 +922,27 @@ export class IslandScene extends Phaser.Scene {
     }
     if (!this.selected || this.hidden.has(this.selected.category)) return;
     const pos = toWorld(this.selected.x, this.selected.y);
-    this.selection.lineStyle(2.5 / this.cameras.main.zoom, 0xf5ecb4, .9);
-    this.selection.strokePoints([{ x: pos.x, y: pos.y - 20 }, { x: pos.x + 39, y: pos.y }, { x: pos.x, y: pos.y + 20 }, { x: pos.x - 39, y: pos.y }], true);
+    this.selection.lineStyle(2.5 / this.cameras.main.zoom, 0xf5ecb4, 0.9);
+    this.selection.strokePoints(
+      [
+        { x: pos.x, y: pos.y - 20 },
+        { x: pos.x + 39, y: pos.y },
+        { x: pos.x, y: pos.y + 20 },
+        { x: pos.x - 39, y: pos.y },
+      ],
+      true,
+    );
     const sprite = this.sprites.get(this.selected.id)!;
-    const artTop=(sprite.frame.customData as {silhouetteTop?:number}).silhouetteTop;
-    const height=artTop!==undefined?sprite.height-artTop:this.selected.kind==='wreck'?127:this.selected.category==='trees'?132:72;
-    const tip = sprite.y - height*sprite.scaleY;
+    const artTop = (sprite.frame.customData as { silhouetteTop?: number }).silhouetteTop;
+    const height =
+      artTop !== undefined
+        ? sprite.height - artTop
+        : this.selected.kind === 'wreck'
+          ? 127
+          : this.selected.category === 'trees'
+            ? 132
+            : 72;
+    const tip = sprite.y - height * sprite.scaleY;
     this.selection.fillStyle(0xf5ecb4);
     this.selection.fillTriangle(pos.x - 5, tip - 9, pos.x + 5, tip - 9, pos.x, tip - 3);
   }
@@ -593,9 +952,15 @@ export class IslandScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const width = this.bounds.maxX - this.bounds.minX;
     const height = this.bounds.maxY - this.bounds.minY;
-    this.fitZoom = Math.max(.1, Math.min((this.scale.width - 100) / width, (this.scale.height - 230) / height));
+    this.fitZoom = Math.max(
+      0.1,
+      Math.min((this.scale.width - 100) / width, (this.scale.height - 230) / height),
+    );
     camera.setZoom(this.fitZoom);
-    camera.centerOn((this.bounds.minX + this.bounds.maxX) / 2, (this.bounds.minY + this.bounds.maxY) / 2 - 12 / this.fitZoom);
+    camera.centerOn(
+      (this.bounds.minX + this.bounds.maxX) / 2,
+      (this.bounds.minY + this.bounds.maxY) / 2 - 12 / this.fitZoom,
+    );
     this.hooks.zoom(100);
     this.drawSelection();
     this.drawMinimap();
@@ -604,107 +969,197 @@ export class IslandScene extends Phaser.Scene {
   zoomBy(factor: number, screenX = this.scale.width / 2, screenY = this.scale.height / 2) {
     const camera = this.cameras.main;
     const previous = camera.zoom;
-    const next = Phaser.Math.Clamp(previous * factor, this.fitZoom * .7, Math.max(1.8, this.fitZoom * 4));
+    const next = Phaser.Math.Clamp(
+      previous * factor,
+      this.fitZoom * 0.7,
+      Math.max(1.8, this.fitZoom * 4),
+    );
     // Keep the same world location beneath the pointer without relying on a stale camera matrix.
     camera.scrollX += (screenX - camera.width / 2) * (1 / previous - 1 / next);
     camera.scrollY += (screenY - camera.height / 2) * (1 / previous - 1 / next);
     camera.setZoom(next);
     this.clampCamera();
-    this.hooks.zoom(Math.round(next / this.fitZoom * 100));
+    this.hooks.zoom(Math.round((next / this.fitZoom) * 100));
     this.drawSelection();
   }
 
   private clampCamera() {
     const camera = this.cameras.main;
-    camera.scrollX = Phaser.Math.Clamp(camera.scrollX, this.bounds.minX - camera.width / 2, this.bounds.maxX - camera.width / 2);
-    camera.scrollY = Phaser.Math.Clamp(camera.scrollY, this.bounds.minY - camera.height / 2, this.bounds.maxY - camera.height / 2);
+    camera.scrollX = Phaser.Math.Clamp(
+      camera.scrollX,
+      this.bounds.minX - camera.width / 2,
+      this.bounds.maxX - camera.width / 2,
+    );
+    camera.scrollY = Phaser.Math.Clamp(
+      camera.scrollY,
+      this.bounds.minY - camera.height / 2,
+      this.bounds.maxY - camera.height / 2,
+    );
   }
 
   setLayer(category: Category, visible: boolean) {
-    if (visible) this.hidden.delete(category); else this.hidden.add(category);
-    for (const object of this.world.objects) if (object.category === category) this.sprites.get(object.id)!.setVisible(visible);
+    if (visible) this.hidden.delete(category);
+    else this.hidden.add(category);
+    for (const object of this.world.objects)
+      if (object.category === category) this.sprites.get(object.id)!.setVisible(visible);
     if (!visible && this.selected?.category === category) this.selectObject(null);
     this.hooks.hover(null);
     this.drawMinimapBase();
     this.drawMinimap();
   }
 
-  setGrid(visible: boolean) { this.grid.setVisible(visible); }
-  setMotion(paused: boolean) { this.motionPaused = paused; }
+  setGrid(visible: boolean) {
+    this.grid.setVisible(visible);
+  }
+  setMotion(paused: boolean) {
+    this.motionPaused = paused;
+  }
 
   selectPerson(id: string | null, focus = false) {
-    this.inspectedTower=null;
-    this.selectedPerson = this.people.find(person => person.id === id) ?? null;
+    this.inspectedTower = null;
+    this.selectedPerson = this.people.find((person) => person.id === id) ?? null;
     if (this.selectedPerson) {
       this.selected = null;
       if (focus) {
-        if (this.cameras.main.zoom < .9) this.zoomBy(.9 / this.cameras.main.zoom);
-        const p = toWorld(this.selectedPerson.x, this.selectedPerson.y); this.cameras.main.centerOn(p.x, p.y); this.clampCamera();
+        if (this.cameras.main.zoom < 0.9) this.zoomBy(0.9 / this.cameras.main.zoom);
+        const p = toWorld(this.selectedPerson.x, this.selectedPerson.y);
+        this.cameras.main.centerOn(p.x, p.y);
+        this.clampCamera();
       }
       this.hooks.personSelected();
     }
-    this.notifyPeople(); this.drawSelection();
+    this.notifyPeople();
+    this.drawSelection();
   }
 
   movePerson(x: number, y: number) {
     const person = this.selectedPerson;
     if (!person) return false;
-    if (person.health <= 0) { this.hooks.message('Trosečník se právě vrací k lodi.'); return false; }
-    if(person.tower)this.settlement.setAction(person,'move');
+    if (person.health <= 0) {
+      this.hooks.message('Trosečník se právě vrací k lodi.');
+      return false;
+    }
+    if (person.tower) this.settlement.setAction(person, 'move');
     // Finish the current edge when redirecting, so a new order never cuts a corner.
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
     const route = findPath(this.world, this.blocked, start, { x, y }, bodySize(person));
-    if (!route) { this.hooks.message('Tudy to nejde. Vyber volné místo na dostupné souši.'); return false; }
+    if (!route) {
+      this.hooks.message('Tudy to nejde. Vyber volné místo na dostupné souši.');
+      return false;
+    }
     this.settlement.setAction(person, 'move');
     person.path = moving ? [start, ...route] : route;
-    this.notifyPeople(); this.drawSelection(); return true;
+    this.notifyPeople();
+    this.drawSelection();
+    return true;
   }
 
   stopPerson() {
     const person = this.selectedPerson;
     if (!person) return;
     this.settlement.setAction(person, 'move');
-    person.path = Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
+    person.path =
+      Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
     this.notifyPeople();
   }
 
   private notifyPeople() {
-    const signature = JSON.stringify([this.selectedPerson?.id, this.people.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.path.length, p.health, isProtected(p, this.people), p.action, p.workStatus, p.sheltered, p.inventory, p.equipment, p.tower])]);
-    if (signature !== this.peopleSignature) { this.peopleSignature = signature; this.hooks.people(this.people, this.selectedPerson?.id ?? null); }
+    const signature = JSON.stringify([
+      this.selectedPerson?.id,
+      this.people.map((p) => [
+        p.id,
+        Math.round(p.x),
+        Math.round(p.y),
+        p.path.length,
+        p.health,
+        isProtected(p, this.people),
+        p.action,
+        p.workStatus,
+        p.sheltered,
+        p.inventory,
+        p.equipment,
+        p.tower,
+      ]),
+    ]);
+    if (signature !== this.peopleSignature) {
+      this.peopleSignature = signature;
+      this.hooks.people(this.people, this.selectedPerson?.id ?? null);
+    }
   }
 
-  private syncPeopleArt(){
-    const live=new Set(this.people.map(p=>p.id));
-    for(const [id,sprite] of this.peopleSprites)if(!live.has(id)){
-      sprite.destroy();this.peopleSprites.delete(id);this.nameLabels.get(id)?.destroy();this.nameLabels.delete(id);
-      for(const item of this.heldItems.get(id)??[])item.destroy();this.heldItems.delete(id);this.carrierVisuals.delete(id);this.personVisuals.delete(id);
-      if(this.selectedPerson?.id===id)this.selectPerson(null);
-    }
-    for(const person of this.people)if(!this.peopleSprites.has(person.id)){
-      if(!isCarrier(person))createPersonTextures(this,person);
-      const p=toWorld(person.x,person.y),art=isCarrier(person)?carrierTexture():humanTexture(person);
-      if(!isCarrier(person))this.personVisuals.set(person.id,advancePersonVisual(person,undefined,0));
-      this.peopleSprites.set(person.id,this.add.image(p.x,p.y+(isCarrier(person)?ANIMAL_GROUND_OFFSET:21),art.key,art.frame).setOrigin(.5,1).setDepth(p.y));
-      this.heldItems.set(person.id,Array.from({length:2},()=>this.add.image(p.x,p.y,'held-wood').setVisible(false)));
-      this.nameLabels.set(person.id,this.add.text(p.x,p.y-118,person.name,{fontFamily:'Segoe UI',fontSize:'20px',color:'#fff4cc',backgroundColor:'#15383ccc',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(9998));
-    }
+  private syncPeopleArt() {
+    const live = new Set(this.people.map((p) => p.id));
+    for (const [id, sprite] of this.peopleSprites)
+      if (!live.has(id)) {
+        sprite.destroy();
+        this.peopleSprites.delete(id);
+        this.nameLabels.get(id)?.destroy();
+        this.nameLabels.delete(id);
+        for (const item of this.heldItems.get(id) ?? []) item.destroy();
+        this.heldItems.delete(id);
+        this.carrierVisuals.delete(id);
+        this.personVisuals.delete(id);
+        if (this.selectedPerson?.id === id) this.selectPerson(null);
+      }
+    for (const person of this.people)
+      if (!this.peopleSprites.has(person.id)) {
+        if (!isCarrier(person)) createPersonTextures(this, person);
+        const p = toWorld(person.x, person.y),
+          art = isCarrier(person) ? carrierTexture() : humanTexture(person);
+        if (!isCarrier(person))
+          this.personVisuals.set(person.id, advancePersonVisual(person, undefined, 0));
+        this.peopleSprites.set(
+          person.id,
+          this.add
+            .image(p.x, p.y + (isCarrier(person) ? ANIMAL_GROUND_OFFSET : 21), art.key, art.frame)
+            .setOrigin(0.5, 1)
+            .setDepth(p.y),
+        );
+        this.heldItems.set(
+          person.id,
+          Array.from({ length: 2 }, () => this.add.image(p.x, p.y, 'held-wood').setVisible(false)),
+        );
+        this.nameLabels.set(
+          person.id,
+          this.add
+            .text(p.x, p.y - 118, person.name, {
+              fontFamily: 'Segoe UI',
+              fontSize: '20px',
+              color: '#fff4cc',
+              backgroundColor: '#15383ccc',
+              padding: { x: 5, y: 2 },
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(9998),
+        );
+      }
   }
   private respawnDeadPeople() {
     for (const person of [...this.people]) {
-      if(isCarrier(person)){if(person.health<=0)this.settlement.removeCarrier(person.id);continue;}
+      if (isCarrier(person)) {
+        if (person.health <= 0) this.settlement.removeCarrier(person.id);
+        continue;
+      }
       const site = respawnSettler(person);
       if (!site) continue;
       this.deathSites.push(site);
       this.settlement.jobs.delete(person.id);
       const pos = toWorld(person.x, person.y);
-      this.peopleSprites.get(person.id)!.setPosition(pos.x, pos.y + 21).setDepth(pos.y).clearTint().setAlpha(1);
+      this.peopleSprites
+        .get(person.id)!
+        .setPosition(pos.x, pos.y + 21)
+        .setDepth(pos.y)
+        .clearTint()
+        .setAlpha(1);
       this.nameLabels.get(person.id)!.setPosition(pos.x, pos.y - 118);
       if (this.selectedPerson?.id === person.id) {
-        this.cameras.main.centerOn(pos.x, pos.y); this.clampCamera();
+        this.cameras.main.centerOn(pos.x, pos.y);
+        this.clampCamera();
       }
     }
-    this.syncPeopleArt();this.notifyPeople();
+    this.syncPeopleArt();
+    this.notifyPeople();
   }
 
   private pickPerson(x: number, y: number) {
@@ -712,397 +1167,907 @@ export class IslandScene extends Phaser.Scene {
     const object = this.pickObject(x, y);
     for (const person of [...this.people].sort((a, b) => b.x + b.y - a.x - a.y)) {
       const sprite = this.peopleSprites.get(person.id)!;
-      if (person.health <= 0 || person.sheltered || (object && !(object.category==='trees'&&Math.round(person.x)===object.x&&Math.round(person.y)===object.y)&&this.sprites.get(object.id)!.depth > sprite.depth)) continue;
-      if(this.heldItems.get(person.id)?.some(image=>this.imageHit(image,pos.x,pos.y)))return person;
-      if(this.imageHit(sprite,pos.x,pos.y))return person;
+      if (
+        person.health <= 0 ||
+        person.sheltered ||
+        (object &&
+          !(
+            object.category === 'trees' &&
+            Math.round(person.x) === object.x &&
+            Math.round(person.y) === object.y
+          ) &&
+          this.sprites.get(object.id)!.depth > sprite.depth)
+      )
+        continue;
+      if (this.heldItems.get(person.id)?.some((image) => this.imageHit(image, pos.x, pos.y)))
+        return person;
+      if (this.imageHit(sprite, pos.x, pos.y)) return person;
     }
     return null;
   }
-  private imageHit(image:Phaser.GameObjects.Image,x:number,y:number) {
-    if(!image.visible||!image.getBounds().contains(x,y))return false;
-    const local=image.getWorldTransformMatrix().applyInverse(x,y);
-    let px=Math.floor(local.x+image.displayOriginX),py=Math.floor(local.y+image.displayOriginY);
-    if(px<0||py<0||px>=image.width||py>=image.height||!this.wading.isAboveWater(image,py))return false;
-    if(image.flipX)px=image.width-1-px;
-    return (this.textures.getPixelAlpha(px,py,image.texture.key,image.frame.name)??0)>100;
+  private imageHit(image: Phaser.GameObjects.Image, x: number, y: number) {
+    if (!image.visible || !image.getBounds().contains(x, y)) return false;
+    const local = image.getWorldTransformMatrix().applyInverse(x, y);
+    let px = Math.floor(local.x + image.displayOriginX),
+      py = Math.floor(local.y + image.displayOriginY);
+    if (
+      px < 0 ||
+      py < 0 ||
+      px >= image.width ||
+      py >= image.height ||
+      !this.wading.isAboveWater(image, py)
+    )
+      return false;
+    if (image.flipX) px = image.width - 1 - px;
+    return (this.textures.getPixelAlpha(px, py, image.texture.key, image.frame.name) ?? 0) > 100;
   }
-  private pickDrop(x:number,y:number) {
-    const pos=this.cameras.main.getWorldPoint(x,y);
-    for(const image of [...this.groundItems.values()].sort((a,b)=>b.depth-a.depth)) {
-      if(image.getData('dropIndex')!==undefined&&this.imageHit(image,pos.x,pos.y))return image.getData('dropIndex') as number;
+  private pickDrop(x: number, y: number) {
+    const pos = this.cameras.main.getWorldPoint(x, y);
+    for (const image of [...this.groundItems.values()].sort((a, b) => b.depth - a.depth)) {
+      if (image.getData('dropIndex') !== undefined && this.imageHit(image, pos.x, pos.y))
+        return image.getData('dropIndex') as number;
     }
     return null;
   }
   private syncGroundItems() {
-    const signature=JSON.stringify([this.deathSites,this.settlement.buildings.map(b=>[b.id,b.progress>=1,b.materials])]);
-    if(signature===this.groundSignature)return;
-    this.groundSignature=signature;
-    const used=new Set<string>(),groups=new Map<string,{key:string;kind:string;dropIndex?:number;x:number;y:number}[]>();
-    this.deathSites.forEach((pile,index)=>{
-      const key=`${Math.round(pile.x)},${Math.round(pile.y)}`;
-      const pieces=groups.get(key)??[];
-      for(const item of pile.items)for(let n=0;n<item.quantity;n++)pieces.push({key:`drop-${index}-${item.kind}-${n}`,kind:item.kind,dropIndex:index,x:pile.x,y:pile.y});
-      groups.set(key,pieces);
+    const signature = JSON.stringify([
+      this.deathSites,
+      this.settlement.buildings.map((b) => [b.id, b.progress >= 1, b.materials]),
+    ]);
+    if (signature === this.groundSignature) return;
+    this.groundSignature = signature;
+    const used = new Set<string>(),
+      groups = new Map<
+        string,
+        { key: string; kind: string; dropIndex?: number; x: number; y: number }[]
+      >();
+    this.deathSites.forEach((pile, index) => {
+      const key = `${Math.round(pile.x)},${Math.round(pile.y)}`;
+      const pieces = groups.get(key) ?? [];
+      for (const item of pile.items)
+        for (let n = 0; n < item.quantity; n++)
+          pieces.push({
+            key: `drop-${index}-${item.kind}-${n}`,
+            kind: item.kind,
+            dropIndex: index,
+            x: pile.x,
+            y: pile.y,
+          });
+      groups.set(key, pieces);
     });
-    for(const building of this.settlement.buildings)if(building.progress<1) {
-      const size=FOOTPRINTS[building.kind],pieces:{key:string;kind:string;x:number;y:number}[]=[];
-      for(const [kind,quantity] of Object.entries(building.materials))for(let n=0;n<quantity;n++)pieces.push({key:`site-${building.id}-${kind}-${n}`,kind,x:building.x+(size-1)/2,y:building.y+(size-1)/2});
-      groups.set(`site-${building.id}`,pieces);
-    }
-    for(const [group,pieces] of groups)pieces.forEach((piece,index)=>{
-      const p=toWorld(piece.x,piece.y),columns=Math.min(3,pieces.length),row=Math.floor(index/columns),column=index%columns;
-      const x=p.x+(column-(columns-1)/2)*27+(row%2?7:0),y=p.y+row*20+(group.startsWith('site-')?FOOTPRINTS[this.settlement.buildings.find(b=>group===`site-${b.id}`)!.kind]*17:0);
-      let image=this.groundItems.get(piece.key);
-      if(!image){image=this.add.image(x,y,`item-${ITEM_KINDS.includes(piece.kind)?piece.kind:'wood'}`).setOrigin(.5,1).setScale(.7);this.groundItems.set(piece.key,image);}
-      image.setPosition(x,y).setDepth(y+.3);if(piece.dropIndex!==undefined)image.setData('dropIndex',piece.dropIndex);
-      used.add(piece.key);
-    });
-    for(const [key,image] of this.groundItems)if(!used.has(key)){image.destroy();this.groundItems.delete(key);}
-  }
-  private syncHeldItems(person:Settler,time:number) {
-    const body=this.peopleSprites.get(person.id)!,pieces=isCarrier(person)?person.inventory.flatMap(item=>Array.from({length:item.quantity},()=>item.kind)).slice(0,2):personPieces(person);
-    // Keep a single tool in the right hand and cargo in the other one.
-    pieces.sort((a,b)=>Number(isToolItem(a))-Number(isToolItem(b)));
-    const images=this.heldItems.get(person.id)!,working=!!this.settlement.jobs.get(person.id)?.working&&!person.path.length;
-    images.forEach((image,index)=>{
-      const kind=pieces[index];image.setVisible(!!kind&&!person.sheltered&&person.health>0);if(!kind)return;
-      if(isCarrier(person)){
-        const offset=carrierCargoOffset(index,this.carrierVisuals.get(person.id));
-        image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,.5).setScale(.45).setPosition(body.x+offset.x,body.y+offset.y).setDepth(body.depth+.3+index*.01).setRotation(0).setFlipX(false);return;
+    for (const building of this.settlement.buildings)
+      if (building.progress < 1) {
+        const size = FOOTPRINTS[building.kind],
+          pieces: { key: string; kind: string; x: number; y: number }[] = [];
+        for (const [kind, quantity] of Object.entries(building.materials))
+          for (let n = 0; n < quantity; n++)
+            pieces.push({
+              key: `site-${building.id}-${kind}-${n}`,
+              kind,
+              x: building.x + (size - 1) / 2,
+              y: building.y + (size - 1) / 2,
+            });
+        groups.set(`site-${building.id}`, pieces);
       }
-      const tool=isToolItem(kind),side=pieces.length===1?1:index===0?-1:1,flip=(side<0)!==body.flipX;
-      const hand=personHandOffsets(body.frame)[side<0?0:1];
-      image.setTexture(`held-${ITEM_KINDS.includes(kind)?kind:'wood'}`).setOrigin(.5,tool ? .75 : .6).setScale(tool?1:.7);
-      image.setPosition(body.x+hand.x*(body.flipX?-1:1),body.y+hand.y).setDepth(body.depth+(hand.y>-50?.2:-.1)+index*.01).setFlipX(flip);
-      image.setRotation(tool&&working?(flip?-1:1)*(-.65+(Math.sin(time/100)+1)*.7):0);
+    for (const [group, pieces] of groups)
+      pieces.forEach((piece, index) => {
+        const p = toWorld(piece.x, piece.y),
+          columns = Math.min(3, pieces.length),
+          row = Math.floor(index / columns),
+          column = index % columns;
+        const x = p.x + (column - (columns - 1) / 2) * 27 + (row % 2 ? 7 : 0),
+          y =
+            p.y +
+            row * 20 +
+            (group.startsWith('site-')
+              ? FOOTPRINTS[this.settlement.buildings.find((b) => group === `site-${b.id}`)!.kind] *
+                17
+              : 0);
+        let image = this.groundItems.get(piece.key);
+        if (!image) {
+          image = this.add
+            .image(x, y, `item-${ITEM_KINDS.includes(piece.kind) ? piece.kind : 'wood'}`)
+            .setOrigin(0.5, 1)
+            .setScale(0.7);
+          this.groundItems.set(piece.key, image);
+        }
+        image.setPosition(x, y).setDepth(y + 0.3);
+        if (piece.dropIndex !== undefined) image.setData('dropIndex', piece.dropIndex);
+        used.add(piece.key);
+      });
+    for (const [key, image] of this.groundItems)
+      if (!used.has(key)) {
+        image.destroy();
+        this.groundItems.delete(key);
+      }
+  }
+  private syncHeldItems(person: Settler, time: number) {
+    const body = this.peopleSprites.get(person.id)!,
+      pieces = isCarrier(person)
+        ? person.inventory
+            .flatMap((item) => Array.from({ length: item.quantity }, () => item.kind))
+            .slice(0, 2)
+        : personPieces(person);
+    // Keep a single tool in the right hand and cargo in the other one.
+    pieces.sort((a, b) => Number(isToolItem(a)) - Number(isToolItem(b)));
+    const images = this.heldItems.get(person.id)!,
+      working = !!this.settlement.jobs.get(person.id)?.working && !person.path.length;
+    images.forEach((image, index) => {
+      const kind = pieces[index];
+      image.setVisible(!!kind && !person.sheltered && person.health > 0);
+      if (!kind) return;
+      if (isCarrier(person)) {
+        const offset = carrierCargoOffset(index, this.carrierVisuals.get(person.id));
+        image
+          .setTexture(`held-${ITEM_KINDS.includes(kind) ? kind : 'wood'}`)
+          .setOrigin(0.5, 0.5)
+          .setScale(0.45)
+          .setPosition(body.x + offset.x, body.y + offset.y)
+          .setDepth(body.depth + 0.3 + index * 0.01)
+          .setRotation(0)
+          .setFlipX(false);
+        return;
+      }
+      const tool = isToolItem(kind),
+        side = pieces.length === 1 ? 1 : index === 0 ? -1 : 1,
+        flip = side < 0 !== body.flipX;
+      const hand = personHandOffsets(body.frame)[side < 0 ? 0 : 1];
+      image
+        .setTexture(`held-${ITEM_KINDS.includes(kind) ? kind : 'wood'}`)
+        .setOrigin(0.5, tool ? 0.75 : 0.6)
+        .setScale(tool ? 1 : 0.7);
+      image
+        .setPosition(body.x + hand.x * (body.flipX ? -1 : 1), body.y + hand.y)
+        .setDepth(body.depth + (hand.y > -50 ? 0.2 : -0.1) + index * 0.01)
+        .setFlipX(flip);
+      image.setRotation(
+        tool && working ? (flip ? -1 : 1) * (-0.65 + (Math.sin(time / 100) + 1) * 0.7) : 0,
+      );
     });
   }
 
   private drawMinimapBase() {
-    const width = this.minimap.width, height = this.minimap.height;
-    this.minimapBase.width = width; this.minimapBase.height = height;
+    const width = this.minimap.width,
+      height = this.minimap.height;
+    this.minimapBase.width = width;
+    this.minimapBase.height = height;
     const ctx = this.minimapBase.getContext('2d')!;
     const scale = this.minimapScale();
-    const cx = (this.bounds.minX + this.bounds.maxX) / 2, cy = (this.bounds.minY + this.bounds.maxY) / 2;
+    const cx = (this.bounds.minX + this.bounds.maxX) / 2,
+      cy = (this.bounds.minY + this.bounds.maxY) / 2;
     for (const tile of this.world.tiles) {
       if (tile.terrain === 'sea') continue;
-      const p = toWorld(tile.x, tile.y), x = (p.x - cx) * scale + width / 2, y = (p.y - cy) * scale + height / 2;
-      ctx.fillStyle = { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[tile.terrain];
-      ctx.beginPath(); ctx.moveTo(x, y - TILE_H / 2 * scale); ctx.lineTo(x + TILE_W / 2 * scale, y); ctx.lineTo(x, y + TILE_H / 2 * scale); ctx.lineTo(x - TILE_W / 2 * scale, y); ctx.closePath(); ctx.fill();
+      const p = toWorld(tile.x, tile.y),
+        x = (p.x - cx) * scale + width / 2,
+        y = (p.y - cy) * scale + height / 2;
+      ctx.fillStyle = { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[
+        tile.terrain
+      ];
+      ctx.beginPath();
+      ctx.moveTo(x, y - (TILE_H / 2) * scale);
+      ctx.lineTo(x + (TILE_W / 2) * scale, y);
+      ctx.lineTo(x, y + (TILE_H / 2) * scale);
+      ctx.lineTo(x - (TILE_W / 2) * scale, y);
+      ctx.closePath();
+      ctx.fill();
     }
     for (const object of this.world.objects) {
-      if (this.hidden.has(object.category) || object.category === 'animals' || object.category === 'predators') continue;
+      if (
+        this.hidden.has(object.category) ||
+        object.category === 'animals' ||
+        object.category === 'predators'
+      )
+        continue;
       const p = toWorld(object.x, object.y);
-      ctx.fillStyle = object.category === 'trees' ? '#3d7750' : object.category === 'minerals' ? '#ece3a0' : object.kind === 'wreck' ? '#f1e4bb' : '#7b8a64';
+      ctx.fillStyle =
+        object.category === 'trees'
+          ? '#3d7750'
+          : object.category === 'minerals'
+            ? '#ece3a0'
+            : object.kind === 'wreck'
+              ? '#f1e4bb'
+              : '#7b8a64';
       ctx.fillRect((p.x - cx) * scale + width / 2 - 1, (p.y - cy) * scale + height / 2 - 1, 2, 2);
     }
   }
 
-  private minimapScale() { return Math.min((this.minimap.width - 8) / (this.bounds.maxX - this.bounds.minX), (this.minimap.height - 10) / (this.bounds.maxY - this.bounds.minY)); }
+  private minimapScale() {
+    return Math.min(
+      (this.minimap.width - 8) / (this.bounds.maxX - this.bounds.minX),
+      (this.minimap.height - 10) / (this.bounds.maxY - this.bounds.minY),
+    );
+  }
 
   private drawMinimap() {
     if (!this.world) return;
     const ctx = this.minimap.getContext('2d')!;
-    const width = this.minimap.width, height = this.minimap.height;
-    ctx.clearRect(0, 0, width, height); ctx.drawImage(this.minimapBase, 0, 0);
-    const scale = this.minimapScale(), camera = this.cameras.main;
-    const cx = (this.bounds.minX + this.bounds.maxX) / 2, cy = (this.bounds.minY + this.bounds.maxY) / 2;
-    const viewWidth = camera.width / camera.zoom, viewHeight = camera.height / camera.zoom;
-    const centerX = camera.scrollX + camera.width / 2, centerY = camera.scrollY + camera.height / 2;
-    ctx.strokeStyle = '#f3edc5'; ctx.lineWidth = 1;
-    ctx.strokeRect((centerX - viewWidth / 2 - cx) * scale + width / 2, (centerY - viewHeight / 2 - cy) * scale + height / 2, viewWidth * scale, viewHeight * scale);
-    ctx.fillStyle = '#f3edc5'; ctx.beginPath(); ctx.arc((centerX - cx) * scale + width / 2, (centerY - cy) * scale + height / 2, 1.5, 0, Math.PI * 2); ctx.fill();
-    if (!this.hidden.has('predators')) for (const agent of this.wildlife.agents) {
-      if (agent.object.category !== 'predators') continue;
-      const p = toWorld(agent.object.x, agent.object.y);
-      ctx.fillStyle = '#f99578'; ctx.fillRect((p.x - cx) * scale + width / 2 - 1.5, (p.y - cy) * scale + height / 2 - 1.5, 3, 3);
-    }
-    for (const person of this.people) if (person.health > 0) {
-      const p = toWorld(person.x, person.y);
-      ctx.fillStyle = '#e5f4b7'; ctx.fillRect((p.x - cx) * scale + width / 2 - 1.5, (p.y - cy) * scale + height / 2 - 1.5, 3, 3);
-    }
+    const width = this.minimap.width,
+      height = this.minimap.height;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(this.minimapBase, 0, 0);
+    const scale = this.minimapScale(),
+      camera = this.cameras.main;
+    const cx = (this.bounds.minX + this.bounds.maxX) / 2,
+      cy = (this.bounds.minY + this.bounds.maxY) / 2;
+    const viewWidth = camera.width / camera.zoom,
+      viewHeight = camera.height / camera.zoom;
+    const centerX = camera.scrollX + camera.width / 2,
+      centerY = camera.scrollY + camera.height / 2;
+    ctx.strokeStyle = '#f3edc5';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(
+      (centerX - viewWidth / 2 - cx) * scale + width / 2,
+      (centerY - viewHeight / 2 - cy) * scale + height / 2,
+      viewWidth * scale,
+      viewHeight * scale,
+    );
+    ctx.fillStyle = '#f3edc5';
+    ctx.beginPath();
+    ctx.arc(
+      (centerX - cx) * scale + width / 2,
+      (centerY - cy) * scale + height / 2,
+      1.5,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    if (!this.hidden.has('predators'))
+      for (const agent of this.wildlife.agents) {
+        if (agent.object.category !== 'predators') continue;
+        const p = toWorld(agent.object.x, agent.object.y);
+        ctx.fillStyle = '#f99578';
+        ctx.fillRect(
+          (p.x - cx) * scale + width / 2 - 1.5,
+          (p.y - cy) * scale + height / 2 - 1.5,
+          3,
+          3,
+        );
+      }
+    for (const person of this.people)
+      if (person.health > 0) {
+        const p = toWorld(person.x, person.y);
+        ctx.fillStyle = '#e5f4b7';
+        ctx.fillRect(
+          (p.x - cx) * scale + width / 2 - 1.5,
+          (p.y - cy) * scale + height / 2 - 1.5,
+          3,
+          3,
+        );
+      }
   }
 
   private panFromMinimap(x: number, y: number) {
     const scale = this.minimapScale();
-    this.cameras.main.centerOn((x - this.minimap.width / 2) / scale + (this.bounds.minX + this.bounds.maxX) / 2, (y - this.minimap.height / 2) / scale + (this.bounds.minY + this.bounds.maxY) / 2);
-    this.clampCamera(); this.drawMinimap();
+    this.cameras.main.centerOn(
+      (x - this.minimap.width / 2) / scale + (this.bounds.minX + this.bounds.maxX) / 2,
+      (y - this.minimap.height / 2) / scale + (this.bounds.minY + this.bounds.maxY) / 2,
+    );
+    this.clampCamera();
+    this.drawMinimap();
   }
 
   update(_time: number, delta: number) {
     if (!this.world || !this.cursors) return;
-    if(_time>=this.nextCursorUpdate){this.nextCursorUpdate=_time+150;this.refreshCursorHint();}
-    if(this.fpsWindowStart===null)this.fpsWindowStart=_time;
+    if (_time >= this.nextCursorUpdate) {
+      this.nextCursorUpdate = _time + 150;
+      this.refreshCursorHint();
+    }
+    if (this.fpsWindowStart === null) this.fpsWindowStart = _time;
     else this.fpsFrames++;
-    const fpsElapsed=_time-this.fpsWindowStart;
-    if(fpsElapsed>=500){
-      const label=document.querySelector('#fps-counter'),fps=this.fpsFrames*1000/fpsElapsed;
-      if(label)label.textContent=`${Number.isFinite(fps)?Math.round(Math.max(0,fps)):0} FPS`;
-      this.fpsWindowStart=_time;this.fpsFrames=0;
+    const fpsElapsed = _time - this.fpsWindowStart;
+    if (fpsElapsed >= 500) {
+      const label = document.querySelector('#fps-counter'),
+        fps = (this.fpsFrames * 1000) / fpsElapsed;
+      if (label)
+        label.textContent = `${Number.isFinite(fps) ? Math.round(Math.max(0, fps)) : 0} FPS`;
+      this.fpsWindowStart = _time;
+      this.fpsFrames = 0;
     }
     const dt = Math.min(delta, 50) / 1000;
-    const date=this.calendar.advance(dt),dateLabel=document.querySelector('#game-date');if(dateLabel&&dateLabel.textContent!==date)dateLabel.textContent=date;
     this.respawnDeadPeople();
-    this.settlement.update(dt,!this.motionPaused);this.syncPeopleArt();
-    this.syncStableAnimals(this.motionPaused?0:dt);
+    const date = this.simulation.advanceSettlement(dt, this.motionPaused),
+      dateLabel = document.querySelector('#game-date');
+    if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;
+    this.syncPeopleArt();
+    this.syncStableAnimals(this.motionPaused ? 0 : dt);
     this.syncReleasedAnimals();
-    const liveIds = new Set(this.world.objects.map(o => o.id));
+    const liveIds = new Set(this.world.objects.map((o) => o.id));
     let removed = false;
-    for (const [id, sprite] of this.sprites) if (!liveIds.has(id)) { sprite.destroy(); this.sprites.delete(id); this.animalVisuals.delete(id); if (this.selected?.id === id) this.selectObject(null); removed = true; }
+    for (const [id, sprite] of this.sprites)
+      if (!liveIds.has(id)) {
+        sprite.destroy();
+        this.sprites.delete(id);
+        this.animalVisuals.delete(id);
+        if (this.selected?.id === id) this.selectObject(null);
+        removed = true;
+      }
     if (removed) {
-      this.wildlife.agents=this.wildlife.agents.filter(a=>liveIds.has(a.object.id));
-      for(const bubbles of [this.sleepBubbles,this.heartBubbles])for(const [id,bubble] of bubbles)if(!liveIds.has(id)){bubble.destroy();bubbles.delete(id);}
-      this.drawMinimapBase();this.hooks.population();
+      this.wildlife.agents = this.wildlife.agents.filter((a) => liveIds.has(a.object.id));
+      for (const bubbles of [this.sleepBubbles, this.heartBubbles])
+        for (const [id, bubble] of bubbles)
+          if (!liveIds.has(id)) {
+            bubble.destroy();
+            bubbles.delete(id);
+          }
+      this.drawMinimapBase();
+      this.hooks.population();
     }
     this.healthBars.clear();
     for (const person of this.people) {
-      advanceSettler(person, dt, this.world);
-      const pos = toWorld(person.x, person.y), sprite = this.peopleSprites.get(person.id)!;
-      const carrier=isCarrier(person);
-      if(carrier){
-        const visual=advanceAnimalVisual({object:{id:person.id,kind:'donkey',category:'animals',x:person.x,y:person.y,variant:0},state:'wandering'},this.carrierVisuals.get(person.id),dt);this.carrierVisuals.set(person.id,visual);
-        const art=carrierTexture(visual);sprite.setTexture(art.key,art.frame).setFlipX(art.flip);
-      }else{
-        const visual=advancePersonVisual(person,this.personVisuals.get(person.id),dt);this.personVisuals.set(person.id,visual);
-        createPersonTextures(this,person);const art=humanTexture(person,visual);sprite.setTexture(art.key,art.frame).setFlipX(art.flip);
+      this.simulation.advancePerson(person, dt);
+      const pos = toWorld(person.x, person.y),
+        sprite = this.peopleSprites.get(person.id)!;
+      const carrier = isCarrier(person);
+      if (carrier) {
+        const visual = advanceAnimalVisual(
+          {
+            object: {
+              id: person.id,
+              kind: 'donkey',
+              category: 'animals',
+              x: person.x,
+              y: person.y,
+              variant: 0,
+            },
+            state: 'wandering',
+          },
+          this.carrierVisuals.get(person.id),
+          dt,
+        );
+        this.carrierVisuals.set(person.id, visual);
+        const art = carrierTexture(visual);
+        sprite.setTexture(art.key, art.frame).setFlipX(art.flip);
+      } else {
+        const visual = advancePersonVisual(person, this.personVisuals.get(person.id), dt);
+        this.personVisuals.set(person.id, visual);
+        createPersonTextures(this, person);
+        const art = humanTexture(person, visual);
+        sprite.setTexture(art.key, art.frame).setFlipX(art.flip);
       }
       sprite.setVisible(!person.sheltered);
-      const towerLift=person.tower?-160:0,guards=this.people.filter(p=>person.tower&&p.tower===person.tower),towerSide=guards.length>1?(guards.indexOf(person)?17:-17):0;
-      sprite.setPosition(pos.x+towerSide,pos.y+(carrier?ANIMAL_GROUND_OFFSET:21)+towerLift).setDepth(pos.y+(person.tower?.6:0));
-      const sink=this.wading.apply(sprite,this.world,person,carrier?ANIMAL_GROUND_OFFSET:21,carrier?6:8,_time/1000),rise=carrier?82:118,maxHealth=actorMaxHealth(person);
-      this.syncHeldItems(person,_time);
-      this.nameLabels.get(person.id)!.setPosition(sprite.x, pos.y - rise + sink + towerLift).setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
-      if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(.4);
+      const towerLift = person.tower ? -160 : 0,
+        guards = this.people.filter((p) => person.tower && p.tower === person.tower),
+        towerSide = guards.length > 1 ? (guards.indexOf(person) ? 17 : -17) : 0;
+      sprite
+        .setPosition(pos.x + towerSide, pos.y + (carrier ? ANIMAL_GROUND_OFFSET : 21) + towerLift)
+        .setDepth(pos.y + (person.tower ? 0.6 : 0));
+      const sink = this.wading.apply(
+          sprite,
+          this.world,
+          person,
+          carrier ? ANIMAL_GROUND_OFFSET : 21,
+          carrier ? 6 : 8,
+          _time / 1000,
+        ),
+        rise = carrier ? 82 : 118,
+        maxHealth = actorMaxHealth(person);
+      this.syncHeldItems(person, _time);
+      this.nameLabels
+        .get(person.id)!
+        .setPosition(sprite.x, pos.y - rise + sink + towerLift)
+        .setVisible(this.selectedPerson?.id === person.id && !person.sheltered);
+      if (person.health <= 0) sprite.setTint(0x78827b).setAlpha(0.4);
       else if (person.health < maxHealth || this.selectedPerson?.id === person.id) {
-        this.healthBars.fillStyle(0x18373b, .9); this.healthBars.fillRect(sprite.x - 19, pos.y - rise + 6 + sink + towerLift, 38, 5);
-        this.healthBars.fillStyle(person.health < maxHealth*.35 ? 0xe77862 : 0xb3d987); this.healthBars.fillRect(sprite.x - 18, pos.y - rise + 7 + sink + towerLift, 36 * person.health / maxHealth, 3);
+        this.healthBars.fillStyle(0x18373b, 0.9);
+        this.healthBars.fillRect(sprite.x - 19, pos.y - rise + 6 + sink + towerLift, 38, 5);
+        this.healthBars.fillStyle(person.health < maxHealth * 0.35 ? 0xe77862 : 0xb3d987);
+        this.healthBars.fillRect(
+          sprite.x - 18,
+          pos.y - rise + 7 + sink + towerLift,
+          (36 * person.health) / maxHealth,
+          3,
+        );
       }
     }
-    for(const tree of this.world.objects)if(tree.category==='trees') {
-      const occupied=this.people.some(p=>!p.sheltered&&Math.round(p.x)===tree.x&&Math.round(p.y)===tree.y)||this.wildlife.agents.some(a=>Math.round(a.object.x)===tree.x&&Math.round(a.object.y)===tree.y);
-      this.sprites.get(tree.id)?.setAlpha(occupied?.45:1);
-    }
+    for (const tree of this.world.objects)
+      if (tree.category === 'trees') {
+        const occupied =
+          this.people.some(
+            (p) => !p.sheltered && Math.round(p.x) === tree.x && Math.round(p.y) === tree.y,
+          ) ||
+          this.wildlife.agents.some(
+            (a) => Math.round(a.object.x) === tree.x && Math.round(a.object.y) === tree.y,
+          );
+        this.sprites.get(tree.id)?.setAlpha(occupied ? 0.45 : 1);
+      }
     this.syncGroundItems();
     this.notifyPeople();
     this.drawPlacement();
     if (this.selectedPerson) this.drawSelection();
     const camera = this.cameras.main;
     if (!document.querySelector('dialog[open]')) {
-      const horizontal = Number(this.cursors.right.isDown || this.wasd.D.isDown) - Number(this.cursors.left.isDown || this.wasd.A.isDown);
-      const vertical = Number(this.cursors.down.isDown || this.wasd.S.isDown) - Number(this.cursors.up.isDown || this.wasd.W.isDown);
-      if (horizontal || vertical) { camera.scrollX += horizontal * 520 * dt / camera.zoom; camera.scrollY += vertical * 520 * dt / camera.zoom; this.clampCamera(); this.hooks.hover(null); }
+      const horizontal =
+        Number(this.cursors.right.isDown || this.wasd.D.isDown) -
+        Number(this.cursors.left.isDown || this.wasd.A.isDown);
+      const vertical =
+        Number(this.cursors.down.isDown || this.wasd.S.isDown) -
+        Number(this.cursors.up.isDown || this.wasd.W.isDown);
+      if (horizontal || vertical) {
+        camera.scrollX += (horizontal * 520 * dt) / camera.zoom;
+        camera.scrollY += (vertical * 520 * dt) / camera.zoom;
+        this.clampCamera();
+        this.hooks.hover(null);
+      }
     }
     if (!this.motionPaused) {
       this.simulationTime += dt;
-      const events = this.wildlife.update(dt);
+      const events = this.simulation.advanceWildlife(dt);
       this.syncWildlifeArt(dt);
       for (const event of events) {
-        if(event.type==='born'){this.hooks.population();continue;}
-        if(event.type==='arrived'){this.hooks.population();this.hooks.message(`${objectName(event.animal)} dorazilo z okolí ostrova.`);continue;}
-        if(event.type==='left'){this.hooks.population();this.hooks.message(`${objectName(event.animal)} opustilo ostrov.`);continue;}
-        if(event.type==='starved'){this.hooks.population();this.hooks.message(`${objectName(event.victim)} uhynulo.`);continue;}
+        if (event.type === 'born') {
+          this.hooks.population();
+          continue;
+        }
+        if (event.type === 'arrived') {
+          this.hooks.population();
+          this.hooks.message(`${objectName(event.animal)} dorazilo z okolí ostrova.`);
+          continue;
+        }
+        if (event.type === 'left') {
+          this.hooks.population();
+          this.hooks.message(`${objectName(event.animal)} opustilo ostrov.`);
+          continue;
+        }
+        if (event.type === 'starved') {
+          this.hooks.population();
+          this.hooks.message(`${objectName(event.victim)} uhynulo.`);
+          continue;
+        }
         if (event.type === 'eaten') {
           if (this.selected?.id === event.victimId) this.selectObject(null);
-          this.sprites.get(event.victimId)?.destroy(); this.sprites.delete(event.victimId);
+          this.sprites.get(event.victimId)?.destroy();
+          this.sprites.delete(event.victimId);
           this.hooks.population();
         } else if (event.type === 'died' || _time - this.lastWarning > 4000) {
           this.lastWarning = _time;
-          const victim = this.people.find(person => person.id === event.victimId)!;
-          this.hooks.message(isCarrier(victim)?(event.type==='died'?`${victim.name} uhynul. Náklad zůstal na zemi.`:`${objectName(event.hunter)} útočí na oslíka nosiče!`):event.type === 'died' ? `${victim.name} se po smrti vrací k lodi.` : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`);
+          const victim = this.people.find((person) => person.id === event.victimId)!;
+          this.hooks.message(
+            isCarrier(victim)
+              ? event.type === 'died'
+                ? `${victim.name} uhynul. Náklad zůstal na zemi.`
+                : `${objectName(event.hunter)} útočí na oslíka nosiče!`
+              : event.type === 'died'
+                ? `${victim.name} se po smrti vrací k lodi.`
+                : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`,
+          );
         }
       }
       this.respawnDeadPeople();
     }
     const waterFrame = Math.floor(this.simulationTime * 12);
     if (waterFrame !== this.lastWaterFrame) {
-      this.lastWaterFrame = waterFrame; this.water.clear();
+      this.lastWaterFrame = waterFrame;
+      this.water.clear();
       for (const wave of this.waves) {
-        const offset = Math.sin(this.simulationTime * .4 + wave.phase) * 6;
-        const alpha = .10 + (Math.sin(this.simulationTime * .7 + wave.phase) + 1) * .06;
-        this.water.lineStyle(2, 0xc4e3cd, alpha); this.water.lineBetween(wave.x + offset, wave.y, wave.x + wave.length + offset, wave.y - wave.length * .12);
+        const offset = Math.sin(this.simulationTime * 0.4 + wave.phase) * 6;
+        const alpha = 0.1 + (Math.sin(this.simulationTime * 0.7 + wave.phase) + 1) * 0.06;
+        this.water.lineStyle(2, 0xc4e3cd, alpha);
+        this.water.lineBetween(
+          wave.x + offset,
+          wave.y,
+          wave.x + wave.length + offset,
+          wave.y - wave.length * 0.12,
+        );
       }
     }
     if (this.selected) {
       this.drawSelection();
       const tile = `${Math.round(this.selected.x)},${Math.round(this.selected.y)}`;
-      if (tile !== this.selectedTile) { this.selectedTile = tile; this.hooks.position(Math.round(this.selected.x), Math.round(this.selected.y)); }
+      if (tile !== this.selectedTile) {
+        this.selectedTile = tile;
+        this.hooks.position(Math.round(this.selected.x), Math.round(this.selected.y));
+      }
     }
     const frame = Math.floor(_time / 80);
-    if (Math.floor(_time / 250) !== this.settlementFrame) { this.settlementFrame = Math.floor(_time / 250); this.drawSettlement(); this.hooks.settlement(this.settlement); }
+    if (Math.floor(_time / 250) !== this.settlementFrame) {
+      this.settlementFrame = Math.floor(_time / 250);
+      this.drawSettlement();
+      this.hooks.settlement(this.settlement);
+    }
     if (frame !== this.lastMinimapFrame) {
-      this.lastMinimapFrame = frame; this.drawMinimap(); this.syncBerryArt();
-      const agent = this.selected && this.wildlife.agents.find(agent => agent.object.id === this.selected!.id);
-      const time=formatDuration;
-      if(agent) {
-        const object=agent.object,traits=animalTraits(object.kind),adultAge=juvenileAge(object.kind);
-        const states={wandering:'Prochází se',foraging:'Hledá potravu',grazing:'Pase se',drinking:'Pije','going-water':'Jde k vodě',hunting:'Na lovu',attacking:'Útočí',eating:'Požírá kořist',sleeping:'Spí',fleeing:'Utíká před šelmou','seeking-mate':'Hledá partnera',mating:'Setkání s partnerem'};
-        const age=isJuvenile(object)?`Mládě (${object.sex==='female'?'samička':'sameček'}) · dospěje za ${time(adultAge-(object.age??0))}`:object.sex==='female'?'Dospělá samice':'Dospělý samec';
-        const sleep=agent.sleeping>0?` · probudí se za ${time(agent.sleeping)}`:'';
-        const pregnancy=agent.pregnancy!==null?` · ${agent.pregnancy>0?'Mládě za '+time(agent.pregnancy):'Mládě se brzy narodí'}`:'';
-        this.hooks.activity({ age, state: states[agent.state], sleep, pregnancy, health: object.health!, maxHealth: traits.maxHealth, hunger: agent.hunger, thirst: agent.thirst, fear: agent.fear, fatigue: agent.fatigue, endurance: traits.endurance, strength: this.wildlife.strength(agent) });
+      this.lastMinimapFrame = frame;
+      this.drawMinimap();
+      this.syncBerryArt();
+      const agent =
+        this.selected &&
+        this.wildlife.agents.find((agent) => agent.object.id === this.selected!.id);
+      const time = formatDuration;
+      if (agent) {
+        const object = agent.object,
+          traits = animalTraits(object.kind),
+          adultAge = juvenileAge(object.kind);
+        const states = {
+          wandering: 'Prochází se',
+          foraging: 'Hledá potravu',
+          grazing: 'Pase se',
+          drinking: 'Pije',
+          'going-water': 'Jde k vodě',
+          hunting: 'Na lovu',
+          attacking: 'Útočí',
+          eating: 'Požírá kořist',
+          sleeping: 'Spí',
+          fleeing: 'Utíká před šelmou',
+          'seeking-mate': 'Hledá partnera',
+          mating: 'Setkání s partnerem',
+        };
+        const age = isJuvenile(object)
+          ? `Mládě (${object.sex === 'female' ? 'samička' : 'sameček'}) · dospěje za ${time(adultAge - (object.age ?? 0))}`
+          : object.sex === 'female'
+            ? 'Dospělá samice'
+            : 'Dospělý samec';
+        const sleep = agent.sleeping > 0 ? ` · probudí se za ${time(agent.sleeping)}` : '';
+        const pregnancy =
+          agent.pregnancy !== null
+            ? ` · ${agent.pregnancy > 0 ? 'Mládě za ' + time(agent.pregnancy) : 'Mládě se brzy narodí'}`
+            : '';
+        this.hooks.activity({
+          age,
+          state: states[agent.state],
+          sleep,
+          pregnancy,
+          health: object.health!,
+          maxHealth: traits.maxHealth,
+          hunger: agent.hunger,
+          thirst: agent.thirst,
+          fear: agent.fear,
+          fatigue: agent.fatigue,
+          endurance: traits.endurance,
+          strength: this.wildlife.strength(agent),
+        });
       } else this.hooks.activity(null);
     }
   }
 
-  setAction(action: WorkAction) { if (this.selectedPerson) { this.settlement.setAction(this.selectedPerson, action); this.notifyPeople(); } }
+  setAction(action: WorkAction) {
+    if (this.selectedPerson) {
+      this.settlement.setAction(this.selectedPerson, action);
+      this.notifyPeople();
+    }
+  }
   placeBuilding(kind: Building['kind'], x: number, y: number) {
     const building = this.settlement.place(kind, x, y);
-    if (!building) { this.hooks.message('Celý půdorys musí být volný, bez vody a písku, překážek a cest panáčků.'); return false; }
-    if (this.selectedPerson?.action === 'build') this.settlement.targetBuilding(this.selectedPerson, building);
-    this.drawSettlement(); this.inspectBuilding(building); return true;
-  }
-  demolishBuilding(id:string) {
-    const building=this.settlement.buildings.find(b=>b.id===id);
-    if(!building||!this.settlement.demolish(id))return false;
-    this.drawSettlement();this.drawPlacement();this.notifyPeople();
-    this.hooks.site(building.x,building.y);this.hooks.settlement(this.settlement);this.hooks.population();
-    this.hooks.message(building.kind==='stable'?'Stáj byla zbourána a zvířata se vrátila do divočiny.':'Stavba byla zbourána.');
+    if (!building) {
+      this.hooks.message('Celý půdorys musí být volný, bez vody a písku, překážek a cest panáčků.');
+      return false;
+    }
+    if (this.selectedPerson?.action === 'build')
+      this.settlement.targetBuilding(this.selectedPerson, building);
+    this.drawSettlement();
+    this.inspectBuilding(building);
     return true;
   }
-  expandCorral(id:string) {
-    if(!this.settlement.expandCorral(id))return false;
-    this.drawSettlement();this.drawPlacement();this.hooks.settlement(this.settlement);this.hooks.population();
+  demolishBuilding(id: string) {
+    const building = this.settlement.buildings.find((b) => b.id === id);
+    if (!building || !this.settlement.demolish(id)) return false;
+    this.drawSettlement();
+    this.drawPlacement();
+    this.notifyPeople();
+    this.hooks.site(building.x, building.y);
+    this.hooks.settlement(this.settlement);
+    this.hooks.population();
+    this.hooks.message(
+      building.kind === 'stable'
+        ? 'Stáj byla zbourána a zvířata se vrátila do divočiny.'
+        : 'Stavba byla zbourána.',
+    );
+    return true;
+  }
+  expandCorral(id: string) {
+    if (!this.settlement.expandCorral(id)) return false;
+    this.drawSettlement();
+    this.drawPlacement();
+    this.hooks.settlement(this.settlement);
+    this.hooks.population();
     return true;
   }
   private syncReleasedAnimals() {
-    if(!this.settlement.released.length)return;
-    for(const animal of this.settlement.released.splice(0)){this.world.objects.push(animal);this.wildlife.adopt(animal);}
-    this.syncWildlifeArt();this.hooks.population();
+    if (!this.settlement.released.length) return;
+    for (const animal of this.settlement.released.splice(0)) {
+      this.world.objects.push(animal);
+      this.wildlife.adopt(animal);
+    }
+    this.syncWildlifeArt();
+    this.hooks.population();
   }
-  releaseAnimal(buildingId:string,animalId:string) {
-    if(!this.settlement.releaseAnimal(buildingId,animalId))return false;
-    this.syncStableAnimals(0);this.syncReleasedAnimals();
-    this.drawSettlement();this.hooks.settlement(this.settlement);
+  releaseAnimal(buildingId: string, animalId: string) {
+    if (!this.settlement.releaseAnimal(buildingId, animalId)) return false;
+    this.syncStableAnimals(0);
+    this.syncReleasedAnimals();
+    this.drawSettlement();
+    this.hooks.settlement(this.settlement);
     return true;
   }
-  startPlacement(kind:Building['kind']|null) {
-    this.placementKind=kind;this.placementPreview?.clear();
-    if(kind)this.inspectedTower=null;
-    this.coverageKey='';this.coverageRenderKey='';this.towerCoverageArt?.clear();
-    if(this.settlement)this.drawPlacement();
+  startPlacement(kind: Building['kind'] | null) {
+    this.placementKind = kind;
+    this.placementPreview?.clear();
+    if (kind) this.inspectedTower = null;
+    this.coverageKey = '';
+    this.coverageRenderKey = '';
+    this.towerCoverageArt?.clear();
+    if (this.settlement) this.drawPlacement();
     this.hooks.placement?.(kind);
-    this.game.canvas.style.cursor=kind?'crosshair':'';
+    this.game.canvas.style.cursor = kind ? 'crosshair' : '';
     this.hooks.hover(null);
   }
   private drawPlacement() {
     this.drawTowerBoundary();
     this.placementPreview.clear();
-    const selected=this.settlement.buildings.find(b=>b.id===this.inspectedTower);
-    const pointer=this.placementPointer?this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y):null;
-    const hovered=this.placementKind==='tower'&&pointer?toTile(pointer.x,pointer.y):null;
-    const center=hovered??(!this.placementKind?selected:null),key=center?`${center.x},${center.y}`:'';
-    const zones=towerZones(this.settlement.buildings,this.people),zoom=this.cameras.main.zoom;
-    if(center)zones.push({id:'tower-preview',x:center.x,y:center.y,radius:TOWER_RADIUS});
-    const renderKey=center?JSON.stringify([this.world.seed,key,zoom,zones]):'';
-    this.coverageKey=key;
+    const selected = this.settlement.buildings.find((b) => b.id === this.inspectedTower);
+    const pointer = this.placementPointer
+      ? this.cameras.main.getWorldPoint(this.placementPointer.x, this.placementPointer.y)
+      : null;
+    const hovered = this.placementKind === 'tower' && pointer ? toTile(pointer.x, pointer.y) : null;
+    const center = hovered ?? (!this.placementKind ? selected : null),
+      key = center ? `${center.x},${center.y}` : '';
+    const zones = towerZones(this.settlement.buildings, this.people),
+      zoom = this.cameras.main.zoom;
+    if (center) zones.push({ id: 'tower-preview', x: center.x, y: center.y, radius: TOWER_RADIUS });
+    const renderKey = center ? JSON.stringify([this.world.seed, key, zoom, zones]) : '';
+    this.coverageKey = key;
     // Hide the old boundary inside the prospective union, so there are no interior lines.
     this.towerBoundaryArt.setVisible(!center);
-    if(renderKey!==this.coverageRenderKey){
-      this.coverageRenderKey=renderKey;this.towerCoverageArt.clear();
-      if(center){
-        this.towerCoverageArt.lineStyle(2/zoom,0xf9a33d,.95);
-        for(const edge of towerPerimeter(this.world,zones)){
-          const a=toWorld(edge.a.x,edge.a.y),b=toWorld(edge.b.x,edge.b.y);
-          this.towerCoverageArt.lineBetween(a.x,a.y,b.x,b.y);
+    if (renderKey !== this.coverageRenderKey) {
+      this.coverageRenderKey = renderKey;
+      this.towerCoverageArt.clear();
+      if (center) {
+        this.towerCoverageArt.lineStyle(2 / zoom, 0xf9a33d, 0.95);
+        for (const edge of towerPerimeter(this.world, zones)) {
+          const a = toWorld(edge.a.x, edge.a.y),
+            b = toWorld(edge.b.x, edge.b.y);
+          this.towerCoverageArt.lineBetween(a.x, a.y, b.x, b.y);
         }
       }
     }
-    if(!this.placementKind||!this.placementPointer)return;
-    const point=this.cameras.main.getWorldPoint(this.placementPointer.x,this.placementPointer.y),tile=toTile(point.x,point.y);
-    for(const cell of this.settlement.placementCells(this.placementKind,tile.x,tile.y)) {
-      const p=toWorld(cell.x,cell.y),color=cell.valid?0x9bd06e:0xf05e58;
-      poly(this.placementPreview,[p.x,p.y-19,p.x+38,p.y,p.x,p.y+19,p.x-38,p.y],color,.55);
-      this.placementPreview.lineStyle(2,color).strokePoints([{x:p.x,y:p.y-19},{x:p.x+38,y:p.y},{x:p.x,y:p.y+19},{x:p.x-38,y:p.y}],true);
+    if (!this.placementKind || !this.placementPointer) return;
+    const point = this.cameras.main.getWorldPoint(this.placementPointer.x, this.placementPointer.y),
+      tile = toTile(point.x, point.y);
+    for (const cell of this.settlement.placementCells(this.placementKind, tile.x, tile.y)) {
+      const p = toWorld(cell.x, cell.y),
+        color = cell.valid ? 0x9bd06e : 0xf05e58;
+      poly(
+        this.placementPreview,
+        [p.x, p.y - 19, p.x + 38, p.y, p.x, p.y + 19, p.x - 38, p.y],
+        color,
+        0.55,
+      );
+      this.placementPreview.lineStyle(2, color).strokePoints(
+        [
+          { x: p.x, y: p.y - 19 },
+          { x: p.x + 38, y: p.y },
+          { x: p.x, y: p.y + 19 },
+          { x: p.x - 38, y: p.y },
+        ],
+        true,
+      );
     }
   }
-  private drawTowerBoundary(){
-    const zones=towerZones(this.settlement.buildings,this.people),zoom=this.cameras.main.zoom;
-    const key=JSON.stringify([this.world.seed,zoom,zones]);
-    if(key===this.towerBoundaryKey)return;
-    this.towerBoundaryKey=key;this.towerBoundaryArt.clear();
-    if(!zones.length)return;
-    this.towerBoundaryArt.lineStyle(2/zoom,0xf9a33d,.95);
-    for(const edge of towerPerimeter(this.world,zones)){
-      const a=toWorld(edge.a.x,edge.a.y),b=toWorld(edge.b.x,edge.b.y);
-      this.towerBoundaryArt.lineBetween(a.x,a.y,b.x,b.y);
+  private drawTowerBoundary() {
+    const zones = towerZones(this.settlement.buildings, this.people),
+      zoom = this.cameras.main.zoom;
+    const key = JSON.stringify([this.world.seed, zoom, zones]);
+    if (key === this.towerBoundaryKey) return;
+    this.towerBoundaryKey = key;
+    this.towerBoundaryArt.clear();
+    if (!zones.length) return;
+    this.towerBoundaryArt.lineStyle(2 / zoom, 0xf9a33d, 0.95);
+    for (const edge of towerPerimeter(this.world, zones)) {
+      const a = toWorld(edge.a.x, edge.a.y),
+        b = toWorld(edge.b.x, edge.b.y);
+      this.towerBoundaryArt.lineBetween(a.x, a.y, b.x, b.y);
     }
   }
   private drawSettlement() {
-    const live=new Set(this.settlement.buildings.map(b=>b.id));
-    for(const [id,art] of this.buildingArt)if(!live.has(id)) {
-      art.destroy();this.stableGround.get(id)?.destroy();this.stableGround.delete(id);
-      for(const fence of this.stableFences.get(id)??[])fence.destroy();this.stableFences.delete(id);this.stableSignatures.delete(id);this.buildingArt.delete(id);this.buildingLabels.get(id)?.destroy();this.buildingLabels.delete(id);
-    }
+    const live = new Set(this.settlement.buildings.map((b) => b.id));
+    for (const [id, art] of this.buildingArt)
+      if (!live.has(id)) {
+        art.destroy();
+        this.stableGround.get(id)?.destroy();
+        this.stableGround.delete(id);
+        for (const fence of this.stableFences.get(id) ?? []) fence.destroy();
+        this.stableFences.delete(id);
+        this.stableSignatures.delete(id);
+        this.buildingArt.delete(id);
+        this.buildingLabels.get(id)?.destroy();
+        this.buildingLabels.delete(id);
+      }
     for (const b of this.settlement.buildings) {
-      const stable=b.kind==='stable',size=FOOTPRINTS[b.kind];
-      const p=stable?toWorld(b.x+1.5,b.y+1):toWorld(b.x+(size-1)/2, b.y+(size-1)/2);
+      const stable = b.kind === 'stable',
+        size = FOOTPRINTS[b.kind];
+      const p = stable
+        ? toWorld(b.x + 1.5, b.y + 1)
+        : toWorld(b.x + (size - 1) / 2, b.y + (size - 1) / 2);
       let g = this.buildingArt.get(b.id);
-      if (!g) { g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y); this.buildingArt.set(b.id, g); this.buildingLabels.set(b.id, new BuildingLabel(this)); }
-      g.setScale(stable?1:size).setDepth(p.y+(size-1)*20);
-      const stages=Math.ceil(b.progress*6);
-      const top=stable?(b.progress<=0?30:b.progress>=1?184:Math.round(130*b.progress+25)):b.progress<=0?20*size+4:b.kind==='tower'?(b.progress>=1?245:stages>=5?190:stages*31+30):(b.progress>=1?95:(b.kind==='house'?60:48)*b.progress+20)*size;
-      this.buildingLabels.get(b.id)!.updateBuilding(b,p.x,p.y-(b.kind==='warehouse'?warehouseArtHeight(b.progress):isFactory(b.kind)?factoryArtHeight(b.kind,b.progress):top)-12);
+      if (!g) {
+        g = this.add.graphics({ x: p.x, y: p.y }).setDepth(p.y);
+        this.buildingArt.set(b.id, g);
+        this.buildingLabels.set(b.id, new BuildingLabel(this));
+      }
+      g.setScale(stable ? 1 : size).setDepth(p.y + (size - 1) * 20);
+      const stages = Math.ceil(b.progress * 6);
+      const top = stable
+        ? b.progress <= 0
+          ? 30
+          : b.progress >= 1
+            ? 184
+            : Math.round(130 * b.progress + 25)
+        : b.progress <= 0
+          ? 20 * size + 4
+          : b.kind === 'tower'
+            ? b.progress >= 1
+              ? 245
+              : stages >= 5
+                ? 190
+                : stages * 31 + 30
+            : (b.progress >= 1 ? 95 : (b.kind === 'house' ? 60 : 48) * b.progress + 20) * size;
+      this.buildingLabels
+        .get(b.id)!
+        .updateBuilding(
+          b,
+          p.x,
+          p.y -
+            (b.kind === 'warehouse'
+              ? warehouseArtHeight(b.progress)
+              : isFactory(b.kind)
+                ? factoryArtHeight(b.kind, b.progress)
+                : top) -
+            12,
+        );
       g.clear();
-      if(stable) { this.drawStable(g,b); continue; }
-      if(b.progress<1)drawFoundation(g,size);
-      if(isFactory(b.kind)){drawFactory(g,b.kind,b.progress);continue;}
-      if(b.kind==='warehouse'){drawWarehouse(g,b.progress);continue;}
-      if(b.progress<=0)continue;
-      if(b.kind==='tower') { drawTower(g,b.progress);continue; }
-      if(b.kind==='house') drawHouse(g,b.progress);
-
+      if (stable) {
+        this.drawStable(g, b);
+        continue;
+      }
+      if (b.progress < 1) drawFoundation(g, size);
+      if (isFactory(b.kind)) {
+        drawFactory(g, b.kind, b.progress);
+        continue;
+      }
+      if (b.kind === 'warehouse') {
+        drawWarehouse(g, b.progress);
+        continue;
+      }
+      if (b.progress <= 0) continue;
+      if (b.kind === 'tower') {
+        drawTower(g, b.progress);
+        continue;
+      }
+      if (b.kind === 'house') drawHouse(g, b.progress);
     }
     this.syncGroundItems();
     this.syncStableAnimals();
   }
-  private drawStable(g:Phaser.GameObjects.Graphics,b:Building) {
-    const signature=`${b.progress>=1}:${b.corral?.length??0}`;
-    if(this.stableSignatures.get(b.id)!==signature){
-      this.stableSignatures.set(b.id,signature);
-      let floor=this.stableGround.get(b.id);
-      if(!floor){floor=this.add.graphics().setDepth(-9997);this.stableGround.set(b.id,floor);}
+  private drawStable(g: Phaser.GameObjects.Graphics, b: Building) {
+    const signature = `${b.progress >= 1}:${b.corral?.length ?? 0}`;
+    if (this.stableSignatures.get(b.id) !== signature) {
+      this.stableSignatures.set(b.id, signature);
+      let floor = this.stableGround.get(b.id);
+      if (!floor) {
+        floor = this.add.graphics().setDepth(-9997);
+        this.stableGround.set(b.id, floor);
+      }
       floor.clear();
-      const water=new Set(wateringCells(b).map(c=>`${c.x},${c.y}`));
-      for(const cell of [...stableBase(b.x,b.y),...(b.corral??[])]){
-        const p=toWorld(cell.x,cell.y),wet=b.progress>=1&&water.has(`${cell.x},${cell.y}`);
-        poly(floor,[p.x,p.y-20,p.x+40,p.y,p.x,p.y+20,p.x-40,p.y],wet?0x72b5b3:b.progress>=1?0x9ebd71:0x9a8a66,wet?1:.75);
-        if(wet){floor.lineStyle(1.5,0xc9e7d2,.7);floor.lineBetween(p.x-14,p.y-3,p.x+9,p.y-1);floor.lineBetween(p.x-3,p.y+6,p.x+17,p.y+4);}
-        else if(b.progress<1){floor.lineStyle(1,0x7e7255,.6);floor.strokePoints([{x:p.x,y:p.y-19},{x:p.x+39,y:p.y},{x:p.x,y:p.y+19},{x:p.x-39,y:p.y}],true);}
+      const water = new Set(wateringCells(b).map((c) => `${c.x},${c.y}`));
+      for (const cell of [...stableBase(b.x, b.y), ...(b.corral ?? [])]) {
+        const p = toWorld(cell.x, cell.y),
+          wet = b.progress >= 1 && water.has(`${cell.x},${cell.y}`);
+        poly(
+          floor,
+          [p.x, p.y - 20, p.x + 40, p.y, p.x, p.y + 20, p.x - 40, p.y],
+          wet ? 0x72b5b3 : b.progress >= 1 ? 0x9ebd71 : 0x9a8a66,
+          wet ? 1 : 0.75,
+        );
+        if (wet) {
+          floor.lineStyle(1.5, 0xc9e7d2, 0.7);
+          floor.lineBetween(p.x - 14, p.y - 3, p.x + 9, p.y - 1);
+          floor.lineBetween(p.x - 3, p.y + 6, p.x + 17, p.y + 4);
+        } else if (b.progress < 1) {
+          floor.lineStyle(1, 0x7e7255, 0.6);
+          floor.strokePoints(
+            [
+              { x: p.x, y: p.y - 19 },
+              { x: p.x + 39, y: p.y },
+              { x: p.x, y: p.y + 19 },
+              { x: p.x - 39, y: p.y },
+            ],
+            true,
+          );
+        }
       }
-      for(const fence of this.stableFences.get(b.id)??[])fence.destroy();
-      const fences:Phaser.GameObjects.Graphics[]=[];
-      if(b.progress>=1)for(const edge of corralFenceEdges(b.corral??[])){
-        const a=toWorld(edge.a.x,edge.a.y),c=toWorld(edge.b.x,edge.b.y);
-        const fence=this.add.graphics().setDepth((a.y+c.y)/2+1);fences.push(fence);
-        fence.lineStyle(3,0x8a6a43);fence.lineBetween(a.x,a.y-15,c.x,c.y-15);fence.lineBetween(a.x,a.y-6,c.x,c.y-6);
-        for(const post of [a,c]){fence.fillStyle(0x6f5436);fence.fillRect(post.x-2,post.y-22,4,23);fence.fillStyle(0xb08a55);fence.fillRect(post.x-1,post.y-22,2,23);}
-      }
-      this.stableFences.set(b.id,fences);
+      for (const fence of this.stableFences.get(b.id) ?? []) fence.destroy();
+      const fences: Phaser.GameObjects.Graphics[] = [];
+      if (b.progress >= 1)
+        for (const edge of corralFenceEdges(b.corral ?? [])) {
+          const a = toWorld(edge.a.x, edge.a.y),
+            c = toWorld(edge.b.x, edge.b.y);
+          const fence = this.add.graphics().setDepth((a.y + c.y) / 2 + 1);
+          fences.push(fence);
+          fence.lineStyle(3, 0x8a6a43);
+          fence.lineBetween(a.x, a.y - 15, c.x, c.y - 15);
+          fence.lineBetween(a.x, a.y - 6, c.x, c.y - 6);
+          for (const post of [a, c]) {
+            fence.fillStyle(0x6f5436);
+            fence.fillRect(post.x - 2, post.y - 22, 4, 23);
+            fence.fillStyle(0xb08a55);
+            fence.fillRect(post.x - 1, post.y - 22, 2, 23);
+          }
+        }
+      this.stableFences.set(b.id, fences);
     }
-    drawStableShelter(g,b.progress);
+    drawStableShelter(g, b.progress);
   }
-  private syncStableAnimals(dt=0) {
-    const live=new Set<string>();
-    for(const b of this.settlement.buildings){
-      if(b.kind!=='stable'||b.progress<1)continue;
-      const corral=this.settlement.corralSimulation(b);
-      for(const agent of corral.sync()){
-        const animal=agent.object;live.add(animal.id);
-        const previous=this.stableVisuals.get(animal.id);
-        const visual=dt>0||!previous?advanceAnimalVisual(agent,previous,dt):previous;this.stableVisuals.set(animal.id,visual);
-        const p=toWorld(animal.x,animal.y),art=animalTexture(animal,visual);
-        let sprite=this.stableAnimals.get(animal.id);
-        if(!sprite){sprite=this.add.image(p.x,p.y,art.key,art.frame).setOrigin(.5,1);this.stableAnimals.set(animal.id,sprite);}
-        const scale=.55+.45*Math.min(1,(animal.age??juvenileAge(animal.kind))/juvenileAge(animal.kind));
-        sprite.setTexture(art.key,art.frame).setFlipX(art.flip).setScale(scale).setPosition(p.x,p.y+ANIMAL_GROUND_OFFSET*scale).setDepth(p.y+.2).setVisible(true);
-        this.wading.apply(sprite,corral.world,animal,ANIMAL_GROUND_OFFSET,6,this.simulationTime);
-        const bubbleText=agent.hearts>0?'♥':agent.sleeping>0?'Zzz':'';
-        let bubble=this.stableBubbles.get(animal.id);
-        if(bubbleText&&!bubble){bubble=this.add.text(0,0,bubbleText,{fontFamily:'Segoe UI',fontSize:'22px',color:'#f9a4ac',stroke:'#21423b',strokeThickness:3}).setOrigin(.5,1).setDepth(9993);this.stableBubbles.set(animal.id,bubble);}
-        if(bubble)bubble.setText(bubbleText).setPosition(sprite.x,sprite.y-(sprite.height-(sprite.frame.customData as {silhouetteTop:number}).silhouetteTop)*scale-5).setVisible(!!bubbleText);
+  private syncStableAnimals(dt = 0) {
+    const live = new Set<string>();
+    for (const b of this.settlement.buildings) {
+      if (b.kind !== 'stable' || b.progress < 1) continue;
+      const corral = this.settlement.corralSimulation(b);
+      for (const agent of corral.sync()) {
+        const animal = agent.object;
+        live.add(animal.id);
+        const previous = this.stableVisuals.get(animal.id);
+        const visual = dt > 0 || !previous ? advanceAnimalVisual(agent, previous, dt) : previous;
+        this.stableVisuals.set(animal.id, visual);
+        const p = toWorld(animal.x, animal.y),
+          art = animalTexture(animal, visual);
+        let sprite = this.stableAnimals.get(animal.id);
+        if (!sprite) {
+          sprite = this.add.image(p.x, p.y, art.key, art.frame).setOrigin(0.5, 1);
+          this.stableAnimals.set(animal.id, sprite);
+        }
+        const scale =
+          0.55 +
+          0.45 * Math.min(1, (animal.age ?? juvenileAge(animal.kind)) / juvenileAge(animal.kind));
+        sprite
+          .setTexture(art.key, art.frame)
+          .setFlipX(art.flip)
+          .setScale(scale)
+          .setPosition(p.x, p.y + ANIMAL_GROUND_OFFSET * scale)
+          .setDepth(p.y + 0.2)
+          .setVisible(true);
+        this.wading.apply(
+          sprite,
+          corral.world,
+          animal,
+          ANIMAL_GROUND_OFFSET,
+          6,
+          this.simulationTime,
+        );
+        const bubbleText = agent.hearts > 0 ? '♥' : agent.sleeping > 0 ? 'Zzz' : '';
+        let bubble = this.stableBubbles.get(animal.id);
+        if (bubbleText && !bubble) {
+          bubble = this.add
+            .text(0, 0, bubbleText, {
+              fontFamily: 'Segoe UI',
+              fontSize: '22px',
+              color: '#f9a4ac',
+              stroke: '#21423b',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(9993);
+          this.stableBubbles.set(animal.id, bubble);
+        }
+        if (bubble)
+          bubble
+            .setText(bubbleText)
+            .setPosition(
+              sprite.x,
+              sprite.y -
+                (sprite.height -
+                  (sprite.frame.customData as { silhouetteTop: number }).silhouetteTop) *
+                  scale -
+                5,
+            )
+            .setVisible(!!bubbleText);
       }
     }
-    for(const [id,sprite] of this.stableAnimals)if(!live.has(id)){sprite.destroy();this.stableAnimals.delete(id);this.stableVisuals.delete(id);this.stableBubbles.get(id)?.destroy();this.stableBubbles.delete(id);}
+    for (const [id, sprite] of this.stableAnimals)
+      if (!live.has(id)) {
+        sprite.destroy();
+        this.stableAnimals.delete(id);
+        this.stableVisuals.delete(id);
+        this.stableBubbles.get(id)?.destroy();
+        this.stableBubbles.delete(id);
+      }
   }
 }
 
