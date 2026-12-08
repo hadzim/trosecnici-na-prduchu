@@ -66,7 +66,7 @@ export function createFactoryPanel(context: {
         )
         .join(
           '',
-        )}<p class="section-hint">${productionQueueText(building)}</p>${demolitionControls(building)}</section>`;
+        )}<p class="section-hint">${productionQueueText(building)}</p>${demolitionControls(building, true)}</section>`;
     $('#building-detail').dataset.factoryStamp = stamp;
   }
   return { productionQueueText, productionControls, renderFactory };
