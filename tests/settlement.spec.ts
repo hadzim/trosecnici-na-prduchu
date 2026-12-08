@@ -8,6 +8,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     const { Settlement } = await import('/src/settlement.ts' as string);
     const { advanceSettler } = await import('/src/settlers.ts' as string);
     const { isProtected } = await import('/src/wildlife.ts' as string);
+    const { MINERAL_MAX, MINERAL_MINING_SECONDS } = await import('/src/minerals.ts' as string);
     const people = structuredClone((window as any).prduch.people.slice(0, 3));
     people.forEach((p: any, i: number) => {
       p.x = 2;
@@ -66,14 +67,17 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
     for (const [action, id, item] of [
       ['stone', 'stone', 'stone'],
       ['mine', 'iron', 'iron'],
-      ['hunt', 'sheep', 'meat'],
     ]) {
       const target = world.objects.find((o: any) => o.id === id);
       if (!target) continue; // Automatika již může surovinu získat.
       sim.setAction(people[0], action);
       sim.target(people[0], target); // Worker first visits storage for the required tool.
-      run(100);
-      if ((sim.stock[item] ?? 0) < 3 || world.objects.some((o: any) => o.id === id))
+      run(action === 'mine' ? MINERAL_MAX * MINERAL_MINING_SECONDS + 150 : 100);
+      const exhausted =
+        action === 'mine'
+          ? target.category === 'rocks'
+          : !world.objects.some((o: any) => o.id === id);
+      if ((sim.stock[item] ?? 0) < 3 || !exhausted)
         errors.push(
           `neuložená surovina ${item}: ${JSON.stringify({ stock: sim.stock, person: people[0], job: sim.jobs.get(people[0].id) })}`,
         );
@@ -117,7 +121,8 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   });
   expect(errors).toEqual([]);
   await selectOnMap(page);
-  await expect(page.locator('[data-action]')).toHaveCount(9);
+  await expect(page.locator('[data-action]')).toHaveCount(8);
+  await expect(page.locator('[data-action=hunt]')).toHaveCount(0);
   await page.locator('[data-action=build]').click();
   await page.locator('#build-menu-button').click();
   await page.locator('[data-build-kind=warehouse]').click();

@@ -13,6 +13,14 @@ async function camera(page: Page) {
   });
 }
 async function clickWreck(page: Page) {
+  // Inspect a real map target at a usable zoom, including after the full-island overview.
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const wreck = scene.world.objects.find((object: any) => object.kind === 'wreck');
+    const sprite = scene.sprites.get(wreck.id);
+    scene.cameras.main.setZoom(1).centerOn(sprite.x, sprite.y - 50);
+  });
+  await page.waitForTimeout(100);
   const point = await page.evaluate(() => {
     const scene = (window as any).prduch;
     const object = scene.world.objects.find((object: any) => object.kind === 'wreck');

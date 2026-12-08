@@ -39,15 +39,27 @@ for (const kind of ['iron', 'coal', 'gold'])
         sim.jobs.set(p.id, { kind: 'resource', target: 'ore', working: false, progress: 0 });
         for (let i = 0; i < seconds * 10; i++) sim.update(0.1);
       };
+      const minedTotal = () =>
+        [
+          ...drops.flatMap((d) => d.items),
+          ...p.inventory,
+          ...sim.storages.flatMap((s) =>
+            Object.entries(s.items).map(([kind, quantity]) => ({ kind, quantity })),
+          ),
+        ]
+          .filter((item) => item.kind === kind)
+          .reduce((n, item) => n + item.quantity, 0);
       cycle(8);
       const early = { remaining: ore.ore, drops: drops.length };
       cycle(MINERAL_MINING_SECONDS + 0.1);
       const first = {
         remaining: ore.ore,
-        total: drops.flatMap((d) => d.items).reduce((n, i) => n + i.quantity, 0),
+        total: minedTotal(),
       };
       for (let i = 0; i < 9; i++) {
-        p.inventory = [{ kind: 'pickaxe', quantity: 1 }];
+        for (const item of [...p.inventory])
+          if (item.kind !== 'pickaxe')
+            for (let n = 0; n < item.quantity; n++) sim.dropHeld(p, item.kind);
         p.path = [];
         cycle(MINERAL_MINING_SECONDS + 0.1);
       }
@@ -57,10 +69,7 @@ for (const kind of ['iron', 'coal', 'gold'])
         category: ore.category,
         exists: world.objects.includes(ore),
         blocked: blocked.has('3,2'),
-        total: drops
-          .flatMap((d) => d.items)
-          .filter((i) => i.kind === kind)
-          .reduce((n, i) => n + i.quantity, 0),
+        total: minedTotal(),
       };
       sim.update(600);
       return { early, first, final, after: ore.ore, seconds: MINERAL_MINING_SECONDS };
