@@ -7,13 +7,18 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "playwright test"
+    "test": "playwright test",
+    "format": "prettier --write src tests",
+    "format:check": "prettier --check src tests",
+    "test:rules": "tsx --test tests/rules/*.test.ts"
   },
   "dependencies": {
     "phaser": "3.90.0"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vite": "6.4.6"
   }
