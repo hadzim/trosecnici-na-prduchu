@@ -5,7 +5,7 @@ import { days } from './game-time';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryInputs, isFactory, RECIPES } from './production';
-import { ProductionSystem, type ProductionSystemHost } from './production-system';
+import { ProductionSystem } from './production-system';
 import {
   count,
   dist,
@@ -56,7 +56,6 @@ import {
   FOOTPRINTS,
   initialCorral,
   Job,
-  Livestock,
   Storage,
   targetSize,
 } from './definitions';
@@ -301,9 +300,7 @@ export class Settlement {
   private deliverDemandCargo(person: Settler): boolean {
     return this.logisticsSystem.deliverDemandCargo(person);
   }
-  private deliverStockCargo(person: Settler, requests: Record<string, number>): boolean {
-    return this.logisticsSystem.deliverStockCargo(person, requests);
-  }
+
   private fetchDemand(
     person: Settler,
     kind?: string | undefined,
@@ -459,9 +456,7 @@ export class Settlement {
   corralNextCell(building: Building): Cell | null {
     return this.stableSystem.corralNextCell(building);
   }
-  private nextCorralBlock(building: Building): Cell[] | null {
-    return this.stableSystem.nextCorralBlock(building);
-  }
+
   canExpandCorral(building: Building): boolean {
     return this.stableSystem.canExpandCorral(building);
   }
@@ -483,9 +478,7 @@ export class Settlement {
   private updateLivestock(dt: number): void {
     return this.stableSystem.updateLivestock(dt);
   }
-  private trainingCandidate(building: Building): Livestock | undefined {
-    return this.stableSystem.trainingCandidate(building);
-  }
+
   canTrainDonkey(id: string): boolean {
     return this.stableSystem.canTrainDonkey(id);
   }
@@ -902,15 +895,5 @@ export class Settlement {
   }
   private choose(person: Settler): void {
     return this.workerSystem.choose(person);
-  }
-  private resourceCandidates(
-    person: Settler,
-    action: WorkAction,
-    product?: string | undefined,
-  ): WorldObject[] {
-    return this.workerSystem.resourceCandidates(person, action, product);
-  }
-  private productMatches(action: WorkAction, kind: string): boolean {
-    return this.workerSystem.productMatches(action, kind);
   }
 }

@@ -8,8 +8,7 @@ import { objectName, type World, type WorldObject } from './world';
 
 const animalTraits = (kind: Parameters<typeof rawAnimalTraits>[0]) =>
   calendarLifeCycle(rawAnimalTraits(kind));
-const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
-  document.querySelector<T>(selector)!;
+
 export function createStablePanel(context: {
   scene: IslandScene;
   view: View;

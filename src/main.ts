@@ -1,6 +1,4 @@
-import { animalTraits as rawAnimalTraits } from './animal-rules';
 import { createGame } from './game';
-import { calendarLifeCycle } from './game-time';
 import { actionIcon, buildingIcon } from './icons';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
@@ -13,8 +11,6 @@ import {
 import { type Settler, type WorkAction } from './settlers';
 import './style.css';
 import { BERRY_MAX, objectName, type World, type WorldObject } from './world';
-const animalTraits = (kind: Parameters<typeof rawAnimalTraits>[0]) =>
-  calendarLifeCycle(rawAnimalTraits(kind));
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -113,9 +109,7 @@ function emptyPanel() {
   $('#context-content').innerHTML =
     '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
 }
-function personActivity(person: Settler) {
-  return peoplePanel.personActivity(person);
-}
+
 function renderInventory() {
   return inventoryPanel.renderInventory();
 }
@@ -132,33 +126,21 @@ function renderSelection(object: WorldObject | null) {
 function renderStorage(settlement: Settlement, id: string, title: string, kind?: Building['kind']) {
   return buildingPanel.renderStorage(settlement, id, title, kind);
 }
-function groundItemsAt(x: number, y: number) {
-  return groundPanel.groundItemsAt(x, y);
-}
-function groundItemRows(items: Record<string, number>) {
-  return groundPanel.groundItemRows(items);
-}
+
 function renderDrop(index: number) {
   return groundPanel.renderDrop(index);
 }
 function stableNeeds(animal: Livestock) {
   return stablePanel.stableNeeds(animal);
 }
-function donkeyTrainingText(building: Building) {
-  return stablePanel.donkeyTrainingText(building);
-}
+
 function donkeyTrainingPanel(building: Building) {
   return stablePanel.donkeyTrainingPanel(building);
 }
 function refreshStablePanel(building: Building) {
   return stablePanel.refreshStablePanel(building);
 }
-function productionQueueText(building: Building) {
-  return factoryPanel.productionQueueText(building);
-}
-function productionControls(building: Building, item: string) {
-  return factoryPanel.productionControls(building, item);
-}
+
 function renderFactory(building: Building) {
   return factoryPanel.renderFactory(building);
 }

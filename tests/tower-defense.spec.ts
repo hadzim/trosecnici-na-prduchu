@@ -62,18 +62,16 @@ test('lučištníci musí přijít, rezervují jen jedno místo a při zbourán�
       y: Math.floor(i / 20),
       terrain: 'grass',
     }));
-    const people = (window as any).prduch.people
-      .slice(0, 4)
-      .map((p: any, i: number) => ({
-        ...p,
-        x: 1,
-        y: 2 + i,
-        inventory: [{ kind: 'bow', quantity: 1 }],
-        equipment: [],
-        path: [],
-        action: 'move',
-        tower: undefined,
-      }));
+    const people = (window as any).prduch.people.slice(0, 4).map((p: any, i: number) => ({
+      ...p,
+      x: 1,
+      y: 2 + i,
+      inventory: [{ kind: 'bow', quantity: 1 }],
+      equipment: [],
+      path: [],
+      action: 'move',
+      tower: undefined,
+    }));
     people[3].inventory = [];
     const world = {
         objects: [],
@@ -165,17 +163,15 @@ test('všechny šelmy respektují ochranu a nově obsazený prostor opustí bez 
         tileAt: (x: number, y: number) => tiles.find((t) => t.x === x && t.y === y),
       },
       b = { id: 'guard', kind: 'tower', x: 25, y: 25, progress: 1, materials: {} };
-    const people = (window as any).prduch.people
-      .slice(0, 2)
-      .map((p: any, i: number) => ({
-        ...p,
-        x: i ? 35 : 25,
-        y: 25,
-        inventory: i ? [] : [{ kind: 'bow', quantity: 1 }],
-        tower: i ? undefined : b.id,
-        equipment: [],
-        path: [],
-      }));
+    const people = (window as any).prduch.people.slice(0, 2).map((p: any, i: number) => ({
+      ...p,
+      x: i ? 35 : 25,
+      y: 25,
+      inventory: i ? [] : [{ kind: 'bow', quantity: 1 }],
+      tower: i ? undefined : b.id,
+      equipment: [],
+      path: [],
+    }));
     const zones = () => towerZones([b], people),
       sim = new WildlifeSimulation(world, people, new Set(['25,25']), zones);
     const herb = sim.agents.find((a: any) => a.object.id === 'prey');
