@@ -1,3 +1,4 @@
+import { demolitionControls } from './demolition-controls';
 import { corralCapacity } from './corral-layout';
 import type { IslandScene } from './game';
 import { buildingIcon, itemIcon } from './icons';
@@ -9,7 +10,6 @@ import {
   COSTS,
   FOOTPRINTS,
   ITEMS,
-  demolitionRefund,
   type Building,
   type Livestock,
   type Settlement,
@@ -64,7 +64,7 @@ export function createBuildingPanel(context: {
         (guards.length >= 1
           ? '<p>Věž je plně obsazená.</p>'
           : '<p>Nejprve dej postavě do ruky luk. Pak ji pošli sem tlačítkem nebo pravým kliknutím na věž.</p>')
-      }<button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
+      }${demolitionControls(building)}</section>`;
   }
   function renderBuilding(building: Building) {
     const structural =
@@ -133,11 +133,7 @@ export function createBuildingPanel(context: {
           'beforeend',
           `<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`,
         );
-    const refund = demolitionRefund(building);
-    $('#context-content').insertAdjacentHTML(
-      'beforeend',
-      `<div class="demolition-controls"><p class="section-hint">Z bourání získáš:</p><div class="demolition-refund">${refund.map((item) => `<span class="item-label">${itemIcon(item.kind)}${ITEMS[item.kind]} ${item.quantity}</span>`).join('') || '<span>Žádné suroviny.</span>'}</div>${building.kind === 'warehouse' && building.progress >= 1 ? '<p class="section-hint">Zásoby ze skladu zůstanou na zemi.</p>' : ''}<button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></div>`,
-    );
+    $('#context-content').insertAdjacentHTML('beforeend', demolitionControls(building));
     const detail = document.querySelector<HTMLElement>('#building-detail, #storage-detail');
     if (detail) detail.dataset.stamp = stamp;
   }

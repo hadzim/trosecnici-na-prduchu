@@ -1,3 +1,4 @@
+import { demolitionControls } from './demolition-controls';
 import type { IslandScene } from './game';
 import { formatDuration } from './game-time';
 import { buildingIcon, itemIcon } from './icons';
@@ -65,7 +66,7 @@ export function createFactoryPanel(context: {
         )
         .join(
           '',
-        )}<p class="section-hint">${productionQueueText(building)}</p><button id="demolish-building" class="person-stop demolish-button" data-building-id="${building.id}">Zbourat stavbu</button></section>`;
+        )}<p class="section-hint">${productionQueueText(building)}</p>${demolitionControls(building)}</section>`;
     $('#building-detail').dataset.factoryStamp = stamp;
   }
   return { productionQueueText, productionControls, renderFactory };
