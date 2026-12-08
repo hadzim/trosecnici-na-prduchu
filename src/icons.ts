@@ -1,38 +1,61 @@
 // Small toy-like pictograms shared by storage, cargo, and action buttons.
-const axe='<path d="m7 21 9-17" stroke="#b58a54" stroke-width="3"/><path d="m12 6 3-3 7 4-5 6-5-3Z" fill="#b7d2d6" stroke="#526f79"/>';
-const pickaxe='<path d="m7 21 8-16" stroke="#b58a54" stroke-width="3"/><path d="M4 8Q14 0 22 12L14 7Z" fill="#c6dadd" stroke="#607e88"/>';
-const hammer='<path d="m5 21 10-14" stroke="#b58a54" stroke-width="3"/><path d="m9 5 4-4 10 7-4 5Z" fill="#b7d2d6" stroke="#526f79"/>';
-const ore=(color:string)=>`<path d="m4 18 2-9 7-5 7 6 1 9-10 3Z" fill="${color}" stroke="#344e52"/><path d="m6 9 7 4 7-3m-7 3-2 9" fill="none" stroke="#ffffff" opacity=".4"/>`;
-const itemPaths:Record<string,string>={
-  axe,pickaxe,hammer,
-  steel:'<path d="m3 9 14-4 5 5-14 5Z" fill="#d3dfe0"/><path d="m3 9 5 6 14-5v5L8 20l-5-6Z" fill="#829eac"/>',
-  sword:'<path d="m8 17 10-14 2 5-9 12Z" fill="#cddde1"/><path d="m5 15 9 6m-9 2 5-7" stroke="#b58a54" stroke-width="3"/>',
-  shield:'<path d="m4 5 8-3 8 3-2 12-6 5-6-5Z" fill="#5086aa" stroke="#c5d7dc" stroke-width="2"/>',
-  armor:'<path d="m2 6 6-4 4 4 4-4 6 4-3 6-3-2 1 11H7l1-11-3 2Z" fill="#abc0cc" stroke="#e1e9e5"/>',
-  bow:'<path d="M7 2q20 10 0 20V2" fill="none" stroke="#b58a54" stroke-width="2"/>',
+const axe =
+  '<path d="m7 21 9-17" stroke="#b58a54" stroke-width="3"/><path d="m12 6 3-3 7 4-5 6-5-3Z" fill="#b7d2d6" stroke="#526f79"/>';
+const pickaxe =
+  '<path d="m7 21 8-16" stroke="#b58a54" stroke-width="3"/><path d="M4 8Q14 0 22 12L14 7Z" fill="#c6dadd" stroke="#607e88"/>';
+const hammer =
+  '<path d="m5 21 10-14" stroke="#b58a54" stroke-width="3"/><path d="m9 5 4-4 10 7-4 5Z" fill="#b7d2d6" stroke="#526f79"/>';
+const ore = (color: string) =>
+  `<path d="m4 18 2-9 7-5 7 6 1 9-10 3Z" fill="${color}" stroke="#344e52"/><path d="m6 9 7 4 7-3m-7 3-2 9" fill="none" stroke="#ffffff" opacity=".4"/>`;
+const itemPaths: Record<string, string> = {
+  axe,
+  pickaxe,
+  hammer,
+  steel:
+    '<path d="m3 9 14-4 5 5-14 5Z" fill="#d3dfe0"/><path d="m3 9 5 6 14-5v5L8 20l-5-6Z" fill="#829eac"/>',
+  sword:
+    '<path d="m8 17 10-14 2 5-9 12Z" fill="#cddde1"/><path d="m5 15 9 6m-9 2 5-7" stroke="#b58a54" stroke-width="3"/>',
+  shield: '<path d="m4 5 8-3 8 3-2 12-6 5-6-5Z" fill="#5086aa" stroke="#c5d7dc" stroke-width="2"/>',
+  armor:
+    '<path d="m2 6 6-4 4 4 4-4 6 4-3 6-3-2 1 11H7l1-11-3 2Z" fill="#abc0cc" stroke="#e1e9e5"/>',
+  bow: '<path d="M7 2q20 10 0 20V2" fill="none" stroke="#b58a54" stroke-width="2"/>',
 
-  rope:'<circle cx="12" cy="12" r="7" fill="none" stroke="#c9a46a" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="none" stroke="#8b6a43" stroke-width="2"/><path d="M18 8c2 1 3 3 3 5" fill="none" stroke="#b08a55" stroke-width="2.5"/>',
-  wood:'<path d="m3 15 11-9 7 5-11 10Z" fill="#a37542"/><ellipse cx="7" cy="18" rx="4" ry="3" fill="#dfb978" transform="rotate(35 7 18)"/><path d="m9 13 7-5m-4 9 7-5" stroke="#624b34"/>',
-  stone:ore('#a8b7ac'),iron:ore('#be8966'),coal:ore('#45565b'),gold:ore('#e8c34f'),
-  meat:'<path d="m5 17 11-10m-13 12 3 2m10-16 3 2" stroke="#eee3bb" stroke-width="4" stroke-linecap="round"/><path d="M7 15C1 8 10 1 16 6s5 12-1 13Z" fill="#c6756b" stroke="#efb29b" stroke-width="2"/>',
+  rope: '<circle cx="12" cy="12" r="7" fill="none" stroke="#c9a46a" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="none" stroke="#8b6a43" stroke-width="2"/><path d="M18 8c2 1 3 3 3 5" fill="none" stroke="#b08a55" stroke-width="2.5"/>',
+  wood: '<path d="m3 15 11-9 7 5-11 10Z" fill="#a37542"/><ellipse cx="7" cy="18" rx="4" ry="3" fill="#dfb978" transform="rotate(35 7 18)"/><path d="m9 13 7-5m-4 9 7-5" stroke="#624b34"/>',
+  stone: ore('#a8b7ac'),
+  iron: ore('#be8966'),
+  coal: ore('#45565b'),
+  gold: ore('#e8c34f'),
+  meat: '<path d="m5 17 11-10m-13 12 3 2m10-16 3 2" stroke="#eee3bb" stroke-width="4" stroke-linecap="round"/><path d="M7 15C1 8 10 1 16 6s5 12-1 13Z" fill="#c6756b" stroke="#efb29b" stroke-width="2"/>',
 };
-const actionPaths:Record<string,string>={
-  move:'<path d="M4 19h6V6m-5 5 5-5 5 5M14 19h6" fill="none" stroke="#d8eaaa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
-  chop:axe,stone:pickaxe,mine:ore('#e8c34f'),
-  hunt:'<path d="M6 4Q22 12 6 21L10 12Z" fill="none" stroke="#d3aa6c" stroke-width="2"/><path d="M3 12h18m-4-3 4 3-4 3" fill="none" stroke="#e8eccc" stroke-width="2"/>',
-  catch:'<path d="M8 19c-4-3-2-10 3-12s10 2 9 7-8 7-11 4" fill="none" stroke="#d3aa6c" stroke-width="2.2"/><path d="m17 11 4-6" stroke="#e8eccc" stroke-width="2" stroke-linecap="round"/>',
-  build:hammer,
-  carry:'<path d="m6 8 6-3 6 3-6 3Z" fill="#e3bd78"/><path d="m6 8 6 3v9l-6-3Z" fill="#ae8051"/><path d="m12 11 6-3v9l-6 3Z" fill="#c79c60"/><path d="M3 11v7l5 4m13-11v7l-5 4" fill="none" stroke="#e9d999" stroke-width="2.5"/>',
-  auto:'<path d="m12 2 2.5 6 6.5 1-5 4 1.5 7-5.5-3.5L6 20l1-7-5-4 7-1Z" fill="#e8cb68" stroke="#fff0ad"/>',
+const actionPaths: Record<string, string> = {
+  move: '<path d="M4 19h6V6m-5 5 5-5 5 5M14 19h6" fill="none" stroke="#d8eaaa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  chop: axe,
+  stone: pickaxe,
+  mine: ore('#e8c34f'),
+  hunt: '<path d="M6 4Q22 12 6 21L10 12Z" fill="none" stroke="#d3aa6c" stroke-width="2"/><path d="M3 12h18m-4-3 4 3-4 3" fill="none" stroke="#e8eccc" stroke-width="2"/>',
+  catch:
+    '<path d="M8 19c-4-3-2-10 3-12s10 2 9 7-8 7-11 4" fill="none" stroke="#d3aa6c" stroke-width="2.2"/><path d="m17 11 4-6" stroke="#e8eccc" stroke-width="2" stroke-linecap="round"/>',
+  build: hammer,
+  carry:
+    '<path d="m6 8 6-3 6 3-6 3Z" fill="#e3bd78"/><path d="m6 8 6 3v9l-6-3Z" fill="#ae8051"/><path d="m12 11 6-3v9l-6 3Z" fill="#c79c60"/><path d="M3 11v7l5 4m13-11v7l-5 4" fill="none" stroke="#e9d999" stroke-width="2.5"/>',
+  auto: '<path d="m12 2 2.5 6 6.5 1-5 4 1.5 7-5.5-3.5L6 20l1-7-5-4 7-1Z" fill="#e8cb68" stroke="#fff0ad"/>',
 };
-function svg(path:string) {return `<svg class="game-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${path}</svg>`;}
-export const itemIcon=(kind:string)=>svg(itemPaths[kind]??ore('#a8b7ac'));
-export const actionIcon=(action:string)=>svg(actionPaths[action]??actionPaths.auto);
+function svg(path: string) {
+  return `<svg class="game-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${path}</svg>`;
+}
+export const itemIcon = (kind: string) => svg(itemPaths[kind] ?? ore('#a8b7ac'));
+export const actionIcon = (action: string) => svg(actionPaths[action] ?? actionPaths.auto);
 
-const buildingPaths={
-  house:'<path d="m7 20 17 8v17L7 37Z" fill="#d1cdb5"/><path d="m24 28 17-8v17l-17 8Z" fill="#e4e6d9"/><path d="m4 15 20-10 20 10-20 10Z" fill="#218c9b"/><path d="m4 15 20 10 20-10v5L24 30 4 20Z" fill="#f1e7c7"/><path d="m4 15 20 10v3L4 18Z" fill="#17616f"/><path d="m24 25 20-10v3L24 28Z" fill="#1b7482"/><path d="m11 25 8 4v13l-8-4Z" fill="#705238"/><path d="m12 27 6 3v5l-6-3Z" fill="#a7beb8"/><path d="m15 29 0 5m-3-4 6 3" stroke="#493a2b" stroke-width="1"/><circle cx="17" cy="37" r="1" fill="#d6b46f"/><path d="m29 30 7-3v7l-7 3Z" fill="#719ea6" stroke="#f8f2d6"/><g fill="#53acb4"><ellipse cx="16" cy="14" rx="2.4" ry="1.3"/><ellipse cx="24" cy="10" rx="2.4" ry="1.3"/><ellipse cx="24" cy="18" rx="2.4" ry="1.3"/><ellipse cx="32" cy="14" rx="2.4" ry="1.3"/></g>',
-  warehouse:'<path d="m6 22 18 9v14L6 36Z" fill="#c3ac7f"/><path d="m24 31 18-9v14l-18 9Z" fill="#e1c897"/><path d="m6 22 11-17 18 9-11 17Z" fill="#81613e"/><path d="m17 5 18 9 10 9-10-2Z" fill="#b38a5b"/><path d="m24 31 11-17 10 9Z" fill="#f0dfb8"/><path d="m29 32 9-4v12l-9 4Z" fill="#72583b"/><path d="m7 30 7-3 7 3-7 4Z" fill="#e0bc80"/><path d="m7 30 7 4v9l-7-4Z" fill="#a37e49"/><path d="m14 34 7-4v9l-7 4Z" fill="#bd9359"/><path d="m8 34 5 3m-5 1 5 3m3-4 4-2" stroke="#795b3e" stroke-width="1.2"/><path d="m7 22 17 9m-17-2 17 9" fill="none" stroke="#9b835b" stroke-width="1"/>',
-  tower:'<path d="m10 22 8 3v18l-8-4Zm21 3 8-4v18l-8 4Z" fill="#815333"/><path d="m14 26 4-1v18l-4 2Zm17-1 4 2v18l-4-2Z" fill="#54382a"/><path d="m17 35 7-4 8 4-8 4Z" fill="#9eca3e"/><path d="m6 18 18-9 18 9-18 9Z" fill="#c1965d"/><path d="m6 18 18 9 18-9v5l-18 9-18-9Z" fill="#947044"/><path d="M8 18v-8m8 12v-8m8 13v-9m9 4v-8m7 4v-8M8 10l16 8 16-8" fill="none" stroke="#e1b976" stroke-width="2.5"/><path d="M31 17V2" stroke="#302d28" stroke-width="2"/><path d="m32 2 13 3-3 3 3 3-13-3Z" fill="#f3cb31"/><path d="M15 12V6m9 10V9" stroke="#d7a2c6" stroke-width="3"/><path d="m8 41 16 6 16-6-16-5Z" fill="#775139"/>',
-  stable:'<path d="m4 22 20-11 20 11-20 11Z" fill="#b65f45"/><path d="m4 22 20 11 20-11v5L24 38 4 27Z" fill="#8f4a37"/><path d="m8 24 16 9 16-9v11l-16 9-16-9Z" fill="#e8d7ad"/><path d="m8 24 16 9v11l-16-9Z" fill="#cbb98f"/><path d="m18 30 6 3v11l-6-3Z" fill="#775434"/><path d="m19 31 4 2v4l-4-2Z" fill="#b19166"/><path d="m30 32 6-3v6l-6 3Z" fill="#7e99a0" stroke="#f2e6c4"/><path d="m8 38 8 5m-8-1 8 5m20-9-8 5m8-1-8 5" fill="none" stroke="#b28b55" stroke-width="2"/><path d="m4 22 20-11 20 11" fill="none" stroke="#7d3f2e" stroke-width="2"/>',
+const buildingPaths = {
+  house:
+    '<path d="m7 20 17 8v17L7 37Z" fill="#d1cdb5"/><path d="m24 28 17-8v17l-17 8Z" fill="#e4e6d9"/><path d="m4 15 20-10 20 10-20 10Z" fill="#218c9b"/><path d="m4 15 20 10 20-10v5L24 30 4 20Z" fill="#f1e7c7"/><path d="m4 15 20 10v3L4 18Z" fill="#17616f"/><path d="m24 25 20-10v3L24 28Z" fill="#1b7482"/><path d="m11 25 8 4v13l-8-4Z" fill="#705238"/><path d="m12 27 6 3v5l-6-3Z" fill="#a7beb8"/><path d="m15 29 0 5m-3-4 6 3" stroke="#493a2b" stroke-width="1"/><circle cx="17" cy="37" r="1" fill="#d6b46f"/><path d="m29 30 7-3v7l-7 3Z" fill="#719ea6" stroke="#f8f2d6"/><g fill="#53acb4"><ellipse cx="16" cy="14" rx="2.4" ry="1.3"/><ellipse cx="24" cy="10" rx="2.4" ry="1.3"/><ellipse cx="24" cy="18" rx="2.4" ry="1.3"/><ellipse cx="32" cy="14" rx="2.4" ry="1.3"/></g>',
+  warehouse:
+    '<path d="m6 22 18 9v14L6 36Z" fill="#c3ac7f"/><path d="m24 31 18-9v14l-18 9Z" fill="#e1c897"/><path d="m6 22 11-17 18 9-11 17Z" fill="#81613e"/><path d="m17 5 18 9 10 9-10-2Z" fill="#b38a5b"/><path d="m24 31 11-17 10 9Z" fill="#f0dfb8"/><path d="m29 32 9-4v12l-9 4Z" fill="#72583b"/><path d="m7 30 7-3 7 3-7 4Z" fill="#e0bc80"/><path d="m7 30 7 4v9l-7-4Z" fill="#a37e49"/><path d="m14 34 7-4v9l-7 4Z" fill="#bd9359"/><path d="m8 34 5 3m-5 1 5 3m3-4 4-2" stroke="#795b3e" stroke-width="1.2"/><path d="m7 22 17 9m-17-2 17 9" fill="none" stroke="#9b835b" stroke-width="1"/>',
+  tower:
+    '<path d="m10 22 8 3v18l-8-4Zm21 3 8-4v18l-8 4Z" fill="#815333"/><path d="m14 26 4-1v18l-4 2Zm17-1 4 2v18l-4-2Z" fill="#54382a"/><path d="m17 35 7-4 8 4-8 4Z" fill="#9eca3e"/><path d="m6 18 18-9 18 9-18 9Z" fill="#c1965d"/><path d="m6 18 18 9 18-9v5l-18 9-18-9Z" fill="#947044"/><path d="M8 18v-8m8 12v-8m8 13v-9m9 4v-8m7 4v-8M8 10l16 8 16-8" fill="none" stroke="#e1b976" stroke-width="2.5"/><path d="M31 17V2" stroke="#302d28" stroke-width="2"/><path d="m32 2 13 3-3 3 3 3-13-3Z" fill="#f3cb31"/><path d="M15 12V6m9 10V9" stroke="#d7a2c6" stroke-width="3"/><path d="m8 41 16 6 16-6-16-5Z" fill="#775139"/>',
+  stable:
+    '<path d="m4 22 20-11 20 11-20 11Z" fill="#b65f45"/><path d="m4 22 20 11 20-11v5L24 38 4 27Z" fill="#8f4a37"/><path d="m8 24 16 9 16-9v11l-16 9-16-9Z" fill="#e8d7ad"/><path d="m8 24 16 9v11l-16-9Z" fill="#cbb98f"/><path d="m18 30 6 3v11l-6-3Z" fill="#775434"/><path d="m19 31 4 2v4l-4-2Z" fill="#b19166"/><path d="m30 32 6-3v6l-6 3Z" fill="#7e99a0" stroke="#f2e6c4"/><path d="m8 38 8 5m-8-1 8 5m20-9-8 5m8-1-8 5" fill="none" stroke="#b28b55" stroke-width="2"/><path d="m4 22 20-11 20 11" fill="none" stroke="#7d3f2e" stroke-width="2"/>',
 };
-export const buildingIcon=(kind:string)=>`<svg class="game-icon building-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${buildingPaths[kind as keyof typeof buildingPaths]??buildingPaths.warehouse}${['foundry','smithy','toolshop'].includes(kind)?'<path d="M35 17V3h7v19" fill="#817566"/>'+ (kind==='toolshop'?'<path d="m15 35 12-17m-3 0 9 6" stroke="#cddde1" stroke-width="3"/>':'<path d="M14 37q-7-8 4-17-1 8 5 10 5 8-9 7" fill="#efaa47"/>'):''}</svg>`;
+export const buildingIcon = (kind: string) =>
+  `<svg class="game-icon building-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${buildingPaths[kind as keyof typeof buildingPaths] ?? buildingPaths.warehouse}${['foundry', 'smithy', 'toolshop'].includes(kind) ? '<path d="M35 17V3h7v19" fill="#817566"/>' + (kind === 'toolshop' ? '<path d="m15 35 12-17m-3 0 9 6" stroke="#cddde1" stroke-width="3"/>' : '<path d="M14 37q-7-8 4-17-1 8 5 10 5 8-9 7" fill="#efaa47"/>') : ''}</svg>`;

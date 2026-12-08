@@ -1,32 +1,121 @@
-import { startingEquipment, equipped } from './equipment';
 import { bodySize, fitsUnderTree } from './body-size';
+import { equipped, startingEquipment } from './equipment';
 import type { World } from './world';
 
-export interface Cell { x: number; y: number }
-export interface InventoryItem { kind: string; quantity: number }
-export interface DeathSite extends Cell { ownerId: string; items: InventoryItem[] }
-export type WorkAction = 'move' | 'chop' | 'stone' | 'hunt' | 'catch' | 'mine' | 'build' | 'carry' | 'auto';
-export const CARRY_CAPACITY=2;
-export const TOOL_KINDS=['axe','pickaxe','hammer','rope'] as const;
-export const inventoryCount=(person:Pick<Settler,'inventory'>)=>person.inventory.reduce((sum,item)=>sum+item.quantity,0);
-export type Appearance = 'ninja' | 'armor' | 'blond-shirt' | 'blue-dress' | 'brown-shorts' | 'red-dress' | 'pink-dress' | 'donkey';
-export interface Settler extends Cell { kind?:'donkey-carrier'; size: number; id: string; name: string; description: string; color: number; appearance: Appearance; path: Cell[]; health: number; spawn: Cell; inventory: InventoryItem[]; equipment?: InventoryItem[]; tower?:string; towerExit?:Cell; action?: WorkAction; sheltered?: string; workStatus?: string }
-export const isCarrier=(person:Pick<Settler,'kind'>)=>person.kind==='donkey-carrier';
-export const actorMaxHealth=(person:Pick<Settler,'kind'|'equipment'>)=>isCarrier(person)?75:equipped(person,'armor')?300:100;
+export interface Cell {
+  x: number;
+  y: number;
+}
+export interface InventoryItem {
+  kind: string;
+  quantity: number;
+}
+export interface DeathSite extends Cell {
+  ownerId: string;
+  items: InventoryItem[];
+}
+export type WorkAction =
+  'move' | 'chop' | 'stone' | 'hunt' | 'catch' | 'mine' | 'build' | 'carry' | 'auto';
+export const CARRY_CAPACITY = 2;
+export const TOOL_KINDS = ['axe', 'pickaxe', 'hammer', 'rope'] as const;
+export const inventoryCount = (person: Pick<Settler, 'inventory'>) =>
+  person.inventory.reduce((sum, item) => sum + item.quantity, 0);
+export type Appearance =
+  | 'ninja'
+  | 'armor'
+  | 'blond-shirt'
+  | 'blue-dress'
+  | 'brown-shorts'
+  | 'red-dress'
+  | 'pink-dress'
+  | 'donkey';
+export interface Settler extends Cell {
+  kind?: 'donkey-carrier';
+  size: number;
+  id: string;
+  name: string;
+  description: string;
+  color: number;
+  appearance: Appearance;
+  path: Cell[];
+  health: number;
+  spawn: Cell;
+  inventory: InventoryItem[];
+  equipment?: InventoryItem[];
+  tower?: string;
+  towerExit?: Cell;
+  action?: WorkAction;
+  sheltered?: string;
+  workStatus?: string;
+}
+export const isCarrier = (person: Pick<Settler, 'kind'>) => person.kind === 'donkey-carrier';
+export const actorMaxHealth = (person: Pick<Settler, 'kind' | 'equipment'>) =>
+  isCarrier(person) ? 75 : equipped(person, 'armor') ? 300 : 100;
 const SETTLER_PROFILES = [
-  { name: 'Jáchym', appearance: 'ninja', color: 0xe1d4b2, description: 'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.' },
-  { name: 'Kryštof', appearance: 'armor', color: 0x5ca8d0, description: 'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.' },
-  { name: 'Éďa', appearance: 'blond-shirt', color: 0x9b68cb, description: 'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.' },
-  { name: 'Štěpa', appearance: 'armor', color: 0xa184c9, description: 'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.' },
-  { name: 'Anička', appearance: 'blue-dress', color: 0x508ed4, description: 'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.' },
-  { name: 'Justýnka', appearance: 'brown-shorts', color: 0x63b69f, description: 'Odvážná průzkumnice, která v kraťasech přebrodí každý potůček. Do mapy si kreslí tajné stezky a vždycky najde cestu zpátky ke svačině.' },
-  { name: 'Mirunka', appearance: 'red-dress', color: 0xd95159, description: 'Veselá stavitelka s hlavou plnou nápadů. Její červené šaty jsou vidět už z dálky a každý nový domek prý potřebuje aspoň jedno tajné okénko.' },
-  { name: 'Lída', appearance: 'pink-dress', color: 0xe993bf, description: 'Pečlivá sběratelka mušlí a ostrovních pokladů. V růžových šatech hledá nejkrásnější místo pro zahrádku, kde jednou porostou jahody pro celou osadu.' },
+  {
+    name: 'Jáchym',
+    appearance: 'ninja',
+    color: 0xe1d4b2,
+    description:
+      'Zvědavý průzkumník, který za každým stromem tuší nové dobrodružství. Z lodi zachránil kompas a je přesvědčený, že na ostrově někde spí drak.',
+  },
+  {
+    name: 'Kryštof',
+    appearance: 'armor',
+    color: 0x5ca8d0,
+    description:
+      'Šikovný vynálezce s kapsami plnými provázků a podivných součástek. Už plánuje první domek, jen se ještě rozhoduje, jestli potřebuje tajný vchod.',
+  },
+  {
+    name: 'Éďa',
+    appearance: 'blond-shirt',
+    color: 0x9b68cb,
+    description:
+      'Veselý dobrodruh, kterého poznáš podle smíchu a kručení v břiše. Sní o ostrovní kuchyni, kde budou bobulové koláče větší než talíře.',
+  },
+  {
+    name: 'Štěpa',
+    appearance: 'armor',
+    color: 0xa184c9,
+    description:
+      'Neúnavný hledač pokladů, který si každý lesklý kamínek pečlivě schovává. Jednou prý najde truhlu zlata, ale zatím objevil hlavně vlastní ztracenou botu.',
+  },
+  {
+    name: 'Anička',
+    appearance: 'blue-dress',
+    color: 0x508ed4,
+    description:
+      'Kamarádka zvířat, která už stihla pojmenovat polovinu ostrovních oveček. Věří, že i nejmrzutější divočák se jednou přijde nechat podrbat za uchem.',
+  },
+  {
+    name: 'Justýnka',
+    appearance: 'brown-shorts',
+    color: 0x63b69f,
+    description:
+      'Odvážná průzkumnice, která v kraťasech přebrodí každý potůček. Do mapy si kreslí tajné stezky a vždycky najde cestu zpátky ke svačině.',
+  },
+  {
+    name: 'Mirunka',
+    appearance: 'red-dress',
+    color: 0xd95159,
+    description:
+      'Veselá stavitelka s hlavou plnou nápadů. Její červené šaty jsou vidět už z dálky a každý nový domek prý potřebuje aspoň jedno tajné okénko.',
+  },
+  {
+    name: 'Lída',
+    appearance: 'pink-dress',
+    color: 0xe993bf,
+    description:
+      'Pečlivá sběratelka mušlí a ostrovních pokladů. V růžových šatech hledá nejkrásnější místo pro zahrádku, kde jednou porostou jahody pro celou osadu.',
+  },
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
-export function walkable(world: World, blocked: Set<string>, cell: Cell, size=1.5) {
+export function walkable(world: World, blocked: Set<string>, cell: Cell, size = 1.5) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;
-  return (terrain === 'grass' || terrain === 'sand' || terrain === 'shallows') && (!blocked.has(key(cell)) || fitsUnderTree(world,cell,size));
+  return (
+    (terrain === 'grass' || terrain === 'sand' || terrain === 'shallows') &&
+    (!blocked.has(key(cell)) || fitsUnderTree(world, cell, size))
+  );
 }
 /** Buildable land excludes shallow water: foundations need dry ground. */
 export function buildable(world: World, blocked: Set<string>, cell: Cell) {
@@ -34,7 +123,13 @@ export function buildable(world: World, blocked: Set<string>, cell: Cell) {
   return terrain === 'grass' && !blocked.has(key(cell));
 }
 /** Four neighbours prevent cutting diagonally through trees or across water. */
-export function findPath(world: World, blocked: Set<string>, from: Cell, goal: Cell, size=bodySize(from as Cell & {size?:number;kind?:string})): Cell[] | null {
+export function findPath(
+  world: World,
+  blocked: Set<string>,
+  from: Cell,
+  goal: Cell,
+  size = bodySize(from as Cell & { size?: number; kind?: string }),
+): Cell[] | null {
   if (!walkable(world, blocked, goal, size)) return null;
   // Animals travel between tiles; round their position so the search starts on a real tile.
   const start = { x: Math.round(from.x), y: Math.round(from.y) };
@@ -45,19 +140,34 @@ export function findPath(world: World, blocked: Set<string>, from: Cell, goal: C
     if (key(current) === key(goal)) {
       const path: Cell[] = [];
       let step: Cell = current;
-      while (parents.get(key(step))) { path.push(step); step = parents.get(key(step))!; }
+      while (parents.get(key(step))) {
+        path.push(step);
+        step = parents.get(key(step))!;
+      }
       return path.reverse();
     }
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
       const next = { x: current.x + dx, y: current.y + dy };
-      if (!parents.has(key(next)) && walkable(world, blocked, next, size)) { parents.set(key(next), current); queue.push(next); }
+      if (!parents.has(key(next)) && walkable(world, blocked, next, size)) {
+        parents.set(key(next), current);
+        queue.push(next);
+      }
     }
   }
   return null;
 }
 export function createSettlers(world: World, blocked: Set<string>): Settler[] {
-  const wreck = world.objects.find(object => object.kind === 'wreck') ?? { x: 12, y: 33 };
-  const candidates = world.tiles.filter(tile => walkable(world, blocked, tile)).sort((a, b) => Math.hypot(a.x - wreck.x, a.y - wreck.y) - Math.hypot(b.x - wreck.x, b.y - wreck.y));
+  const wreck = world.objects.find((object) => object.kind === 'wreck') ?? { x: 12, y: 33 };
+  const candidates = world.tiles
+    .filter((tile) => walkable(world, blocked, tile))
+    .sort(
+      (a, b) => Math.hypot(a.x - wreck.x, a.y - wreck.y) - Math.hypot(b.x - wreck.x, b.y - wreck.y),
+    );
   for (const first of candidates) {
     const cells: Cell[] = [];
     for (const cell of candidates) {
@@ -65,38 +175,78 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
       if (cells.length === SETTLER_PROFILES.length) break;
     }
     if (cells.length < SETTLER_PROFILES.length) continue;
-    return SETTLER_PROFILES.map((profile,i)=>{
-      const items=startingEquipment(profile.appearance);
-      const person:Settler={...profile,size:1.5,id:`settler-${i}`,x:cells[i].x,y:cells[i].y,spawn:{x:cells[i].x,y:cells[i].y},
-        inventory:items.filter(item=>item.kind!=='armor'),equipment:items.filter(item=>item.kind==='armor'),path:[],health:0};
-      person.health=actorMaxHealth(person);return person;
+    return SETTLER_PROFILES.map((profile, i) => {
+      const items = startingEquipment(profile.appearance);
+      const person: Settler = {
+        ...profile,
+        size: 1.5,
+        id: `settler-${i}`,
+        x: cells[i].x,
+        y: cells[i].y,
+        spawn: { x: cells[i].x, y: cells[i].y },
+        inventory: items.filter((item) => item.kind !== 'armor'),
+        equipment: items.filter((item) => item.kind === 'armor'),
+        path: [],
+        health: 0,
+      };
+      person.health = actorMaxHealth(person);
+      return person;
     });
   }
   throw new Error('Na ostrově chybí místo pro celou posádku.');
 }
-export function terrainSpeed(world:Pick<World,'tileAt'>|undefined,position:Cell) {
-  const terrain=world?.tileAt(Math.round(position.x),Math.round(position.y))?.terrain;
-  return terrain==='shallows'||terrain==='pond'||terrain==='sea' ? .5 : 1;
+export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position: Cell) {
+  const terrain = world?.tileAt(Math.round(position.x), Math.round(position.y))?.terrain;
+  return terrain === 'shallows' || terrain === 'pond' || terrain === 'sea' ? 0.5 : 1;
 }
-export function advanceSettler(person: Settler, delta: number, world?:Pick<World,'tileAt'>) {
-  if (person.health <= 0) { person.path = []; return; }
+export function advanceSettler(person: Settler, delta: number, world?: Pick<World, 'tileAt'>) {
+  if (person.health <= 0) {
+    person.path = [];
+    return;
+  }
   let remaining = delta;
   while (person.path.length && remaining > 0) {
-    const speed=1.65*terrainSpeed(world,person)*(!isCarrier(person)&&equipped(person,'armor') ? .5 : 1),distance=remaining*speed;
-    const next = person.path[0], dx = next.x - person.x, dy = next.y - person.y;
+    const speed =
+        1.65 *
+        terrainSpeed(world, person) *
+        (!isCarrier(person) && equipped(person, 'armor') ? 0.5 : 1),
+      distance = remaining * speed;
+    const next = person.path[0],
+      dx = next.x - person.x,
+      dy = next.y - person.y;
     const length = Math.hypot(dx, dy);
-    if (distance >= length) { person.x = next.x; person.y = next.y; person.path.shift(); remaining -= length/speed; }
-    else { person.x += dx / length * distance; person.y += dy / length * distance; remaining = 0; }
+    if (distance >= length) {
+      person.x = next.x;
+      person.y = next.y;
+      person.path.shift();
+      remaining -= length / speed;
+    } else {
+      person.x += (dx / length) * distance;
+      person.y += (dy / length) * distance;
+      remaining = 0;
+    }
   }
 }
 
 /** Preserve possessions at the exact death location before returning to the landing site. */
 export function respawnSettler(person: Settler): DeathSite | null {
   if (person.health > 0) return null;
-  const site: DeathSite = { ownerId: person.id, x: person.x, y: person.y, items: [...person.inventory,...(person.equipment??[])].map(item => ({ ...item })) };
-  person.inventory = [];person.equipment=[];person.tower=undefined;person.towerExit=undefined;
-  person.x = person.spawn.x; person.y = person.spawn.y;
-  person.health = actorMaxHealth(person); person.path = [];
-  person.action = 'move'; person.sheltered = undefined; person.workStatus = undefined;
+  const site: DeathSite = {
+    ownerId: person.id,
+    x: person.x,
+    y: person.y,
+    items: [...person.inventory, ...(person.equipment ?? [])].map((item) => ({ ...item })),
+  };
+  person.inventory = [];
+  person.equipment = [];
+  person.tower = undefined;
+  person.towerExit = undefined;
+  person.x = person.spawn.x;
+  person.y = person.spawn.y;
+  person.health = actorMaxHealth(person);
+  person.path = [];
+  person.action = 'move';
+  person.sheltered = undefined;
+  person.workStatus = undefined;
   return site;
 }

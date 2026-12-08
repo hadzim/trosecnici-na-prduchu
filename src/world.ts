@@ -1,48 +1,91 @@
-import { days, JUVENILE } from './game-time';
-import { animalJuvenileAge as juvenileAge } from './game-time';
-import { MINERAL_MAX } from './minerals';
 import { bodySize, trunkHeight } from './body-size';
-
+import { days, JUVENILE, animalJuvenileAge as juvenileAge } from './game-time';
+import { MINERAL_MAX } from './minerals';
 
 export const MAP_SCALE = 2;
 export const MAP_SIZE = 42 * MAP_SCALE;
 export const TILE_W = 80;
 export const TILE_H = 40;
-export const MAP_CENTER_Y = (MAP_SIZE - 1) * TILE_H / 2;
+export const MAP_CENTER_Y = ((MAP_SIZE - 1) * TILE_H) / 2;
 
 /** Maximální počet bobulí na jednom keři. */
 export const BERRY_MAX = 10;
 /** Kolik sekund trvá, než na keři doroste jedna bobule. */
-export const BERRY_GROWTH_SECONDS=days(1);
+export const BERRY_GROWTH_SECONDS = days(1);
 /** Kolik bodů hladu doplní jedna snědená bobule. */
 export const BERRY_HUNGER = 13;
 
 export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
-export type Category = 'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
+export type Category =
+  'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
 export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
-export const ANIMAL_ADULT_AGE=JUVENILE;
-export type Species = 'pine' | 'oak' | 'berries' | 'stone' | 'iron' | 'coal' | 'gold' | 'sheep' | 'boar' | 'deer' | 'hare' | 'horse' | 'donkey' | 'wreck' | PredatorKind;
-export interface Tile { x: number; y: number; terrain: Terrain; variant: number }
-export interface WorldObject { ore?:number; size?:number; trunkHeight?:number; id: string; kind: Species; category: Category; x: number; y: number; variant: number; health?: number; sex?:'male'|'female'; age?:number; motherId?:string; berries?:number }
-export interface World { seed: number; tiles: Tile[]; objects: WorldObject[]; tileAt: (x: number, y: number) => Tile | undefined }
+export const ANIMAL_ADULT_AGE = JUVENILE;
+export type Species =
+  | 'pine'
+  | 'oak'
+  | 'berries'
+  | 'stone'
+  | 'iron'
+  | 'coal'
+  | 'gold'
+  | 'sheep'
+  | 'boar'
+  | 'deer'
+  | 'hare'
+  | 'horse'
+  | 'donkey'
+  | 'wreck'
+  | PredatorKind;
+export interface Tile {
+  x: number;
+  y: number;
+  terrain: Terrain;
+  variant: number;
+}
+export interface WorldObject {
+  ore?: number;
+  size?: number;
+  trunkHeight?: number;
+  id: string;
+  kind: Species;
+  category: Category;
+  x: number;
+  y: number;
+  variant: number;
+  health?: number;
+  sex?: 'male' | 'female';
+  age?: number;
+  motherId?: string;
+  berries?: number;
+}
+export interface World {
+  seed: number;
+  tiles: Tile[];
+  objects: WorldObject[];
+  tileAt: (x: number, y: number) => Tile | undefined;
+}
 
-const ANIMAL_NAMES:Partial<Record<Species,{male:string;female:string;baby:string}>>={
-  deer:{male:'Jelen',female:'Laň',baby:'Kolouch'},
-  sheep:{male:'Beran',female:'Ovečka',baby:'Jehně'},
-  horse:{male:'Hřebec',female:'Klisna',baby:'Hříbě'},
-  donkey:{male:'Osel',female:'Oslice',baby:'Oslátko'},
-  boar:{male:'Divočák',female:'Bachyně',baby:'Sele'},
-  hare:{male:'Zajíc',female:'Zaječice',baby:'Zajíček'},
-  wolf:{male:'Vlk',female:'Vlčice',baby:'Vlče'},
-  bear:{male:'Medvěd',female:'Medvědice',baby:'Medvídě'},
-  tiger:{male:'Tygr',female:'Tygřice',baby:'Tygří mládě'},
-  jaguar:{male:'Jaguár',female:'Samice jaguára',baby:'Mládě jaguára'},
+const ANIMAL_NAMES: Partial<Record<Species, { male: string; female: string; baby: string }>> = {
+  deer: { male: 'Jelen', female: 'Laň', baby: 'Kolouch' },
+  sheep: { male: 'Beran', female: 'Ovečka', baby: 'Jehně' },
+  horse: { male: 'Hřebec', female: 'Klisna', baby: 'Hříbě' },
+  donkey: { male: 'Osel', female: 'Oslice', baby: 'Oslátko' },
+  boar: { male: 'Divočák', female: 'Bachyně', baby: 'Sele' },
+  hare: { male: 'Zajíc', female: 'Zaječice', baby: 'Zajíček' },
+  wolf: { male: 'Vlk', female: 'Vlčice', baby: 'Vlče' },
+  bear: { male: 'Medvěd', female: 'Medvědice', baby: 'Medvídě' },
+  tiger: { male: 'Tygr', female: 'Tygřice', baby: 'Tygří mládě' },
+  jaguar: { male: 'Jaguár', female: 'Samice jaguára', baby: 'Mládě jaguára' },
 };
-export function objectName(object:WorldObject) {
-  const names=ANIMAL_NAMES[object.kind];
-  if(!names)return SPECIES[object.kind].name;
-  const adultAge=juvenileAge(object.kind);
-  return (object.age??adultAge)<adultAge?names.baby:object.sex==='female'?names.female:names.male;
+export function objectName(object: WorldObject) {
+  const names = ANIMAL_NAMES[object.kind];
+  if (!names) return SPECIES[object.kind].name;
+  const adultAge = juvenileAge(object.kind);
+  return (object.age ?? adultAge) < adultAge
+    ? names.baby
+    : object.sex === 'female'
+      ? names.female
+      : names.male;
 }
 
 export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
@@ -54,25 +97,132 @@ export const CATEGORIES: { id: Category; name: string; icon: string }[] = [
   { id: 'predators', name: 'Šelmy', icon: '🐺' },
 ];
 
-export const SPECIES: Record<Species, { name: string; icon: string; description: string; resource: string }> = {
-  horse: { name: 'Kůň', icon: '🐎', description: 'Rychlý obyvatel travnatých plání s dlouhou hřívou. S lanem si získáš jeho důvěru a dovedeš ho do volné ohrady ve stáji.', resource: 'Divoké zvíře · lze ochočit lanem' },
-  donkey: { name: 'Oslík', icon: '🫏', description: 'Vytrvalý šedý ušáček s tmavou hřívou. Rád se pase a odpočívá. Trosečník s lanem ho může ochočit a umístit do stáje.', resource: 'Divoké zvíře · lze ochočit lanem' },
-  wolf: { name: 'Vlk', icon: '🐺', description: 'Šedý lovec s bystrým čenichem. Loví ostrovní zvířata a troufne si i na osamoceného člověka. Dva živí trosečníci do tří políček od sebe ho odradí.', resource: 'Šelma · nebezpečí pro samotáře' },
-  bear: { name: 'Medvěd', icon: '🐻', description: 'Mohutný hnědý chlupáč s pořádnými tlapami. Na lov vyráží pomalu, ale jeho útok bolí nejvíc. Držte trosečníky alespoň ve dvojici do tří políček.', resource: 'Šelma · silný útok' },
-  tiger: { name: 'Tygr', icon: '🐯', description: 'Pruhovaný lovec, který se umí rychle rozběhnout za kořistí. Zvířata před ním utíkají. Na lidi ve skupince dvou a více do tří políček si netroufne.', resource: 'Šelma · rychlý lovec' },
-  jaguar: { name: 'Jaguár', icon: '🐆', description: 'Skvrnitá šelma se tiše plíží lesem. Hledá zvěř i trosečníky, kteří se zatoulali od ostatních. Ve dvojici do tří políček budete v bezpečí.', resource: 'Šelma · tichý lovec' },
-  pine: { name: 'Borovice', icon: '🌲', description: 'Vysoký jehličnan, který se zabydlel na ostrově. Jednou z něj bude dřevo na první domečky.', resource: 'Budoucí surovina · dřevo' },
-  oak: { name: 'Dub', icon: '🌳', description: 'Košatý strom s pořádně pevným kmenem. V jeho stínu si trosečníci rádi odpočinou.', resource: 'Budoucí surovina · dřevo' },
-  berries: { name: 'Bobulový keř', icon: '🫐', description: 'Mezi lístky vykukují červené bobule. Našim dobrodruhům se budou hodit jako první jídlo.', resource: 'Budoucí surovina · jídlo' },
-  stone: { name: 'Kamenný výchoz', icon: '🪨', description: 'Kus pevné skály. Až budou mít osadníci nástroje, získají z něj kámen na stavění.', resource: 'Budoucí surovina · kámen' },
-  iron: { name: 'Železná ruda', icon: '⛏️', description: 'V šedém kameni se lesknou rezavé žilky železa. Řemeslník z něj jednou vyrobí nástroje a zbraně.', resource: 'Vzácný nerost · železo' },
-  coal: { name: 'Uhlí', icon: '⚫', description: 'Tmavé kousky uhlí čekají ve skále. Budou se hodit do výhně v domě řemesel.', resource: 'Vzácný nerost · uhlí' },
-  gold: { name: 'Zlatá žíla', icon: '🪙', description: 'Podívej, zlato! Třpytivé valounky jsou na ostrově opravdu vzácné. Co z nich jednou vyrobíme?', resource: 'Vzácný nerost · zlato' },
-  sheep: { name: 'Ovečka', icon: '🐑', description: 'Chundelatá obyvatelka ostrova. Zatím se jen klidně prochází a hledá tu nejšťavnatější trávu.', resource: 'Obyvatel ostrova · zvíře' },
-  boar: { name: 'Divočák', icon: '🐗', description: 'Malý lesní průzkumník. Čmuchá kolem stromů a rád se schovává v zeleném podrostu.', resource: 'Obyvatel ostrova · zvíře' },
-  deer: { name: 'Jelen', icon: '🦌', description: 'Opatrné lesní zvíře, kterému je nejlépe mezi stromy a na pasekách. Dospělí samci mají větvené paroží, laně a kolouši ho nemají.', resource: 'Obyvatel ostrova · zvíře' },
-  hare: { name: 'Zajíc', icon: '🐇', description: 'Nejplachější obyvatel ostrova. Dlouhýma ušima poslouchá každé zašustění a při prvním náznaku šelmy se rozutíká. Rychle se množí, takže je pro šelmy důležitou kořistí.', resource: 'Obyvatel ostrova · zvíře' },
-  wreck: { name: 'Ztroskotaná loď', icon: '⛵', description: 'Moře vyplavilo loď na písečný břeh. Tady začíná příběh osmi trosečníků a jejich nové osady.', resource: 'Místo příběhu · první přistání' },
+export const SPECIES: Record<
+  Species,
+  { name: string; icon: string; description: string; resource: string }
+> = {
+  horse: {
+    name: 'Kůň',
+    icon: '🐎',
+    description:
+      'Rychlý obyvatel travnatých plání s dlouhou hřívou. S lanem si získáš jeho důvěru a dovedeš ho do volné ohrady ve stáji.',
+    resource: 'Divoké zvíře · lze ochočit lanem',
+  },
+  donkey: {
+    name: 'Oslík',
+    icon: '🫏',
+    description:
+      'Vytrvalý šedý ušáček s tmavou hřívou. Rád se pase a odpočívá. Trosečník s lanem ho může ochočit a umístit do stáje.',
+    resource: 'Divoké zvíře · lze ochočit lanem',
+  },
+  wolf: {
+    name: 'Vlk',
+    icon: '🐺',
+    description:
+      'Šedý lovec s bystrým čenichem. Loví ostrovní zvířata a troufne si i na osamoceného člověka. Dva živí trosečníci do tří políček od sebe ho odradí.',
+    resource: 'Šelma · nebezpečí pro samotáře',
+  },
+  bear: {
+    name: 'Medvěd',
+    icon: '🐻',
+    description:
+      'Mohutný hnědý chlupáč s pořádnými tlapami. Na lov vyráží pomalu, ale jeho útok bolí nejvíc. Držte trosečníky alespoň ve dvojici do tří políček.',
+    resource: 'Šelma · silný útok',
+  },
+  tiger: {
+    name: 'Tygr',
+    icon: '🐯',
+    description:
+      'Pruhovaný lovec, který se umí rychle rozběhnout za kořistí. Zvířata před ním utíkají. Na lidi ve skupince dvou a více do tří políček si netroufne.',
+    resource: 'Šelma · rychlý lovec',
+  },
+  jaguar: {
+    name: 'Jaguár',
+    icon: '🐆',
+    description:
+      'Skvrnitá šelma se tiše plíží lesem. Hledá zvěř i trosečníky, kteří se zatoulali od ostatních. Ve dvojici do tří políček budete v bezpečí.',
+    resource: 'Šelma · tichý lovec',
+  },
+  pine: {
+    name: 'Borovice',
+    icon: '🌲',
+    description:
+      'Vysoký jehličnan, který se zabydlel na ostrově. Jednou z něj bude dřevo na první domečky.',
+    resource: 'Budoucí surovina · dřevo',
+  },
+  oak: {
+    name: 'Dub',
+    icon: '🌳',
+    description: 'Košatý strom s pořádně pevným kmenem. V jeho stínu si trosečníci rádi odpočinou.',
+    resource: 'Budoucí surovina · dřevo',
+  },
+  berries: {
+    name: 'Bobulový keř',
+    icon: '🫐',
+    description:
+      'Mezi lístky vykukují červené bobule. Našim dobrodruhům se budou hodit jako první jídlo.',
+    resource: 'Budoucí surovina · jídlo',
+  },
+  stone: {
+    name: 'Kamenný výchoz',
+    icon: '🪨',
+    description: 'Kus pevné skály. Až budou mít osadníci nástroje, získají z něj kámen na stavění.',
+    resource: 'Budoucí surovina · kámen',
+  },
+  iron: {
+    name: 'Železná ruda',
+    icon: '⛏️',
+    description:
+      'V šedém kameni se lesknou rezavé žilky železa. Řemeslník z něj jednou vyrobí nástroje a zbraně.',
+    resource: 'Vzácný nerost · železo',
+  },
+  coal: {
+    name: 'Uhlí',
+    icon: '⚫',
+    description: 'Tmavé kousky uhlí čekají ve skále. Budou se hodit do výhně v domě řemesel.',
+    resource: 'Vzácný nerost · uhlí',
+  },
+  gold: {
+    name: 'Zlatá žíla',
+    icon: '🪙',
+    description:
+      'Podívej, zlato! Třpytivé valounky jsou na ostrově opravdu vzácné. Co z nich jednou vyrobíme?',
+    resource: 'Vzácný nerost · zlato',
+  },
+  sheep: {
+    name: 'Ovečka',
+    icon: '🐑',
+    description:
+      'Chundelatá obyvatelka ostrova. Zatím se jen klidně prochází a hledá tu nejšťavnatější trávu.',
+    resource: 'Obyvatel ostrova · zvíře',
+  },
+  boar: {
+    name: 'Divočák',
+    icon: '🐗',
+    description: 'Malý lesní průzkumník. Čmuchá kolem stromů a rád se schovává v zeleném podrostu.',
+    resource: 'Obyvatel ostrova · zvíře',
+  },
+  deer: {
+    name: 'Jelen',
+    icon: '🦌',
+    description:
+      'Opatrné lesní zvíře, kterému je nejlépe mezi stromy a na pasekách. Dospělí samci mají větvené paroží, laně a kolouši ho nemají.',
+    resource: 'Obyvatel ostrova · zvíře',
+  },
+  hare: {
+    name: 'Zajíc',
+    icon: '🐇',
+    description:
+      'Nejplachější obyvatel ostrova. Dlouhýma ušima poslouchá každé zašustění a při prvním náznaku šelmy se rozutíká. Rychle se množí, takže je pro šelmy důležitou kořistí.',
+    resource: 'Obyvatel ostrova · zvíře',
+  },
+  wreck: {
+    name: 'Ztroskotaná loď',
+    icon: '⛵',
+    description:
+      'Moře vyplavilo loď na písečný břeh. Tady začíná příběh osmi trosečníků a jejich nové osady.',
+    resource: 'Místo příběhu · první přistání',
+  },
 };
 
 export function randomFrom(seed: number): () => number {
@@ -87,11 +237,14 @@ export function randomFrom(seed: number): () => number {
 }
 
 export function toWorld(x: number, y: number): { x: number; y: number } {
-  return { x: (x - y) * TILE_W / 2, y: (x + y) * TILE_H / 2 - MAP_CENTER_Y };
+  return { x: ((x - y) * TILE_W) / 2, y: ((x + y) * TILE_H) / 2 - MAP_CENTER_Y };
 }
 
 export function toTile(x: number, y: number): { x: number; y: number } {
-  return { x: Math.round(x / TILE_W + (y + MAP_CENTER_Y) / TILE_H), y: Math.round((y + MAP_CENTER_Y) / TILE_H - x / TILE_W) };
+  return {
+    x: Math.round(x / TILE_W + (y + MAP_CENTER_Y) / TILE_H),
+    y: Math.round((y + MAP_CENTER_Y) / TILE_H - x / TILE_W),
+  };
 }
 
 export function generateWorld(seed: number): World {
@@ -99,21 +252,39 @@ export function generateWorld(seed: number): World {
   const phase = random() * Math.PI * 2;
   const tiles: Tile[] = [];
   const objects: WorldObject[] = [];
-  const tileAt = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE ? tiles[y * MAP_SIZE + x] : undefined;
+  const tileAt = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE ? tiles[y * MAP_SIZE + x] : undefined;
   const key = (x: number, y: number) => `${x},${y}`;
-  const neighbours = (x: number, y: number): [number, number][] => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
-  const shuffle = <T>(list: T[]): T[] => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const neighbours = (x: number, y: number): [number, number][] => [
+    [x + 1, y],
+    [x - 1, y],
+    [x, y + 1],
+    [x, y - 1],
+  ];
+  const shuffle = <T>(list: T[]): T[] => {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
 
   // 1. Base terrain: deep sea, sandy coast and grassy interior.
   for (let y = 0; y < MAP_SIZE; y++) {
     for (let x = 0; x < MAP_SIZE; x++) {
-      const nx = (x + .5) / MAP_SCALE - .5, ny = (y + .5) / MAP_SCALE - .5;
+      const nx = (x + 0.5) / MAP_SCALE - 0.5,
+        ny = (y + 0.5) / MAP_SCALE - 0.5;
       const u = (nx - 20.5) / 17.4;
       const v = (ny - 20.5) / 16.4;
       const angle = Math.atan2(v, u);
       const radius = Math.hypot(u, v);
-      const coast = 1 + .065 * Math.sin(3 * angle + phase) + .05 * Math.cos(5 * angle - phase) + .025 * Math.sin(9 * angle + phase);
-      const terrain: Terrain = radius > coast ? 'sea' : radius > coast - .12 ? 'sand' : 'grass';
+      const coast =
+        1 +
+        0.065 * Math.sin(3 * angle + phase) +
+        0.05 * Math.cos(5 * angle - phase) +
+        0.025 * Math.sin(9 * angle + phase);
+      const terrain: Terrain = radius > coast ? 'sea' : radius > coast - 0.12 ? 'sand' : 'grass';
       tiles.push({ x, y, terrain, variant: Math.floor(random() * 4) });
     }
   }
@@ -122,11 +293,12 @@ export function generateWorld(seed: number): World {
   for (const tile of tiles) {
     if (tile.terrain !== 'sea') continue;
     let adjacent = false;
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      if (Math.abs(dx) + Math.abs(dy) > 2) continue;
-      const terrain = tileAt(tile.x + dx, tile.y + dy)?.terrain;
-      if (terrain === 'sand' || terrain === 'grass') adjacent = true;
-    }
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) > 2) continue;
+        const terrain = tileAt(tile.x + dx, tile.y + dy)?.terrain;
+        if (terrain === 'sand' || terrain === 'grass') adjacent = true;
+      }
     if (adjacent) tile.terrain = 'shallows';
   }
 
@@ -143,38 +315,62 @@ export function generateWorld(seed: number): World {
     for (let y = Math.floor(cy - ry) - 2; y <= Math.ceil(cy + ry) + 2 && ok; y++) {
       for (let x = Math.floor(cx - rx) - 2; x <= Math.ceil(cx + rx) + 2 && ok; x++) {
         const t = tileAt(x, y);
-        if (!t || t.terrain !== 'grass') { ok = false; break; }
+        if (!t || t.terrain !== 'grass') {
+          ok = false;
+          break;
+        }
       }
     }
     if (!ok) continue;
-    if (ponds.some(p => Math.hypot(p.x - cx, p.y - cy) < p.rx + p.ry + rx + ry + 4)) continue;
+    if (ponds.some((p) => Math.hypot(p.x - cx, p.y - cy) < p.rx + p.ry + rx + ry + 4)) continue;
     ponds.push({ x: cx, y: cy, rx, ry });
   }
-  for (const pond of ponds) for (const tile of tiles) {
-    if ((tile.x - pond.x) ** 2 / pond.rx ** 2 + (tile.y - pond.y) ** 2 / pond.ry ** 2 < 1) tile.terrain = 'pond';
-  }
+  for (const pond of ponds)
+    for (const tile of tiles) {
+      if ((tile.x - pond.x) ** 2 / pond.rx ** 2 + (tile.y - pond.y) ** 2 / pond.ry ** 2 < 1)
+        tile.terrain = 'pond';
+    }
 
   // 4. Pond shallows: dry land bordering a lake becomes shallow water.
   for (const tile of tiles) {
     if (tile.terrain !== 'grass' && tile.terrain !== 'sand') continue;
-    if (neighbours(tile.x, tile.y).some(([x, y]) => tileAt(x, y)?.terrain === 'pond')) tile.terrain = 'shallows';
+    if (neighbours(tile.x, tile.y).some(([x, y]) => tileAt(x, y)?.terrain === 'pond'))
+      tile.terrain = 'shallows';
   }
 
   // 5. Streams: continuous shallow-water paths linking lakes to the sea or to each other.
-  const inPond = (pond: { x: number; y: number; rx: number; ry: number }, x: number, y: number) => (x - pond.x) ** 2 / pond.rx ** 2 + (y - pond.y) ** 2 / pond.ry ** 2 < 1;
-  const passable = (x: number, y: number) => { const t = tileAt(x, y)?.terrain; return t === 'grass' || t === 'sand' || t === 'shallows'; };
-  const carve = (fromX: number, fromY: number, goal: (x: number, y: number) => boolean): boolean => {
+  const inPond = (pond: { x: number; y: number; rx: number; ry: number }, x: number, y: number) =>
+    (x - pond.x) ** 2 / pond.rx ** 2 + (y - pond.y) ** 2 / pond.ry ** 2 < 1;
+  const passable = (x: number, y: number) => {
+    const t = tileAt(x, y)?.terrain;
+    return t === 'grass' || t === 'sand' || t === 'shallows';
+  };
+  const carve = (
+    fromX: number,
+    fromY: number,
+    goal: (x: number, y: number) => boolean,
+  ): boolean => {
     const queue: [number, number][] = [[fromX, fromY]];
     const parents = new Map<string, [number, number] | null>([[key(fromX, fromY), null]]);
-    const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const dirs: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
     const start = Math.floor(random() * 4);
     let reached: [number, number] | null = null;
     for (let i = 0; i < queue.length; i++) {
       const [cx, cy] = queue[i];
-      if (goal(cx, cy)) { reached = [cx, cy]; break; }
+      if (goal(cx, cy)) {
+        reached = [cx, cy];
+        break;
+      }
       for (let k = 0; k < 4; k++) {
         const [dx, dy] = dirs[(start + k) % 4];
-        const nx = cx + dx, ny = cy + dy, nk = key(nx, ny);
+        const nx = cx + dx,
+          ny = cy + dy,
+          nk = key(nx, ny);
         if (parents.has(nk) || !passable(nx, ny)) continue;
         parents.set(nk, [cx, cy]);
         queue.push([nx, ny]);
@@ -182,27 +378,48 @@ export function generateWorld(seed: number): World {
     }
     if (!reached) return false;
     let step: [number, number] | null = reached;
-    while (step) { tiles[step[1] * MAP_SIZE + step[0]].terrain = 'shallows'; step = parents.get(key(step[0], step[1])) ?? null; }
+    while (step) {
+      tiles[step[1] * MAP_SIZE + step[0]].terrain = 'shallows';
+      step = parents.get(key(step[0], step[1])) ?? null;
+    }
     return true;
   };
-  const seaShallows = (x: number, y: number) => tileAt(x, y)?.terrain === 'shallows' && neighbours(x, y).some(([nx, ny]) => tileAt(nx, ny)?.terrain === 'sea');
-  const pondEdge = (pond: { x: number; y: number; rx: number; ry: number }, toward: { x: number; y: number }): [number, number] | null => {
-    let best: [number, number] | null = null, bestD = Infinity;
+  const seaShallows = (x: number, y: number) =>
+    tileAt(x, y)?.terrain === 'shallows' &&
+    neighbours(x, y).some(([nx, ny]) => tileAt(nx, ny)?.terrain === 'sea');
+  const pondEdge = (
+    pond: { x: number; y: number; rx: number; ry: number },
+    toward: { x: number; y: number },
+  ): [number, number] | null => {
+    let best: [number, number] | null = null,
+      bestD = Infinity;
     for (const tile of tiles) {
       if (tile.terrain !== 'shallows') continue;
-      if (!neighbours(tile.x, tile.y).some(([x, y]) => tileAt(x, y)?.terrain === 'pond' && inPond(pond, x, y))) continue;
+      if (
+        !neighbours(tile.x, tile.y).some(
+          ([x, y]) => tileAt(x, y)?.terrain === 'pond' && inPond(pond, x, y),
+        )
+      )
+        continue;
       const d = (tile.x - toward.x) ** 2 + (tile.y - toward.y) ** 2;
-      if (d < bestD) { bestD = d; best = [tile.x, tile.y]; }
+      if (d < bestD) {
+        bestD = d;
+        best = [tile.x, tile.y];
+      }
     }
     return best;
   };
   if (ponds.length) {
     // The first lake drains toward the sea; the rest link back to an earlier lake.
-    let coast: { x: number; y: number } | null = null, coastD = Infinity;
+    let coast: { x: number; y: number } | null = null,
+      coastD = Infinity;
     for (const tile of tiles) {
       if (!seaShallows(tile.x, tile.y)) continue;
       const d = (tile.x - ponds[0].x) ** 2 + (tile.y - ponds[0].y) ** 2;
-      if (d < coastD) { coastD = d; coast = { x: tile.x, y: tile.y }; }
+      if (d < coastD) {
+        coastD = d;
+        coast = { x: tile.x, y: tile.y };
+      }
     }
     for (let i = 0; i < ponds.length; i++) {
       if (i === 0) {
@@ -210,63 +427,108 @@ export function generateWorld(seed: number): World {
         if (start) carve(start[0], start[1], (x, y) => seaShallows(x, y));
       } else {
         const start = pondEdge(ponds[i], ponds[0]);
-        if (start) carve(start[0], start[1], (x, y) => neighbours(x, y).some(([nx, ny]) => tileAt(nx, ny)?.terrain === 'pond' && inPond(ponds[0], nx, ny)));
+        if (start)
+          carve(start[0], start[1], (x, y) =>
+            neighbours(x, y).some(
+              ([nx, ny]) => tileAt(nx, ny)?.terrain === 'pond' && inPond(ponds[0], nx, ny),
+            ),
+          );
       }
     }
   }
 
   const occupied = new Set<string>();
   const add = (tile: Tile, kind: Species, category: Category) => {
-    const object:WorldObject={id:`${kind}-${tile.x}-${tile.y}`,kind,category,x:tile.x,y:tile.y,variant:Math.floor(random()*3)};
-    if(category==='animals'||category==='predators'){object.sex=objects.filter(o=>o.kind===kind).length%2?'female':'male';object.age=juvenileAge(kind);}
-    if(category==='berries'){object.berries=3+Math.floor(random()*(BERRY_MAX-2));}
-    if(category==='trees')object.trunkHeight=trunkHeight(object);
-    if(category==='animals'||category==='predators')object.size=bodySize(object);
-    if(category==='minerals')object.ore=MINERAL_MAX;
-    objects.push(object);occupied.add(`${tile.x},${tile.y}`);return object;
+    const object: WorldObject = {
+      id: `${kind}-${tile.x}-${tile.y}`,
+      kind,
+      category,
+      x: tile.x,
+      y: tile.y,
+      variant: Math.floor(random() * 3),
+    };
+    if (category === 'animals' || category === 'predators') {
+      object.sex = objects.filter((o) => o.kind === kind).length % 2 ? 'female' : 'male';
+      object.age = juvenileAge(kind);
+    }
+    if (category === 'berries') {
+      object.berries = 3 + Math.floor(random() * (BERRY_MAX - 2));
+    }
+    if (category === 'trees') object.trunkHeight = trunkHeight(object);
+    if (category === 'animals' || category === 'predators') object.size = bodySize(object);
+    if (category === 'minerals') object.ore = MINERAL_MAX;
+    objects.push(object);
+    occupied.add(`${tile.x},${tile.y}`);
+    return object;
   };
-  const grasses = tiles.filter(tile => tile.terrain === 'grass');
+  const grasses = tiles.filter((tile) => tile.terrain === 'grass');
 
   // 6. Vegetation: trees and rocks cluster near neighbours of the same kind,
   //    while a low base chance still leaves the odd isolated specimen.
   const nearCount = (x: number, y: number, placed: Set<string>, radius: number) => {
     let n = 0;
-    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
-      if (!dx && !dy) continue;
-      if (placed.has(key(x + dx, y + dy))) n++;
-    }
+    for (let dy = -radius; dy <= radius; dy++)
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (!dx && !dy) continue;
+        if (placed.has(key(x + dx, y + dy))) n++;
+      }
     return n;
   };
   const trees = new Set<string>();
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() < .05 + nearCount(tile.x, tile.y, trees, 2) * .10) {
-      add(tile, random() < .6 ? 'pine' : 'oak', 'trees');
+    if (random() < 0.05 + nearCount(tile.x, tile.y, trees, 2) * 0.1) {
+      add(tile, random() < 0.6 ? 'pine' : 'oak', 'trees');
       trees.add(key(tile.x, tile.y));
     }
   }
   const rocks = new Set<string>();
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() < .025 + nearCount(tile.x, tile.y, rocks, 2) * .08) {
-      const stone = random() < .68;
-      add(tile, stone ? 'stone' : (['iron', 'coal', 'gold'] as const)[Math.floor(random() * 3)], stone ? 'rocks' : 'minerals');
+    if (random() < 0.025 + nearCount(tile.x, tile.y, rocks, 2) * 0.08) {
+      const stone = random() < 0.68;
+      add(
+        tile,
+        stone ? 'stone' : (['iron', 'coal', 'gold'] as const)[Math.floor(random() * 3)],
+        stone ? 'rocks' : 'minerals',
+      );
       rocks.add(key(tile.x, tile.y));
     }
   }
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() < .04) add(tile, 'berries', 'berries');
+    if (random() < 0.04) add(tile, 'berries', 'berries');
   }
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() > .975) add(tile, (['sheep', 'boar', 'deer', 'hare', 'hare', 'horse', 'donkey'] as const)[Math.floor(random() * 7)], 'animals');
+    if (random() > 0.975)
+      add(
+        tile,
+        (['sheep', 'boar', 'deer', 'hare', 'hare', 'horse', 'donkey'] as const)[
+          Math.floor(random() * 7)
+        ],
+        'animals',
+      );
   }
 
   // Every map contains all resources and animals, including unlucky random seeds.
-  const required: [Species, Category, number][] = [['pine', 'trees', 5], ['oak', 'trees', 5], ['berries', 'berries', 8], ['stone', 'rocks', 8], ['iron', 'minerals', 3], ['coal', 'minerals', 3], ['gold', 'minerals', 2], ['sheep', 'animals', 4], ['boar', 'animals', 3], ['deer', 'animals', 3], ['hare', 'animals', 6], ['horse', 'animals', 4], ['donkey', 'animals', 4]];
+  const required: [Species, Category, number][] = [
+    ['pine', 'trees', 5],
+    ['oak', 'trees', 5],
+    ['berries', 'berries', 8],
+    ['stone', 'rocks', 8],
+    ['iron', 'minerals', 3],
+    ['coal', 'minerals', 3],
+    ['gold', 'minerals', 2],
+    ['sheep', 'animals', 4],
+    ['boar', 'animals', 3],
+    ['deer', 'animals', 3],
+    ['hare', 'animals', 6],
+    ['horse', 'animals', 4],
+    ['donkey', 'animals', 4],
+  ];
   for (const [kind, category, minimum] of required) {
-    let count = objects.filter(object => object.kind === kind).length;
+    let count = objects.filter((object) => object.kind === kind).length;
     for (let attempt = 0; count < minimum && attempt < grasses.length * 2; attempt++) {
       const tile = grasses[Math.floor(random() * grasses.length)];
       if (occupied.has(`${tile.x},${tile.y}`)) continue;
@@ -274,14 +536,40 @@ export function generateWorld(seed: number): World {
       count++;
     }
   }
-  const beach = tiles.filter(tile => tile.terrain === 'sand' && tile.y > 26 * MAP_SCALE && tile.x < 21 * MAP_SCALE).sort((a, b) => (a.x - 12 * MAP_SCALE) ** 2 + (a.y - 33 * MAP_SCALE) ** 2 - ((b.x - 12 * MAP_SCALE) ** 2 + (b.y - 33 * MAP_SCALE) ** 2))[0];
+  const beach = tiles
+    .filter((tile) => tile.terrain === 'sand' && tile.y > 26 * MAP_SCALE && tile.x < 21 * MAP_SCALE)
+    .sort(
+      (a, b) =>
+        (a.x - 12 * MAP_SCALE) ** 2 +
+        (a.y - 33 * MAP_SCALE) ** 2 -
+        ((b.x - 12 * MAP_SCALE) ** 2 + (b.y - 33 * MAP_SCALE) ** 2),
+    )[0];
   if (beach) add(beach, 'wreck', 'landmarks');
   // Each predator species starts with a male and female on neighbouring free land.
   for (const kind of ['wolf', 'bear', 'tiger', 'jaguar'] as const) {
-    const free=(tile:Tile|undefined)=>tile?.terrain==='grass'&&!occupied.has(`${tile.x},${tile.y}`)&&(!beach||Math.hypot(tile.x-beach.x,tile.y-beach.y)>=14);
-    const pairs=grasses.filter(free).map(tile=>({tile,mate:[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy])=>tileAt(tile.x+dx,tile.y+dy)).find(free)})).filter(pair=>pair.mate);
-    const pair=pairs[Math.floor(random()*pairs.length)];
-    if(pair)for(const tile of [pair.tile,pair.mate!]){add(tile,kind,'predators');}
+    const free = (tile: Tile | undefined) =>
+      tile?.terrain === 'grass' &&
+      !occupied.has(`${tile.x},${tile.y}`) &&
+      (!beach || Math.hypot(tile.x - beach.x, tile.y - beach.y) >= 14);
+    const pairs = grasses
+      .filter(free)
+      .map((tile) => ({
+        tile,
+        mate: [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+        ]
+          .map(([dx, dy]) => tileAt(tile.x + dx, tile.y + dy))
+          .find(free),
+      }))
+      .filter((pair) => pair.mate);
+    const pair = pairs[Math.floor(random() * pairs.length)];
+    if (pair)
+      for (const tile of [pair.tile, pair.mate!]) {
+        add(tile, kind, 'predators');
+      }
   }
   return { seed, tiles, objects, tileAt };
 }

@@ -19,10 +19,15 @@ async function clickWreck(page: Page) {
     const sprite = scene.sprites.get(object.id);
     const camera = scene.cameras.main;
     const rect = scene.game.canvas.getBoundingClientRect();
-    for(let dy=35;dy<135;dy+=3)for(let dx=-45;dx<=45;dx+=3) {
-      const x=camera.width/2+(sprite.x+dx-camera.scrollX-camera.width/2)*camera.zoom,y=camera.height/2+(sprite.y-dy-camera.scrollY-camera.height/2)*camera.zoom;
-      if(scene.pickObject(x,y)?.id===object.id&&!scene.pickPerson(x,y))return{x:rect.x+x,y:rect.y+y};
-    }
+    for (let dy = 35; dy < 135; dy += 3)
+      for (let dx = -45; dx <= 45; dx += 3) {
+        const x =
+            camera.width / 2 + (sprite.x + dx - camera.scrollX - camera.width / 2) * camera.zoom,
+          y =
+            camera.height / 2 + (sprite.y - dy - camera.scrollY - camera.height / 2) * camera.zoom;
+        if (scene.pickObject(x, y)?.id === object.id && !scene.pickPerson(x, y))
+          return { x: rect.x + x, y: rect.y + y };
+      }
     throw Error('No exposed wreck pixel');
   });
   await page.mouse.click(point.x, point.y);
@@ -33,9 +38,12 @@ async function clickWreck(page: Page) {
 test('mapa se načte bez chyb a funguje i bez externích služeb', async ({ page }) => {
   const errors: string[] = [];
   const external: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/*', route => {
-    if (!route.request().url().startsWith('http://localhost:5173')) { external.push(route.request().url()); return route.abort(); }
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    if (!route.request().url().startsWith('http://localhost:5173')) {
+      external.push(route.request().url());
+      return route.abort();
+    }
     return route.continue();
   });
   await openMap(page);
@@ -67,9 +75,9 @@ test('tažení, kolečko, klávesnice a přehledová mapka ovládají kameru', a
   expect(await camera(page)).toEqual(initial);
   await expect(page.locator('.empty-inspector')).toBeVisible();
   await page.mouse.move(box.x + 350, box.y + 350);
-  await page.mouse.down({button:'right'});
+  await page.mouse.down({ button: 'right' });
   await page.mouse.move(box.x + 450, box.y + 400, { steps: 8 });
-  await page.mouse.up({button:'right'});
+  await page.mouse.up({ button: 'right' });
   const panned = await camera(page);
   expect(panned.x).toBeLessThan(initial.x - 50);
   expect(panned.y).toBeLessThan(initial.y - 30);
@@ -94,7 +102,9 @@ test('tažení, kolečko, klávesnice a přehledová mapka ovládají kameru', a
 
 test('nový ostrov má vlastní adresu a Zpět vrátí původní mapu', async ({ page }) => {
   await openMap(page);
-  const original = await page.evaluate(() => (window as any).prduch.world.objects.map((object: any) => object.id));
+  const original = await page.evaluate(() =>
+    (window as any).prduch.world.objects.map((object: any) => object.id),
+  );
   await page.locator('#map-info-button').click();
   await page.locator('#new-island').click();
   await expect(page.locator('#seed-label')).not.toHaveText('#2406');
@@ -104,17 +114,33 @@ test('nový ostrov má vlastní adresu a Zpět vrátí původní mapu', async ({
   await expect(page.locator('#seed-label')).toHaveText(newLabel!);
   await page.goBack();
   await expect(page.locator('#seed-label')).toHaveText('#2406');
-  expect(await page.evaluate(() => (window as any).prduch.world.objects.map((object: any) => object.id))).toEqual(original);
+  expect(
+    await page.evaluate(() => (window as any).prduch.world.objects.map((object: any) => object.id)),
+  ).toEqual(original);
 });
 
 test('pauza zastaví zvířata i moře a nápověda se dá zavřít', async ({ page }) => {
   await openMap(page);
   await page.locator('#toggle-motion').click();
-  const state = await page.evaluate(() => JSON.stringify({ objects: (window as any).prduch.world.objects, time: (window as any).prduch.simulationTime }));
+  const state = await page.evaluate(() =>
+    JSON.stringify({
+      objects: (window as any).prduch.world.objects,
+      time: (window as any).prduch.simulationTime,
+    }),
+  );
   await page.waitForTimeout(350);
-  expect(await page.evaluate(() => JSON.stringify({ objects: (window as any).prduch.world.objects, time: (window as any).prduch.simulationTime }))).toEqual(state);
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify({
+        objects: (window as any).prduch.world.objects,
+        time: (window as any).prduch.simulationTime,
+      }),
+    ),
+  ).toEqual(state);
   await page.locator('#toggle-motion').click();
-  await expect.poll(async () => page.evaluate(() => (window as any).prduch.simulationTime)).toBeGreaterThan(JSON.parse(state).time);
+  await expect
+    .poll(async () => page.evaluate(() => (window as any).prduch.simulationTime))
+    .toBeGreaterThan(JSON.parse(state).time);
   await page.locator('#help-button').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -128,15 +154,39 @@ test('každá mapa má všechny suroviny a zvířata na souši', async ({ page }
     const problems: string[] = [];
     for (const seed of [1, 2, 7, 42, 2406, 12345, 654321, 999999]) {
       const world = generateWorld(seed);
-      for (const kind of ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'sheep', 'boar', 'deer', 'hare', 'wreck', 'wolf', 'bear', 'tiger', 'jaguar']) {
-        if (!world.objects.some((object: any) => object.kind === kind)) problems.push(`${seed}: chybí ${kind}`);
+      for (const kind of [
+        'pine',
+        'oak',
+        'berries',
+        'stone',
+        'iron',
+        'coal',
+        'gold',
+        'sheep',
+        'boar',
+        'deer',
+        'hare',
+        'wreck',
+        'wolf',
+        'bear',
+        'tiger',
+        'jaguar',
+      ]) {
+        if (!world.objects.some((object: any) => object.kind === kind))
+          problems.push(`${seed}: chybí ${kind}`);
       }
       for (const object of world.objects) {
         const terrain = world.tileAt(object.x, object.y)?.terrain;
-        if (object.kind === 'wreck' ? terrain !== 'sand' : terrain !== 'grass') problems.push(`${seed}: objekt ve vodě`);
+        if (object.kind === 'wreck' ? terrain !== 'sand' : terrain !== 'grass')
+          problems.push(`${seed}: objekt ve vodě`);
       }
-      if (new Set(world.objects.map((object: any) => `${object.x},${object.y}`)).size !== world.objects.length) problems.push(`${seed}: překryté objekty`);
-      if (JSON.stringify(world.tiles) !== JSON.stringify(generateWorld(seed).tiles)) problems.push(`${seed}: nestálý terén`);
+      if (
+        new Set(world.objects.map((object: any) => `${object.x},${object.y}`)).size !==
+        world.objects.length
+      )
+        problems.push(`${seed}: překryté objekty`);
+      if (JSON.stringify(world.tiles) !== JSON.stringify(generateWorld(seed).tiles))
+        problems.push(`${seed}: nestálý terén`);
     }
     return problems;
   });
@@ -144,7 +194,11 @@ test('každá mapa má všechny suroviny a zvířata na souši', async ({ page }
 });
 
 test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
   const page = await context.newPage();
   await openMap(page);
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
@@ -156,28 +210,67 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
   await expect(page.locator('#sidebar')).not.toBeInViewport();
   const cdp = await context.newCDPSession(page);
   const initial = await camera(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 400 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 160, y: 440 }] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 120, y: 400 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: 160, y: 440 }],
+  });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   expect(await camera(page)).toEqual(initial);
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   // Translating two contacts pans, while their unchanged distance preserves zoom.
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 110, y: 450, id: 1 }, { x: 210, y: 450, id: 2 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 480, id: 1 }, { x: 210, y: 450, id: 2 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 480, id: 1 }, { x: 270, y: 480, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: 110, y: 450, id: 1 },
+      { x: 210, y: 450, id: 2 },
+    ],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: 170, y: 480, id: 1 },
+      { x: 210, y: 450, id: 2 },
+    ],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: 170, y: 480, id: 1 },
+      { x: 270, y: 480, id: 2 },
+    ],
+  });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const panned=await camera(page);
-  expect(panned.x).toBeLessThan(initial.x);expect(panned.y).toBeLessThan(initial.y);
-  expect(panned.zoom).toBeCloseTo(initial.zoom,4);
+  const panned = await camera(page);
+  expect(panned.x).toBeLessThan(initial.x);
+  expect(panned.y).toBeLessThan(initial.y);
+  expect(panned.zoom).toBeCloseTo(initial.zoom, 4);
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 450, id: 1 }, { x: 230, y: 450, id: 2 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90, y: 450, id: 1 }, { x: 270, y: 450, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: 130, y: 450, id: 1 },
+      { x: 230, y: 450, id: 2 },
+    ],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: 90, y: 450, id: 1 },
+      { x: 270, y: 450, id: 2 },
+    ],
+  });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(initial.zoom * 1.4);
   await page.locator('#fit-map').tap();
   await clickWreck(page);
   await expect(page.locator('#sidebar')).toHaveClass(/open/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   await context.close();
 });
 
@@ -195,21 +288,54 @@ test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo',
       const path = findPath(scene.world, scene.blocked, person, tile);
       const c = scene.cameras.main;
       const sx = c.width / 2 + ((tile.x - tile.y) * 40 - c.scrollX - c.width / 2) * c.zoom;
-      const sy = c.height / 2 + ((tile.x + tile.y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom;
-      return path !== null && path.length >= 1 && path.length <= 6 && !scene.people.some((p: any) => p.x === tile.x && p.y === tile.y) && !scene.wildlife.agents.some((a: any) => Math.round(a.object.x) === tile.x && Math.round(a.object.y) === tile.y) && !scene.pickPerson(sx, sy) && !scene.pickObject(sx, sy);
+      const sy =
+        c.height / 2 +
+        ((tile.x + tile.y) * 20 -
+          (Math.sqrt(scene.world.tiles.length) - 1) * 20 -
+          c.scrollY -
+          c.height / 2) *
+          c.zoom;
+      return (
+        path !== null &&
+        path.length >= 1 &&
+        path.length <= 6 &&
+        !scene.people.some((p: any) => p.x === tile.x && p.y === tile.y) &&
+        !scene.wildlife.agents.some(
+          (a: any) => Math.round(a.object.x) === tile.x && Math.round(a.object.y) === tile.y,
+        ) &&
+        !scene.pickPerson(sx, sy) &&
+        !scene.pickObject(sx, sy)
+      );
     });
     return { x: cell.x, y: cell.y };
   });
   // Wait for the focused camera matrix before clicking the actual canvas.
   await page.waitForTimeout(100);
   const point = await page.evaluate(({ x, y }) => {
-    const scene = (window as any).prduch, c = scene.cameras.main;
+    const scene = (window as any).prduch,
+      c = scene.cameras.main;
     const rect = scene.game.canvas.getBoundingClientRect();
-    return { x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom, y: rect.y + c.height / 2 + ((x + y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) * c.zoom };
+    return {
+      x: rect.x + c.width / 2 + ((x - y) * 40 - c.scrollX - c.width / 2) * c.zoom,
+      y:
+        rect.y +
+        c.height / 2 +
+        ((x + y) * 20 - (Math.sqrt(scene.world.tiles.length) - 1) * 20 - c.scrollY - c.height / 2) *
+          c.zoom,
+    };
   }, target);
   await page.mouse.click(point.x, point.y, { button: 'right' });
-  await expect.poll(async () => page.evaluate(() => (window as any).prduch.people[0].path.length), { timeout: 45000 }).toBe(0);
-  expect(await page.evaluate(() => ({ x: (window as any).prduch.people[0].x, y: (window as any).prduch.people[0].y }))).toEqual(target);
+  await expect
+    .poll(async () => page.evaluate(() => (window as any).prduch.people[0].path.length), {
+      timeout: 45000,
+    })
+    .toBe(0);
+  expect(
+    await page.evaluate(() => ({
+      x: (window as any).prduch.people[0].x,
+      y: (window as any).prduch.people[0].y,
+    })),
+  ).toEqual(target);
   // Rejected destinations keep the person on dry land.
   expect(await page.evaluate(() => (window as any).prduch.movePerson(0, 0))).toBe(false);
   await expect(page.locator('#toast')).toContainText('Tudy to nejde');
@@ -221,36 +347,57 @@ test('cesty obcházejí překážky a změna rozkazu uprostřed kroku neřeže r
   await openMap(page);
   const issues = await page.evaluate(async () => {
     const { generateWorld } = await import('/src/world.ts' as string);
-    const { createSettlers, findPath, walkable, advanceSettler } = await import('/src/settlers.ts' as string);
+    const { createSettlers, findPath, walkable, advanceSettler } = await import(
+      '/src/settlers.ts' as string
+    );
     const errors: string[] = [];
     for (const seed of [1, 42, 2406, 999999]) {
       const world = generateWorld(seed);
-      const blocked = new Set<string>(world.objects.filter((o: any) => o.category !== 'animals' && o.category !== 'predators').map((o: any) => `${o.x},${o.y}`));
+      const blocked = new Set<string>(
+        world.objects
+          .filter((o: any) => o.category !== 'animals' && o.category !== 'predators')
+          .map((o: any) => `${o.x},${o.y}`),
+      );
       const people = createSettlers(world, blocked);
-      if (people.length !== 8 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 8) errors.push('spawn');
+      if (people.length !== 8 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 8)
+        errors.push('spawn');
       for (const person of people) {
-        const goal = world.tiles.find((t: any) => (findPath(world, blocked, person, t)?.length ?? 0) > 12);
+        const goal = world.tiles.find(
+          (t: any) => (findPath(world, blocked, person, t)?.length ?? 0) > 12,
+        );
         const route = findPath(world, blocked, person, goal)!;
         let previous = person;
         for (const cell of route) {
-          if (!walkable(world, blocked, cell) || Math.abs(previous.x - cell.x) + Math.abs(previous.y - cell.y) !== 1) errors.push('nebezpečný krok');
+          if (
+            !walkable(world, blocked, cell) ||
+            Math.abs(previous.x - cell.x) + Math.abs(previous.y - cell.y) !== 1
+          )
+            errors.push('nebezpečný krok');
           previous = cell;
         }
         person.path = route;
-        for (let i = 0; person.path.length && i < 10000; i++) advanceSettler(person, .05);
+        for (let i = 0; person.path.length && i < 10000; i++) advanceSettler(person, 0.05);
         if (person.x !== goal.x || person.y !== goal.y) errors.push('nedošel do cíle');
       }
     }
     const scene = (window as any).prduch;
     scene.selectPerson('settler-0');
     const person = scene.people[0];
-    const goal = scene.world.tiles.find((t: any) => (findPath(scene.world, scene.blocked, person, t)?.length ?? 0) > 4);
+    const goal = scene.world.tiles.find(
+      (t: any) => (findPath(scene.world, scene.blocked, person, t)?.length ?? 0) > 4,
+    );
     scene.movePerson(goal.x, goal.y);
-    advanceSettler(person, .1);
+    advanceSettler(person, 0.1);
     const next = person.path[0];
     const position = { x: person.x, y: person.y };
     scene.movePerson(goal.x, goal.y);
-    if (person.path[0].x !== next.x || person.path[0].y !== next.y || person.x !== position.x || person.y !== position.y) errors.push('změna cesty přes roh');
+    if (
+      person.path[0].x !== next.x ||
+      person.path[0].y !== next.y ||
+      person.x !== position.x ||
+      person.y !== position.y
+    )
+      errors.push('změna cesty přes roh');
     scene.stopPerson();
     if (person.path.length !== 1) errors.push('zastavení uprostřed kroku');
     return errors;

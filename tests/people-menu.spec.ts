@@ -7,14 +7,25 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => (window as any).prduch.setMotion(true));
 });
 
-test('přehled ukazuje všechny postavy a průběžně aktualizuje zdraví a činnost', async ({ page }) => {
+test('přehled ukazuje všechny postavy a průběžně aktualizuje zdraví a činnost', async ({
+  page,
+}) => {
   await page.locator('#sidebar-map-button').click();
   await page.locator('#people-menu-button').click();
   await expect(page.locator('#map-detail')).toHaveCount(0);
   await expect(page.locator('#people-menu-button svg')).toHaveCount(1);
   const rows = page.locator('[data-select-person]');
   await expect(rows).toHaveCount(8);
-  await expect(rows.locator('strong')).toHaveText(['Jáchym', 'Kryštof', 'Éďa', 'Štěpa', 'Anička', 'Justýnka', 'Mirunka', 'Lída']);
+  await expect(rows.locator('strong')).toHaveText([
+    'Jáchym',
+    'Kryštof',
+    'Éďa',
+    'Štěpa',
+    'Anička',
+    'Justýnka',
+    'Mirunka',
+    'Lída',
+  ]);
   await expect(rows.first().locator('.people-health')).toHaveText('100 / 100');
   await expect(rows.first().locator('.people-activity')).not.toBeEmpty();
   await rows.first().focus();
@@ -29,7 +40,9 @@ test('přehled ukazuje všechny postavy a průběžně aktualizuje zdraví a či
   await expect(rows.first().locator('.people-activity')).toHaveText('Nese dřevo do skladu');
   await expect(rows.first()).toHaveAttribute('data-health', 'low');
   await expect(rows.first()).toBeFocused();
-  expect(await page.locator('#sidebar').evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  expect(await page.locator('#sidebar').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(
+    true,
+  );
   await page.screenshot({ path: '.preview/prehled-postav.png' });
   await page.locator('#build-menu-button').click();
   await expect(page.locator('#people-menu')).toHaveCount(0);
@@ -57,7 +70,9 @@ for (const height of [667, 844]) {
     await page.locator('#people-menu-button').click();
     await expect(page.locator('#sidebar')).toHaveClass(/open/);
     await expect(page.locator('[data-select-person]')).toHaveCount(8);
-    expect(await page.locator('#sidebar').evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    expect(
+      await page.locator('#sidebar').evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
     await expect(page.locator('[data-select-person="settler-7"]')).toBeInViewport();
     await page.locator('[data-select-person="settler-7"]').click();
     await expect(page.locator('#person-detail h3')).toHaveText('Lída');
