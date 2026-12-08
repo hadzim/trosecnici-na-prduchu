@@ -52,7 +52,8 @@ test('strážní věž stojí dvě dřeva a dva kameny a staví se dělníkem', 
     const unfunded = b.progress;
     s.settlement.storages[0].items.wood = 2;
     s.settlement.storages[0].items.stone = 2;
-    for (let i = 0; i < 600; i++) {
+    // Include physical tool pickup and four material trips before the three-day build.
+    for (let i = 0; i < 2400 && b.progress < 1; i++) {
       s.settlement.update(0.1);
       advanceSettler(s.people[0], 0.1);
     }

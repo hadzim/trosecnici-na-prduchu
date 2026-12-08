@@ -43,7 +43,7 @@ for (const kind of ['iron', 'coal', 'gold'])
         [
           ...drops.flatMap((d) => d.items),
           ...p.inventory,
-          ...sim.storages.flatMap((s) =>
+          ...sim.storages.flatMap((s: { items: Record<string, number> }) =>
             Object.entries(s.items).map(([kind, quantity]) => ({ kind, quantity })),
           ),
         ]

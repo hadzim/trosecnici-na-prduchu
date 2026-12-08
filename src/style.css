@@ -361,7 +361,7 @@ button.brand:focus-visible {
   box-shadow: none;
 }
 #person-detail .selection-description {
-  margin: 12px 0;
+  margin: 8px 0;
 }
 #person-detail .health-status {
   margin: 10px 0 3px;
