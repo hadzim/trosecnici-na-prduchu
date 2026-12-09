@@ -1,0 +1,33 @@
+name: Publish game to VEDOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vedos-prduch
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:rules
+      - run: npm run build
+      - name: Upload to VEDOS over FTPS
+        shell: bash
+        env:
+          VEDOS_FTP_HOST: ${{ secrets.VEDOS_FTP_HOST }}
+          VEDOS_FTP_USER: ${{ secrets.VEDOS_FTP_USER }}
+          VEDOS_FTP_PASSWORD: ${{ secrets.VEDOS_FTP_PASSWORD }}
+        run: bash scripts/deploy-vedos.sh

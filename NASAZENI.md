@@ -18,11 +18,25 @@ Jako adresu hry lze použít například `prduch.hadzim.net`. V administraci DNS
 
 ## Stávající webhosting
 
-Pro adresu `hadzim.net/prduch/` nahraj obsah `dist` do samostatné složky `prduch` v kořeni stávajícího webu. Pro samostatnou subdoménu ho nahraj do jejího webového kořene. K nahrání použij správce souborů poskytovatele nebo SFTP/SSH, pokud je hosting nabízí.
+Pro adresu `hadzim.net/prduch/` nahraj obsah `dist` do samostatné složky `prduch` v kořeni stávajícího webu. Pro samostatnou subdoménu ho nahraj do jejího webového kořene. Na VEDOS můžeš použít správce souborů nebo klienta s podporou FTPS.
 
 ```sh
 npm ci
 npm run build
 ```
 
-Při automatizaci může GitHub Actions po sestavení nahrát `dist` přímo na hosting. K nastavení potřebuje adresu serveru, protokol, cílovou složku a účet s přístupem do ní. Přihlašovací údaje patří do GitHub Actions Secrets.
+## Ruční nasazení z GitHub Actions na VEDOS
+
+1. Přes správce souborů nebo hlavní FTP účet vytvoř složku `prduch` ve webovém kořeni domény `hadzim.net`. U hlavní domény Webhostingu VEDOS je to obvykle `www/prduch`. Pokud má doména svůj adresář pod `www/domains`, použij její skutečný kořen. [Adresářová struktura VEDOS](https://kb.vedos.cz/webhosting-soubory/)
+2. V administraci VEDOS vytvoř dodatečný FTP účet a nastav jeho výchozí adresář přímo na tuto složku. Workflow nahrává soubory do výchozího adresáře přihlášeného uživatele. [FTP účty VEDOS](https://kb.vedos.cz/webhosting/ftp-ucty/)
+3. V [nastavení GitHub Actions Secrets](https://github.com/hadzim/trosecnici-na-prduchu/settings/secrets/actions) přidej tři **repository secrets**.
+
+   | Secret | Hodnota |
+   | --- | --- |
+   | `VEDOS_FTP_HOST` | Název FTP serveru z administrace VEDOS. Zadej jen název bez protokolu a portu. |
+   | `VEDOS_FTP_USER` | Uživatelské jméno dodatečného účtu pro složku `prduch`. |
+   | `VEDOS_FTP_PASSWORD` | Heslo tohoto FTP účtu. |
+
+4. V [Actions](https://github.com/hadzim/trosecnici-na-prduchu/actions/workflows/vedos.yml) otevři **Publish game to VEDOS** a spusť **Run workflow** z větve `main`. Po úspěšném běhu otevři `https://hadzim.net/prduch/`. HTTPS pro web spravuje hosting VEDOS.
+
+Workflow spustí testy, sestaví hru a nahraje soubory z `dist` přes šifrované FTP (explicitní TLS, port 21). HTML nahraje až po ostatních souborech. Starší soubory ponechá kvůli otevřeným stránkám a mezipaměti prohlížečů. [Připojení k FTP VEDOS](https://kb.vedos.cz/ftp-prihlaseni/)
