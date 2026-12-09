@@ -18,7 +18,8 @@ export class CorralSimulation {
     this.refresh();
     this.simulation = new WildlifeSimulation(this.world, [], new Set(), undefined, {
       immigration: false,
-      capacity: () => corralCapacity(this.building),
+      capacity: () =>
+        Math.max(0, corralCapacity(this.building) - (this.building.incomingAnimals ?? 0)),
       idPrefix: `${building.id}-young`,
       canBreed: (object) => this.building.donkeyTraining?.animalId !== object.id,
     });

@@ -30,6 +30,7 @@ export type Appearance =
   | 'pink-dress'
   | 'donkey';
 export interface Settler extends Cell {
+  waitingForAnimal?: boolean;
   kind?: 'donkey-carrier';
   size: number;
   id: string;
@@ -200,6 +201,7 @@ export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position:
   return terrain === 'shallows' || terrain === 'pond' || terrain === 'sea' ? 0.5 : 1;
 }
 export function advanceSettler(person: Settler, delta: number, world?: Pick<World, 'tileAt'>) {
+  if (person.waitingForAnimal) return;
   if (person.health <= 0) {
     person.path = [];
     return;

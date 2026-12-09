@@ -224,6 +224,11 @@ export class WildlifeSimulation {
 
     for (const agent of this.agents) {
       const object = agent.object;
+      if (object.ledBy) {
+        agent.path = [];
+        agent.state = 'wandering';
+        continue;
+      }
       if (fleeTower(agent, this.world, this.blocked, this.guardZones, dt)) continue;
       if (
         object.health! <= 0 ||
@@ -1000,6 +1005,7 @@ export class WildlifeSimulation {
   }
 
   private canMate(agent: WildlifeAgent) {
+    if (agent.object.ledBy) return false;
     if (this.habitat.canBreed?.(agent.object) === false) return false;
     const object = agent.object,
       traits = animalTraits(object.kind);
@@ -1028,7 +1034,8 @@ export class WildlifeSimulation {
   private reproduce(events: WildlifeEvent[]) {
     const counts = this.countPopulations();
     for (const mother of [...this.agents]) {
-      if (mother.object.sex !== 'female' || mother.object.health! <= 0) continue;
+      if (mother.object.ledBy || mother.object.sex !== 'female' || mother.object.health! <= 0)
+        continue;
       const traits = animalTraits(mother.object.kind);
       if (mother.pregnancy !== null) {
         if (mother.pregnancy <= 0) this.giveBirth(mother, events);

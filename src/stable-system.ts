@@ -4,7 +4,15 @@ import { animalTraits, dist } from './settlement-helpers';
 
 import { bodySize } from './body-size';
 import { animalJuvenileAge as juvenileAge } from './game-time';
-import { isCarrier, walkable, type Cell, type InventoryItem, type Settler } from './settlers';
+import {
+  advanceSettler,
+  findPath,
+  isCarrier,
+  walkable,
+  type Cell,
+  type InventoryItem,
+  type Settler,
+} from './settlers';
 import type { World, WorldObject } from './world';
 
 import {
@@ -36,6 +44,7 @@ export interface StableSystemHost {
   buildingTargets: Map<string, string>;
 }
 export class StableSystem {
+  private escorts = new Map<string, { animal: WorldObject; stable: Building; follower: Settler }>();
   constructor(private host: StableSystemHost) {}
   corralNextCell(building: Building) {
     return this.nextCorralBlock(building)?.[0] ?? null;
@@ -88,20 +97,123 @@ export class StableSystem {
     return true;
   }
   captureStable(person: Settler) {
+    return this.availableStables(person)[0];
+  }
+  private availableStables(person: Settler) {
     return this.host.buildings
       .filter(
         (b) =>
           b.kind === 'stable' &&
           b.progress >= 1 &&
           b.corral &&
-          (b.animals?.length ?? 0) + (b.animals ?? []).filter((a) => a.pregnancy != null).length <
+          (b.incomingAnimals ?? 0) +
+            (b.animals?.length ?? 0) +
+            (b.animals ?? []).filter((a) => a.pregnancy != null).length <
             corralCapacity(b),
       )
-      .sort((a, b) => dist(person, a) - dist(person, b))[0];
+      .sort((a, b) => dist(person, a) - dist(person, b));
   }
   capture(person: Settler, object: WorldObject) {
-    const stable = this.captureStable(person);
-    if (!stable) return false;
+    if (object.ledBy || this.escorts.has(person.id)) return false;
+    const size = Math.max(bodySize(person), bodySize(object));
+    const start = { x: Math.round(person.x), y: Math.round(person.y) };
+    const animalStart = { x: Math.round(object.x), y: Math.round(object.y) };
+    const approach = findPath(this.host.world, this.host.blocked, animalStart, start, size);
+    if (!approach) return false;
+    for (const stable of this.availableStables(person)) {
+      for (const entry of [...(stable.corral ?? [])].sort(
+        (a, b) => dist(person, a) - dist(person, b),
+      )) {
+        for (const [dx, dy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ]) {
+          const outside = { x: entry.x + dx, y: entry.y + dy };
+          const route = findPath(this.host.world, this.host.blocked, start, outside, size);
+          if (!route) continue;
+          person.path = route;
+          object.ledBy = person.id;
+          stable.incomingAnimals = (stable.incomingAnimals ?? 0) + 1;
+          const follower: Settler = {
+            ...person,
+            x: object.x,
+            y: object.y,
+            health: object.health ?? 100,
+            size: bodySize(object),
+            equipment: [],
+            inventory: [],
+            path: [animalStart, ...approach, ...route.map((c) => ({ ...c })), { ...entry }],
+          };
+          this.escorts.set(person.id, { animal: object, stable, follower });
+          person.workStatus = 'Vede zvíře do stáje';
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  isEscorting(person: Settler) {
+    return this.escorts.has(person.id);
+  }
+  cancelEscort(person: Settler) {
+    person.waitingForAnimal = false;
+    const escort = this.escorts.get(person.id);
+    if (!escort) return;
+    delete escort.animal.ledBy;
+    escort.stable.incomingAnimals = Math.max(0, (escort.stable.incomingAnimals ?? 0) - 1);
+    this.escorts.delete(person.id);
+  }
+  updateEscorts(dt: number) {
+    for (const [id, escort] of this.escorts) {
+      const person = this.host.people.find((p) => p.id === id),
+        { animal, stable, follower } = escort;
+      if (
+        !person ||
+        person.health <= 0 ||
+        person.action !== 'catch' ||
+        !this.host.buildings.includes(stable) ||
+        !this.host.world.objects.includes(animal) ||
+        (animal.health ?? 1) <= 0 ||
+        !person.inventory.some((i) => i.kind === 'rope' && i.quantity > 0)
+      ) {
+        if (person) person.path = [];
+        this.cancelEscort(person ?? ({ id } as Settler));
+        continue;
+      }
+      if (
+        [...person.path, ...follower.path].some(
+          (c) =>
+            !stable.corral?.some((t) => t.x === c.x && t.y === c.y) &&
+            !walkable(
+              this.host.world,
+              this.host.blocked,
+              c,
+              Math.max(bodySize(person), bodySize(animal)),
+            ),
+        )
+      ) {
+        this.cancelEscort(person);
+        person.path = [];
+        person.workStatus = 'Cesta do stáje je zablokovaná';
+        continue;
+      }
+      if (!person.path.length || Math.hypot(person.x - animal.x, person.y - animal.y) > 0.9) {
+        advanceSettler(follower, dt, this.host.world);
+        animal.x = follower.x;
+        animal.y = follower.y;
+      }
+      person.workStatus = 'Vede zvíře do stáje';
+      person.waitingForAnimal = Math.hypot(person.x - animal.x, person.y - animal.y) > 2;
+      if (!person.path.length && !follower.path.length) {
+        this.cancelEscort(person);
+        this.arrive(stable, animal);
+        person.workStatus = 'Zvíře je v ohradě';
+      }
+    }
+  }
+  private arrive(stable: Building, object: WorldObject) {
     stable.animals ??= [];
     stable.animals.push({
       id: object.id,
@@ -110,6 +222,8 @@ export class StableSystem {
       age: object.age ?? juvenileAge(object.kind),
       health: object.health ?? animalTraits(object.kind).maxHealth,
       variant: object.variant ?? 0,
+      x: object.x,
+      y: object.y,
       hunger: 10,
       thirst: 10,
       fear: 0,
@@ -118,7 +232,6 @@ export class StableSystem {
       breedingCooldown: 0,
     });
     this.host.world.objects = this.host.world.objects.filter((o) => o.id !== object.id);
-    return true;
   }
   corralSimulation(building: Building) {
     let corral = this.host.corrals.get(building.id);

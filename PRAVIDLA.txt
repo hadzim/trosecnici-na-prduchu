@@ -277,6 +277,12 @@ bloky se nestaví vnitřní ploty ani oddělené chlívky.
 Zvířata se ve výběhu pohybují, pasou, pijí a rozmnožují podle
 stejných základních pravidel jako ve volné přírodě.
 Pro mládě musí zbývat kapacita; březost obsazuje budoucí místo.
+Chycené zvíře zůstává na mapě a na laně následuje vodiče do stáje.
+Do ohrady se přidá až po skutečném příchodu. Po cestě má rezervované
+místo, které nemůže obsadit další chycené zvíře ani nové mládě.
+Vodič na zaostávající zvíře počká. Při změně jeho úkolu, smrti,
+zbourání stáje nebo zablokování cesty se zvíře uvolní na místě
+a rezervace se zruší. Není-li cesta do nejbližší stáje, hledá se jiná.
 Šelmy do ohrady nesmějí.
 
 Rozšíření:

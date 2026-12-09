@@ -336,6 +336,7 @@ export class Settlement {
     return this.equipmentSystem.dropHeld(person, kind);
   }
   setAction(person: Settler, action: WorkAction) {
+    this.stableSystem.cancelEscort(person);
     if (isCarrier(person)) action = 'carry';
     if (action === 'hunt') action = 'move';
     leaveTower(person);
@@ -624,11 +625,13 @@ export class Settlement {
     this.nextScan.set(person.id, 0);
   }
   update(dt: number, advanceAnimals = true) {
+    this.stableSystem.updateEscorts(dt);
     this.clock += dt;
     this.updateProduction(dt);
     this.updateDonkeyTraining(dt);
     if (advanceAnimals) this.updateLivestock(dt);
     for (const person of [...this.people]) {
+      if (this.stableSystem.isEscorting(person)) continue;
       if (isCarrier(person) && person.health <= 0) {
         this.removeCarrier(person.id);
         continue;
@@ -860,8 +863,7 @@ export class Settlement {
             this.jobs.delete(person.id);
             this.nextScan.set(person.id, 0);
             if (captured) {
-              person.workStatus = 'Zvíře je v ohradě';
-              this.choose(person);
+              person.workStatus = 'Vede zvíře do stáje';
             } else person.workStatus = 'Čeká na volnou ohradu ve stáji';
             continue;
           }

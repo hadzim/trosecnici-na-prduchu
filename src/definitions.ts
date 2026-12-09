@@ -99,6 +99,7 @@ export function targetSize(target: Cell) {
   return shaped.size ?? (shaped.kind ? FOOTPRINTS[shaped.kind] : undefined) ?? 1;
 }
 export interface Building extends Cell {
+  incomingAnimals?: number;
   id: string;
   kind: BuildingKind;
   progress: number;

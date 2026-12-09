@@ -56,6 +56,7 @@ export interface WorldObject {
   sex?: 'male' | 'female';
   age?: number;
   motherId?: string;
+  ledBy?: string;
   berries?: number;
 }
 export interface World {

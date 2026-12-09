@@ -117,7 +117,15 @@ test('horse and donkey are tamed with rope, fill the stable and are released by 
     sim.storages[0].items.wood = 3;
     sim.expandCorral(b.id);
     const targeted = sim.target(p, objects[1]);
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < 1000 && !b.animals?.length; i++) {
+      sim.update(0.1);
+      advanceSettler(p, 0.1);
+    }
+    // The handler now returns from the pen; explicitly select the donkey rather than
+    // relying on its old distance from the capture site.
+    sim.setAction(p, 'catch');
+    sim.target(p, objects[2]);
+    for (let i = 0; i < 1000 && (b.animals?.length ?? 0) < 2; i++) {
       sim.update(0.1);
       advanceSettler(p, 0.1);
     }

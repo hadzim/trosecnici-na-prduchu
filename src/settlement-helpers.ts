@@ -30,17 +30,19 @@ export const dist = (a: Cell, b: Cell) => {
   );
 };
 export const matches = (action: WorkAction, object: WorldObject) =>
-  action === 'chop'
-    ? object.category === 'trees'
-    : action === 'stone'
-      ? object.category === 'rocks'
-      : action === 'hunt'
-        ? false
-        : action === 'catch'
-          ? object.category === 'animals' && canTame(object.kind)
-          : action === 'mine'
-            ? object.category === 'minerals'
-            : false;
+  object.ledBy
+    ? false
+    : action === 'chop'
+      ? object.category === 'trees'
+      : action === 'stone'
+        ? object.category === 'rocks'
+        : action === 'hunt'
+          ? false
+          : action === 'catch'
+            ? object.category === 'animals' && canTame(object.kind)
+            : action === 'mine'
+              ? object.category === 'minerals'
+              : false;
 export const TREE_WORK_RADIUS = 6;
 export const resourceProduct = (object: WorldObject) =>
   object.category === 'trees' ? 'wood' : object.category === 'rocks' ? 'stone' : object.kind;

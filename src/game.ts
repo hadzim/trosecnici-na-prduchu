@@ -1493,6 +1493,19 @@ export class IslandScene extends Phaser.Scene {
       this.hooks.population();
     }
     this.healthBars.clear();
+    for (const animal of this.world.objects)
+      if (animal.ledBy) {
+        const handler = this.people.find((p) => p.id === animal.ledBy);
+        if (handler) {
+          const from = toWorld(handler.x, handler.y),
+            to = toWorld(animal.x, animal.y);
+          this.healthBars.lineStyle(1.5, 0xc9a76b, 0.9);
+          this.healthBars.beginPath();
+          this.healthBars.moveTo(from.x + 9, from.y - 43);
+          this.healthBars.lineTo(to.x, to.y - 27);
+          this.healthBars.strokePath();
+        }
+      }
     for (const person of this.people) {
       this.simulation.advancePerson(person, dt);
       const pos = toWorld(person.x, person.y),
@@ -1633,6 +1646,9 @@ export class IslandScene extends Phaser.Scene {
         }
       }
       this.respawnDeadPeople();
+    } else if (this.world.objects.some((object) => object.ledBy)) {
+      // People keep working while wildlife is paused; their led animals must stay visible.
+      this.syncWildlifeArt(0);
     }
     const waterFrame = Math.floor(this.simulationTime * 12);
     if (waterFrame !== this.lastWaterFrame) {

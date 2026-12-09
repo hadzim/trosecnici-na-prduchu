@@ -85,6 +85,8 @@ export class ContextCommands {
       if (object || building)
         return blocked('Tuto akci oslík neumí', 'Oslík nosič umí pouze nosit předměty.', 'carry');
     } else {
+      if (object?.ledBy)
+        return blocked('Zvíře už někdo vede', 'Zvíře právě míří do stáje.', 'catch');
       if (object?.category === 'animals' && person.action === 'catch') {
         if (!canTame(object.kind))
           return blocked('Nelze ochočit', 'Ochočit lze ovce, koně a oslíky.', 'catch');

@@ -64,14 +64,14 @@ test('stáj stojí 6 dřev a 5 kamenů, ohrada roste o 3 dřeva a ovce se chytaj
     sim.storages[0].items.wood = 6;
     const expandable = sim.canExpandCorral(stable);
     const expanded = sim.expandCorral(stable.id);
-    const nextCell = corralCell(10, 3, corralStart);
+    const nextCell = stable.corral[corralStart];
     const afterExpand = {
       corral: stable.corral?.length ?? 0,
       blocked: blocked.has(`${nextCell.x},${nextCell.y}`),
       wood: sim.stock.wood ?? 0,
     };
     sim.expandCorral(stable.id);
-    runUntil(() => (stable.animals?.length ?? 0) >= 3, 40);
+    runUntil(() => (stable.animals?.length ?? 0) >= 3, 120);
     const third = stable.animals?.length ?? 0;
     const refund = demolitionRefund(stable);
     const cells = [...footprint('stable', 10, 3), ...stable.corral];
