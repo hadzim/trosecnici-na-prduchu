@@ -1,4 +1,5 @@
-import { createGame } from './game';
+import { createGame, type MapHooks } from './game';
+import { parseGameOptions, parseSeed } from './game-options';
 import { actionIcon, buildingIcon } from './icons';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
@@ -9,7 +10,6 @@ import {
   type Settlement,
 } from './settlement';
 import { type Settler, type WorkAction } from './settlers';
-import './style.css';
 import { BERRY_MAX, objectName, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -58,18 +58,12 @@ $('#close-help').innerHTML = icons.close;
 $('#controls-hint').innerHTML =
   `${icons.mouse}<span>${navigator.maxTouchPoints > 0 ? 'Posun dvěma prsty · roztažením přibližuj' : 'Pravým táhni · levým vybírej · kolečkem přibližuj'}</span>`;
 
-function parseSeed(value: string | null) {
-  const number = Number(value);
-  return Number.isInteger(number) && number > 0 && number <= 999999 ? number : null;
+const params = new URLSearchParams(location.search);
+const options = parseGameOptions(params);
+if (!options.predators) {
+  document.querySelector('.map-heading p')!.textContent = 'Na tomto ostrově nejsou šelmy.';
 }
-function savedSeed() {
-  try {
-    return parseSeed(localStorage.getItem('prduch-seed'));
-  } catch {
-    return null;
-  }
-}
-let seed = parseSeed(new URL(location.href).searchParams.get('mapa')) ?? savedSeed() ?? 2406;
+let seed = parseSeed(params.get('mapa')) ?? 2406;
 let world: World;
 let gridVisible = false;
 let motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -198,7 +192,7 @@ const mapPanel = createMapPanel(panelContext);
 const buildingPanel = createBuildingPanel(panelContext);
 const groundPanel = createGroundPanel(panelContext);
 const objectPanel = createObjectPanel(panelContext);
-const { scene } = createGame(seed, {
+const hooks: MapHooks = {
   ready: (loaded) => {
     world = loaded;
     $('#seed-label').textContent = `#${world.seed}`;
@@ -333,7 +327,8 @@ const { scene } = createGame(seed, {
       label.style.top = `${Math.max(4, Math.min(y - label.offsetHeight - 12, $('#map-area').clientHeight - label.offsetHeight - 4))}px`;
     }
   },
-});
+};
+const { scene } = createGame(seed, hooks, options);
 
 function openMapInfo() {
   if (!world) return;

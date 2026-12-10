@@ -30,6 +30,7 @@ export type Appearance =
   | 'pink-dress'
   | 'donkey';
 export interface Settler extends Cell {
+  lives?: number;
   waitingForAnimal?: boolean;
   kind?: 'donkey-carrier';
   size: number;
@@ -243,9 +244,12 @@ export function respawnSettler(person: Settler): DeathSite | null {
   person.equipment = [];
   person.tower = undefined;
   person.towerExit = undefined;
-  person.x = person.spawn.x;
-  person.y = person.spawn.y;
-  person.health = actorMaxHealth(person);
+  if (person.lives !== undefined) person.lives = Math.max(0, person.lives - 1);
+  if (person.lives !== 0) {
+    person.x = person.spawn.x;
+    person.y = person.spawn.y;
+    person.health = actorMaxHealth(person);
+  }
   person.path = [];
   person.action = 'move';
   person.sheltered = undefined;

@@ -133,6 +133,7 @@ export class WildlifeSimulation {
     private getGuardZones: () => TowerZone[] = () => [],
     private habitat: {
       immigration?: boolean;
+      predators?: boolean;
       capacity?: () => number;
       idPrefix?: string;
       canBreed?: (object: WorldObject) => boolean;
@@ -1130,6 +1131,7 @@ export class WildlifeSimulation {
   /** Druh nikdy nevyhyne: když zůstane méně než pár, dorazí z okolí noví jedinci. */
   private immigrate(events: WildlifeEvent[]) {
     for (const kind of ANIMAL_KINDS) {
+      if (this.habitat.predators === false && isPredatorKind(kind)) continue;
       const count = this.populations.get(kind) ?? 0;
       if (count >= 2) {
         this.arrivals.delete(kind);

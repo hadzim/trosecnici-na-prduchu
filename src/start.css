@@ -1,0 +1,104 @@
+#app[hidden],
+#start-menu[hidden] {
+  display: none;
+}
+
+#start-menu {
+  display: grid;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 5%, #347476, #112e33 72%);
+}
+
+.start-card {
+  width: min(100%, 400px);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+
+.start-card img {
+  justify-self: center;
+}
+
+.start-card h1 {
+  margin: 0 0 16px;
+  font: 700 clamp(38px, 8vw, 58px) / 1 var(--display);
+}
+
+.start-card button,
+.start-actions button {
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #24474b;
+  font-weight: 700;
+}
+
+.start-card button:disabled {
+  color: #b7c8c0;
+}
+
+.start-card button small {
+  display: block;
+  font-weight: 400;
+}
+
+#free-play,
+.start-actions button[type='submit'] {
+  background: var(--lime);
+  color: #243b2c;
+}
+
+#free-play-dialog {
+  width: min(420px, calc(100% - 32px));
+}
+
+#free-play-dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+#free-play-dialog input[type='number'],
+#free-play-dialog select {
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  background: #24474b;
+  border: 1px solid #9bb2af;
+  border-radius: 6px;
+}
+
+#free-play-dialog fieldset {
+  margin: 4px 0;
+  border: 1px solid #9bb2af;
+  border-radius: 6px;
+}
+
+#free-play-dialog fieldset label {
+  display: inline-block;
+  padding: 8px;
+}
+
+.start-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+#back-to-start {
+  display: grid;
+  flex: 0 0 32px;
+  min-height: 36px;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 20px;
+  text-decoration: none;
+}
+
+#back-to-start:hover {
+  background: #24474b;
+}

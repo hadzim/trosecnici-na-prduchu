@@ -427,3 +427,13 @@ brnění mají 300/300. Po smrti se člověk obnoví u lodi bez brnění
 se zdravím 100; věci z rukou
 i z těla zůstávají na místě úmrtí a musí se fyzicky vyzvednout.
 Oslík nosič se tímto způsobem neobnovuje.
+ÚVODNÍ MENU A VOLNÁ HRA
+----------------------
+
+Volná hra umožňuje zadat číslo mapy (1 až 999999), počet životů
+každého panáčka (1 až 5 nebo nekonečno) a povolit či vypnout šelmy.
+První život je život, se kterým postava začíná. Po ztrátě posledního
+života zmizí z ostrova a její předměty zůstanou na místě úmrtí.
+Při vypnutých šelmách se šelmy ani později nepřistěhují.
+Odkaz na mapu nese nastavení volné hry. Kampaň a načtení ze souboru
+jsou zatím v přípravě.

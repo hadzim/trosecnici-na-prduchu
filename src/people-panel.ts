@@ -114,7 +114,7 @@ export function createPeoplePanel(context: {
     const detail = $('#person-detail');
     if (detail.dataset.person !== person.id) {
       detail.dataset.person = person.id;
-      detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p id="person-health" class="health-status"></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
+      detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
       $('#person-state').insertAdjacentHTML(
         'afterend',
         `<div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
@@ -189,6 +189,7 @@ export function createPeoplePanel(context: {
     $('#person-state').textContent = personActivity(person);
     $('#person-health').textContent =
       `Zdraví ${Math.round(person.health)} / ${actorMaxHealth(person)}`;
+    $('#person-lives').textContent = isCarrier(person) ? '' : ` · Životy ${person.lives ?? '∞'}`;
     (document.querySelector('#health-meter') as HTMLMeterElement).max = actorMaxHealth(person);
     (document.querySelector('#health-meter') as HTMLMeterElement).low =
       actorMaxHealth(person) * 0.35;

@@ -14,6 +14,7 @@ import { BuildingLabel } from './building-label';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
 import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
+import type { GameOptions } from './game-options';
 import {
   calendarLifeCycle,
   formatDuration,
@@ -200,7 +201,11 @@ export class IslandScene extends Phaser.Scene {
   private minimap = document.querySelector<HTMLCanvasElement>('#minimap')!;
   private minimapBase = document.createElement('canvas');
 
-  constructor(seed: number, hooks: MapHooks) {
+  constructor(
+    seed: number,
+    hooks: MapHooks,
+    private options: GameOptions,
+  ) {
     super('island');
     this.initialSeed = seed;
     this.hooks = hooks;
@@ -297,6 +302,9 @@ export class IslandScene extends Phaser.Scene {
     this.selection.clear();
     this.hooks.hover(null);
     this.world = generateWorld(seed);
+    if (!this.options.predators) {
+      this.world.objects = this.world.objects.filter((object) => object.category !== 'predators');
+    }
     this.drawTerrain();
     const random = randomFrom(seed ^ 0xabcd);
     for (const object of this.world.objects) {
@@ -313,8 +321,13 @@ export class IslandScene extends Phaser.Scene {
         this.blocked.add(`${object.x},${object.y}`);
     }
     this.people = createSettlers(this.world, this.blocked);
-    this.wildlife = new WildlifeSimulation(this.world, this.people, this.blocked, () =>
-      towerZones(this.settlement?.buildings ?? [], this.people),
+    for (const person of this.people) person.lives = this.options.lives;
+    this.wildlife = new WildlifeSimulation(
+      this.world,
+      this.people,
+      this.blocked,
+      () => towerZones(this.settlement?.buildings ?? [], this.people),
+      { predators: this.options.predators },
     );
     this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
@@ -1144,7 +1157,11 @@ export class IslandScene extends Phaser.Scene {
       const site = respawnSettler(person);
       if (!site) continue;
       this.deathSites.push(site);
-      this.settlement.jobs.delete(person.id);
+      this.settlement.setAction(person, 'move');
+      if (person.lives === 0) {
+        this.people.splice(this.people.indexOf(person), 1);
+        continue;
+      }
       const pos = toWorld(person.x, person.y);
       this.peopleSprites
         .get(person.id)!
@@ -1640,7 +1657,9 @@ export class IslandScene extends Phaser.Scene {
                 ? `${victim.name} uhynul. Náklad zůstal na zemi.`
                 : `${objectName(event.hunter)} útočí na oslíka nosiče!`
               : event.type === 'died'
-                ? `${victim.name} se po smrti vrací k lodi.`
+                ? victim.lives === 1
+                  ? `${victim.name} ztratil poslední život.`
+                  : `${victim.name} se po smrti vrací k lodi.`
                 : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`,
           );
         }
@@ -2087,8 +2106,12 @@ export class IslandScene extends Phaser.Scene {
   }
 }
 
-export function createGame(seed: number, hooks: MapHooks) {
-  const scene = new IslandScene(seed, hooks);
+export function createGame(
+  seed: number,
+  hooks: MapHooks,
+  options: GameOptions = { predators: true },
+) {
+  const scene = new IslandScene(seed, hooks, options);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
