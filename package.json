@@ -10,7 +10,7 @@
     "test": "playwright test",
     "format": "prettier --write src tests",
     "format:check": "prettier --check src tests",
-    "test:rules": "tsx --test tests/rules/systems.test.ts tests/rules/escorting.test.ts"
+    "test:rules": "tsx --test tests/rules/systems.test.ts tests/rules/escorting.test.ts tests/rules/terrain-paths.test.ts"
   },
   "dependencies": {
     "phaser": "3.90.0"

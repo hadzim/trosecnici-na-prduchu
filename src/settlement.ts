@@ -17,7 +17,7 @@ import {
 } from './settlement-helpers';
 import {
   buildable,
-  findPath,
+  findPathToAny,
   isCarrier,
   type Cell,
   type DeathSite,
@@ -497,16 +497,16 @@ export class Settlement {
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
     if (!start) return false;
     if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) return false;
-    let best: Cell[] | null = null;
+    const entrances: Cell[] = [];
     const size = targetSize(target);
     for (let dx = -1; dx <= size; dx++)
       for (let dy = -1; dy <= size; dy++) {
         if (dx >= 0 && dx < size && dy >= 0 && dy < size && size > 1) continue;
         const cell = { x: Math.round(target.x) + dx, y: Math.round(target.y) + dy };
         if (dist(cell, target) > 1.15) continue;
-        const path = findPath(this.world, this.blocked, start, cell, person.size ?? 1.5);
-        if (path && (!best || path.length < best.length)) best = path;
+        entrances.push(cell);
       }
+    const best = findPathToAny(this.world, this.blocked, start, entrances, person.size ?? 1.5);
     if (!best) return false;
     person.path = moving ? [start, ...best] : best;
     return true;

@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('water halves movement for people, carriers and walking or hunting animals', async ({
-  page,
-}) => {
+test('sand and water slow people, carriers and walking or hunting animals', async ({ page }) => {
   await page.goto('/factory-designs.html');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   const results = await page.evaluate(async () => {
@@ -51,11 +49,13 @@ test('water halves movement for people, carriers and walking or hunting animals'
       kind,
       mode,
       dry: measure('grass', kind, mode),
+      sand: measure('sand', kind, mode),
       wet: measure('shallows', kind, mode),
     }));
   });
   for (const r of results) {
     expect(r.dry, `${r.kind} ${r.mode}`).toBeGreaterThan(0);
+    expect(r.sand).toBeCloseTo(r.dry * 0.8, 8);
     expect(r.wet).toBeCloseTo(r.dry / 2, 8);
   }
 });

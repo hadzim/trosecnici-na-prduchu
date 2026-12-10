@@ -377,8 +377,10 @@ kameru na její aktuální polohu a při příliš vzdáleném pohledu ji
 přiblíží. Pracovní pokyn ani trasu nemění. Na mobilu se poté panel
 zavře, aby byla postava na mapě vidět; její výběr zůstává zachovaný.
 
-V průchodné mělké vodě se lidé, oslíci nosiči a zvířata pohybují
-poloviční rychlostí oproti souši. Zpomalení platí i při běhu a lovu.
+Na trávě se lidé, oslíci nosiči a zvířata pohybují běžnou rychlostí.
+Na písku mají 80 % této rychlosti a v průchodné mělké vodě 50 %.
+Zpomalení platí i při běhu a lovu. Při plánování se sčítá čas chůze
+po různých terénech, takže delší cesta po trávě může být rychlejší.
 Postava či zvíře ve vodě zároveň trochu klesne a část nohou se skryje.
 
 Lidé i zvířata mají statickou velikost. Stromy mají výšku kmene,

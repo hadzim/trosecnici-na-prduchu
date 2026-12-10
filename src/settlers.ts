@@ -1,5 +1,6 @@
 import { bodySize, fitsUnderTree } from './body-size';
 import { equipped, startingEquipment } from './equipment';
+import { PathQueue } from './path-queue';
 import type { World } from './world';
 
 export interface Cell {
@@ -124,7 +125,6 @@ export function buildable(world: World, blocked: Set<string>, cell: Cell) {
   const terrain = world.tileAt(cell.x, cell.y)?.terrain;
   return terrain === 'grass' && !blocked.has(key(cell));
 }
-/** Four neighbours prevent cutting diagonally through trees or across water. */
 export function findPath(
   world: World,
   blocked: Set<string>,
@@ -132,33 +132,88 @@ export function findPath(
   goal: Cell,
   size = bodySize(from as Cell & { size?: number; kind?: string }),
 ): Cell[] | null {
-  if (!walkable(world, blocked, goal, size)) return null;
+  return findPathToAny(world, blocked, from, [goal], size);
+}
+
+interface PathStep {
+  cell: Cell;
+  parent?: PathStep;
+  cost: number;
+  remaining: number;
+  order: number;
+}
+
+/** A* over four neighbours. The cost is travel time at a base speed of one tile per second. */
+export function findPathToAny(
+  world: World,
+  blocked: Set<string>,
+  from: Cell,
+  goals: readonly Cell[],
+  size = bodySize(from as Cell & { size?: number; kind?: string }),
+): Cell[] | null {
+  const targets = goals.filter((goal) => walkable(world, blocked, goal, size));
+  if (!targets.length) return null;
+  const targetKeys = new Set(targets.map(key));
+  const minX = Math.min(...targets.map((cell) => cell.x));
+  const maxX = Math.max(...targets.map((cell) => cell.x));
+  const minY = Math.min(...targets.map((cell) => cell.y));
+  const maxY = Math.max(...targets.map((cell) => cell.y));
+  // Distance to the targets' bounding box at full speed is a lower bound.
+  const estimate = (cell: Cell) =>
+    Math.max(minX - cell.x, cell.x - maxX, 0) + Math.max(minY - cell.y, cell.y - maxY, 0);
+  return findPathMatching(
+    world,
+    blocked,
+    from,
+    size,
+    (cell) => targetKeys.has(key(cell)),
+    estimate,
+  );
+}
+
+/** Use a zero estimate when a destination is any tile matching a condition. */
+export function findPathMatching(
+  world: World,
+  blocked: Set<string>,
+  from: Cell,
+  size: number,
+  reached: (cell: Cell) => boolean,
+  estimate: (cell: Cell) => number = () => 0,
+): Cell[] | null {
   // Animals travel between tiles; round their position so the search starts on a real tile.
   const start = { x: Math.round(from.x), y: Math.round(from.y) };
-  const queue = [start];
-  const parents = new Map<string, Cell | null>([[key(start), null]]);
-  for (let i = 0; i < queue.length; i++) {
-    const current = queue[i];
-    if (key(current) === key(goal)) {
+  let order = 0;
+  const queue = new PathQueue<PathStep>(
+    (a, b) =>
+      (a.cost + a.remaining - b.cost - b.remaining ||
+        a.remaining - b.remaining ||
+        a.order - b.order) < 0,
+  );
+  const costs = new Map([[key(start), 0]]);
+  queue.push({ cell: start, cost: 0, remaining: estimate(start), order: order++ });
+  for (let current = queue.pop(); current; current = queue.pop()) {
+    const currentKey = key(current.cell);
+    if (current.cost !== costs.get(currentKey)) continue;
+    if (reached(current.cell)) {
       const path: Cell[] = [];
-      let step: Cell = current;
-      while (parents.get(key(step))) {
-        path.push(step);
-        step = parents.get(key(step))!;
-      }
+      for (let step = current; step.parent; step = step.parent) path.push(step.cell);
       return path.reverse();
     }
+    const leavingCost = 0.5 / terrainSpeed(world, current.cell);
     for (const [dx, dy] of [
       [1, 0],
       [0, 1],
       [-1, 0],
       [0, -1],
     ]) {
-      const next = { x: current.x + dx, y: current.y + dy };
-      if (!parents.has(key(next)) && walkable(world, blocked, next, size)) {
-        parents.set(key(next), current);
-        queue.push(next);
-      }
+      const next = { x: current.cell.x + dx, y: current.cell.y + dy };
+      if (!walkable(world, blocked, next, size)) continue;
+      // Half of the step is on each tile. Average the times, not the speeds.
+      const cost = current.cost + leavingCost + 0.5 / terrainSpeed(world, next);
+      const nextKey = key(next);
+      if (cost >= (costs.get(nextKey) ?? Infinity)) continue;
+      costs.set(nextKey, cost);
+      queue.push({ cell: next, parent: current, cost, remaining: estimate(next), order: order++ });
     }
   }
   return null;
@@ -199,6 +254,7 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
 }
 export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position: Cell) {
   const terrain = world?.tileAt(Math.round(position.x), Math.round(position.y))?.terrain;
+  if (terrain === 'sand') return 0.8;
   return terrain === 'shallows' || terrain === 'pond' || terrain === 'sea' ? 0.5 : 1;
 }
 export function advanceSettler(person: Settler, delta: number, world?: Pick<World, 'tileAt'>) {

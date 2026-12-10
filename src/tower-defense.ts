@@ -1,6 +1,6 @@
 import { bodySize } from './body-size';
 import type { Building } from './settlement';
-import { key, walkable, type Cell, type Settler } from './settlers';
+import { findPathMatching, terrainSpeed, walkable, type Cell, type Settler } from './settlers';
 import { tileBoundary } from './tile-boundary';
 import type { World, WorldObject } from './world';
 export interface TowerZone extends Cell {
@@ -86,36 +86,19 @@ export function fleeTower(
     inTowerZone(agent.path.at(-1)!, zones) ||
     !walkable(world, blocked, agent.path[0], bodySize(agent.object))
   ) {
-    const start = { x: Math.round(agent.object.x), y: Math.round(agent.object.y) },
-      queue = [start],
-      parents = new Map<string, Cell | null>([[key(start), null]]);
-    agent.path = [];
-    for (let i = 0; i < queue.length; i++) {
-      const current = queue[i];
-      if (!inTowerZone(current, zones)) {
-        let step = current;
-        while (parents.get(key(step))) {
-          agent.path.unshift(step);
-          step = parents.get(key(step))!;
-        }
-        break;
-      }
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        const next = { x: current.x + dx, y: current.y + dy };
-        if (!parents.has(key(next)) && walkable(world, blocked, next, bodySize(agent.object))) {
-          parents.set(key(next), current);
-          queue.push(next);
-        }
-      }
-    }
+    agent.path =
+      findPathMatching(
+        world,
+        blocked,
+        agent.object,
+        bodySize(agent.object),
+        (tile) => !inTowerZone(tile, zones),
+      ) ?? [];
   }
-  let distance = Math.max(0, dt) * 2.5;
-  while (agent.path.length && distance > 0) {
+  let remaining = dt;
+  while (agent.path.length && remaining > 0) {
+    const speed = 2.5 * terrainSpeed(world, agent.object);
+    const distance = remaining * speed;
     const next = agent.path[0],
       dx = next.x - agent.object.x,
       dy = next.y - agent.object.y,
@@ -124,7 +107,7 @@ export function fleeTower(
       agent.object.x = next.x;
       agent.object.y = next.y;
       agent.path.shift();
-      distance -= length;
+      remaining -= length / speed;
     } else {
       agent.object.x += (dx / length) * distance;
       agent.object.y += (dy / length) * distance;

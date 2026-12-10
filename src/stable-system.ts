@@ -7,6 +7,7 @@ import { animalJuvenileAge as juvenileAge } from './game-time';
 import {
   advanceSettler,
   findPath,
+  findPathToAny,
   isCarrier,
   walkable,
   type Cell,
@@ -121,9 +122,8 @@ export class StableSystem {
     const approach = findPath(this.host.world, this.host.blocked, animalStart, start, size);
     if (!approach) return false;
     for (const stable of this.availableStables(person)) {
-      for (const entry of [...(stable.corral ?? [])].sort(
-        (a, b) => dist(person, a) - dist(person, b),
-      )) {
+      const gates = new Map<string, { outside: Cell; entry: Cell }>();
+      for (const entry of stable.corral ?? []) {
         for (const [dx, dy] of [
           [-1, 0],
           [1, 0],
@@ -131,26 +131,30 @@ export class StableSystem {
           [0, 1],
         ]) {
           const outside = { x: entry.x + dx, y: entry.y + dy };
-          const route = findPath(this.host.world, this.host.blocked, start, outside, size);
-          if (!route) continue;
-          person.path = route;
-          object.ledBy = person.id;
-          stable.incomingAnimals = (stable.incomingAnimals ?? 0) + 1;
-          const follower: Settler = {
-            ...person,
-            x: object.x,
-            y: object.y,
-            health: object.health ?? 100,
-            size: bodySize(object),
-            equipment: [],
-            inventory: [],
-            path: [animalStart, ...approach, ...route.map((c) => ({ ...c })), { ...entry }],
-          };
-          this.escorts.set(person.id, { animal: object, stable, follower });
-          person.workStatus = 'Vede zvíře do stáje';
-          return true;
+          gates.set(`${outside.x},${outside.y}`, { outside, entry });
         }
       }
+      const entrances = [...gates.values()].map(({ outside }) => outside);
+      const route = findPathToAny(this.host.world, this.host.blocked, start, entrances, size);
+      if (!route) continue;
+      const destination = route.at(-1) ?? start;
+      const { entry } = gates.get(`${destination.x},${destination.y}`)!;
+      person.path = route;
+      object.ledBy = person.id;
+      stable.incomingAnimals = (stable.incomingAnimals ?? 0) + 1;
+      const follower: Settler = {
+        ...person,
+        x: object.x,
+        y: object.y,
+        health: object.health ?? 100,
+        size: bodySize(object),
+        equipment: [],
+        inventory: [],
+        path: [animalStart, ...approach, ...route, { ...entry }],
+      };
+      this.escorts.set(person.id, { animal: object, stable, follower });
+      person.workStatus = 'Vede zvíře do stáje';
+      return true;
     }
     return false;
   }
