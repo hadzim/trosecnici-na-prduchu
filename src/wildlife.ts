@@ -92,7 +92,15 @@ export interface WildlifeAgent {
   fatigue: number;
   starving: number;
   gone: 'eaten' | 'starved' | 'left' | null;
-  random: () => number;
+  random: ReturnType<typeof randomFrom>;
+}
+
+export interface WildlifeSnapshot {
+  time: number;
+  birthSerial: number;
+  randomState: number;
+  arrivals: [string, number][];
+  agents: (Omit<WildlifeAgent, 'object' | 'random'> & { id: string; randomState: number })[];
 }
 
 export type WildlifeEvent =
@@ -119,7 +127,7 @@ export class WildlifeSimulation {
   agents: WildlifeAgent[];
   private guardZones: TowerZone[] = [];
   private birthSerial = 0;
-  private random: () => number;
+  private random: ReturnType<typeof randomFrom>;
   private time = 0;
   private populations = new Map<string, number>();
   private berries: WorldObject[];
@@ -168,6 +176,36 @@ export class WildlifeSimulation {
         distance(other.object, agent.object) <= 6,
     ).length;
     return traits.strength * Math.min(2, 1 + 0.35 * young);
+  }
+
+  snapshot(): WildlifeSnapshot {
+    return {
+      time: this.time,
+      birthSerial: this.birthSerial,
+      randomState: this.random.state,
+      arrivals: [...this.arrivals],
+      agents: this.agents.map(({ object, random, ...state }) => ({
+        ...state,
+        id: object.id,
+        randomState: random.state,
+      })),
+    };
+  }
+
+  restore(saved: WildlifeSnapshot) {
+    this.time = saved.time;
+    this.birthSerial = saved.birthSerial;
+    this.random.state = saved.randomState;
+    this.arrivals = new Map(saved.arrivals);
+    const agents = new Map(this.agents.map((agent) => [agent.object.id, agent]));
+    this.agents = saved.agents.flatMap(({ id, randomState, ...state }) => {
+      const agent = agents.get(id);
+      if (!agent) return [];
+      Object.assign(agent, state);
+      agent.random.state = randomState;
+      return [agent];
+    });
+    this.populations = this.countPopulations();
   }
 
   /** Vrací zvíře ze stáje zpět do divočiny. */

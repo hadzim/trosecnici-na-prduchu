@@ -89,6 +89,12 @@
   gap: 10px;
 }
 
+.save-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 #back-to-start {
   display: grid;
   flex: 0 0 32px;

@@ -45,6 +45,10 @@ export function createMapPanel(context: {
     $('#context-content').innerHTML =
       `<section id="map-detail"><h2>Ostrov Prduch</h2><p class="section-hint">Přehled tohoto ostrova</p><div class="storage-items">${rows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
     $('#map-detail').dataset.stamp = stamp;
+    $('#map-detail').insertAdjacentHTML(
+      'beforeend',
+      '<div class="save-actions"><button id="save-game" type="button" class="new-island-button">Uložit hru</button><button id="export-game" type="button" class="new-island-button">Stáhnout do souboru</button></div>',
+    );
   }
   return { renderMapInfo };
 }

@@ -6,7 +6,7 @@ test('free play starts the selected map with limited lives and without predators
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ostrov Prduch' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Kampaň/ })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /Nahrát hru ze souboru/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Nahrát hru ze souboru' })).toBeEnabled();
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Volná hra' }).click();
   const dialog = page.getByRole('dialog', { name: 'Volná hra' });

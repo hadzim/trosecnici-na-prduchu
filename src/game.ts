@@ -15,6 +15,7 @@ import { ContextCommands, type CursorCommandHint } from './context-commands';
 import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import type { GameOptions } from './game-options';
+import type { GameSave } from './game-save';
 import {
   calendarLifeCycle,
   formatDuration,
@@ -205,6 +206,7 @@ export class IslandScene extends Phaser.Scene {
     seed: number,
     hooks: MapHooks,
     private options: GameOptions,
+    private initialSave?: GameSave,
   ) {
     super('island');
     this.initialSeed = seed;
@@ -224,7 +226,8 @@ export class IslandScene extends Phaser.Scene {
     this.towerCoverageArt = this.add.graphics().setDepth(-9998);
     this.towerBoundaryArt = this.add.graphics().setDepth(-9996);
     this.setupInput();
-    this.loadIsland(this.initialSeed);
+    this.loadIsland(this.initialSeed, this.initialSave);
+    this.initialSave = undefined;
     this.scale.on('resize', () => this.fit());
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.wasd = this.input.keyboard!.addKeys('W,A,S,D,PLUS,MINUS,HOME') as Record<
@@ -258,9 +261,28 @@ export class IslandScene extends Phaser.Scene {
     });
   }
 
-  loadIsland(seed: number) {
+  snapshot(): GameSave {
+    return {
+      version: 1,
+      seed: this.world.seed,
+      options: this.options,
+      elapsed: this.calendar.elapsed,
+      simulationTime: this.simulationTime,
+      people: this.people,
+      objects: this.world.objects,
+      drops: this.deathSites,
+      blocked: [...this.blocked],
+      settlement: this.settlement.snapshot(),
+      wildlife: this.wildlife.snapshot(),
+    };
+  }
+
+  loadIsland(seed: number, saved?: GameSave) {
     const date = document.querySelector('#game-date');
-    if (date) date.textContent = this.calendar.reset();
+    this.calendar.reset();
+    this.simulationTime = saved?.simulationTime ?? 0;
+    const formattedDate = this.calendar.advance(saved?.elapsed ?? 0);
+    if (date) date.textContent = formattedDate;
     this.startPlacement(null);
     for (const bubble of this.heartBubbles.values()) bubble.destroy();
     this.heartBubbles.clear();
@@ -302,6 +324,10 @@ export class IslandScene extends Phaser.Scene {
     this.selection.clear();
     this.hooks.hover(null);
     this.world = generateWorld(seed);
+    if (saved) {
+      this.world.objects = saved.objects;
+      this.deathSites = saved.drops;
+    }
     if (!this.options.predators) {
       this.world.objects = this.world.objects.filter((object) => object.category !== 'predators');
     }
@@ -320,8 +346,13 @@ export class IslandScene extends Phaser.Scene {
       if (object.category !== 'animals' && object.category !== 'predators')
         this.blocked.add(`${object.x},${object.y}`);
     }
-    this.people = createSettlers(this.world, this.blocked);
-    for (const person of this.people) person.lives = this.options.lives;
+    if (saved) {
+      this.people = saved.people;
+      for (const position of saved.blocked) this.blocked.add(position);
+    } else {
+      this.people = createSettlers(this.world, this.blocked);
+      for (const person of this.people) person.lives = this.options.lives;
+    }
     this.wildlife = new WildlifeSimulation(
       this.world,
       this.people,
@@ -329,8 +360,10 @@ export class IslandScene extends Phaser.Scene {
       () => towerZones(this.settlement?.buildings ?? [], this.people),
       { predators: this.options.predators },
     );
+    if (saved) this.wildlife.restore(saved.wildlife);
     this.syncWildlifeArt();
     this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
+    if (saved) this.settlement.restore(saved.settlement);
     this.simulation = new GameSimulation(
       this.world,
       this.people,
@@ -339,6 +372,11 @@ export class IslandScene extends Phaser.Scene {
       this.calendar,
     );
     this.syncPeopleArt();
+    if (saved) {
+      this.drawSettlement();
+      this.syncStableAnimals();
+      this.syncGroundItems();
+    }
     this.peopleSignature = '';
     this.notifyPeople();
     for (let i = 0; i < 120; i++) {
@@ -2110,8 +2148,9 @@ export function createGame(
   seed: number,
   hooks: MapHooks,
   options: GameOptions = { predators: true },
+  save?: GameSave,
 ) {
-  const scene = new IslandScene(seed, hooks, options);
+  const scene = new IslandScene(seed, hooks, options, save);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',

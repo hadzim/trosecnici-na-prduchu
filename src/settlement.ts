@@ -29,6 +29,7 @@ import { StableSystem, type StableSystemHost } from './stable-system';
 import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { WorkerSystem, type WorkerSystemHost } from './worker-system';
 import type { World, WorldObject } from './world';
+import type { WildlifeSnapshot } from './wildlife';
 export { corralCapacity, corralCell } from './corral-layout';
 export {
   ACTIONS,
@@ -254,6 +255,54 @@ export class Settlement {
 
   private updateProduction(dt: number): void {
     return this.productionSystem.updateProduction(dt);
+  }
+
+  snapshot() {
+    return {
+      buildings: this.buildings,
+      storages: this.storages,
+      jobs: [...this.jobs],
+      released: this.released,
+      clock: this.clock,
+      buildingSerial: this.buildingSerial,
+      carrierSerial: this.carrierSerial,
+      nextScan: [...this.nextScan],
+      resourceTargets: [...this.resourceTargets],
+      harvestPiles: [...this.harvestPiles],
+      groundTargets: [...this.groundTargets],
+      buildingTargets: [...this.buildingTargets],
+      escorts: this.stableSystem.snapshotEscorts(),
+      corrals: this.buildings
+        .filter((b) => b.kind === 'stable' && b.progress >= 1)
+        .map((b) => {
+          const corral = this.corralSimulation(b);
+          corral.sync();
+          return [b.id, corral.simulation.snapshot()] as [string, WildlifeSnapshot];
+        }),
+    };
+  }
+
+  restore(saved: ReturnType<Settlement['snapshot']>) {
+    this.buildings = saved.buildings;
+    this.storages = saved.storages;
+    this.jobs = new Map(saved.jobs);
+    this.released = saved.released;
+    this.clock = saved.clock;
+    this.buildingSerial = saved.buildingSerial;
+    this.carrierSerial = saved.carrierSerial;
+    this.nextScan = new Map(saved.nextScan);
+    this.resourceTargets = new Map(saved.resourceTargets);
+    this.harvestPiles = new Map(saved.harvestPiles);
+    this.groundTargets = new Map(saved.groundTargets);
+    this.buildingTargets = new Map(saved.buildingTargets);
+    this.stableSystem.restoreEscorts(saved.escorts);
+    for (const [id, state] of saved.corrals) {
+      const building = this.buildings.find((b) => b.id === id);
+      if (!building) continue;
+      const corral = this.corralSimulation(building);
+      corral.sync();
+      corral.simulation.restore(state);
+    }
   }
   canProduce(id: string, item: string): boolean {
     return this.productionSystem.canProduce(id, item);

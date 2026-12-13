@@ -226,15 +226,23 @@ export const SPECIES: Record<
   },
 };
 
-export function randomFrom(seed: number): () => number {
+export type RandomSource = (() => number) & { state: number };
+
+export function randomFrom(seed: number): RandomSource {
   let state = seed >>> 0;
-  return () => {
-    state += 0x6d2b79f5;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  return Object.defineProperty(random, 'state', {
+    get: () => state,
+    set: (value: number) => {
+      state = value >>> 0;
+    },
+  }) as RandomSource;
 }
 
 export function toWorld(x: number, y: number): { x: number; y: number } {

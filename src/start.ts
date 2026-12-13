@@ -1,11 +1,25 @@
 import './style.css';
 import './start.css';
 import { parseSeed } from './game-options';
+import { launch, parseSave, readLocalSave, SAVE_LIMIT, type GameSave } from './game-save';
+
+function begin(saved?: GameSave) {
+  if (saved) {
+    launch.save = saved;
+    const url = new URL(location.href);
+    url.searchParams.set('mapa', String(saved.seed));
+    url.searchParams.set('zivoty', String(saved.options.lives ?? 'nekonecno'));
+    url.searchParams.set('selmy', saved.options.predators ? 'ano' : 'ne');
+    history.pushState({}, '', url);
+  }
+  document.querySelector<HTMLElement>('#start-menu')!.hidden = true;
+  document.querySelector<HTMLElement>('#app')!.hidden = false;
+  void import('./main');
+}
 
 const params = new URLSearchParams(location.search);
 if (parseSeed(params.get('mapa')) !== null) {
-  document.querySelector<HTMLElement>('#app')!.hidden = false;
-  void import('./main');
+  begin();
 } else {
   const menu = document.querySelector<HTMLElement>('#start-menu')!;
   const dialog = document.querySelector<HTMLDialogElement>('#free-play-dialog')!;
@@ -18,6 +32,32 @@ if (parseSeed(params.get('mapa')) !== null) {
   }
   map.value = String(seed);
   menu.hidden = false;
+  const resume = document.querySelector<HTMLButtonElement>('#continue-game')!;
+  const file = document.querySelector<HTMLInputElement>('#game-file')!;
+  const error = document.querySelector<HTMLElement>('#save-error')!;
+  const updateContinue = () => {
+    resume.disabled = !readLocalSave();
+  };
+  updateContinue();
+  window.addEventListener('pageshow', updateContinue);
+  resume.addEventListener('click', () => {
+    const saved = readLocalSave();
+    if (saved) begin(saved);
+    else updateContinue();
+  });
+  document.querySelector('#import-game')!.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const selected = file.files?.[0];
+    if (!selected) return;
+    file.value = '';
+    try {
+      if (selected.size > SAVE_LIMIT) throw new Error('Soubor hry je příliš velký.');
+      begin(parseSave(await selected.text()));
+    } catch (problem) {
+      error.textContent = problem instanceof Error ? problem.message : 'Hru se nepodařilo načíst.';
+      error.hidden = false;
+    }
+  });
   document.querySelector('#free-play')!.addEventListener('click', () => dialog.showModal());
   document.querySelector('#free-play-back')!.addEventListener('click', () => dialog.close());
   dialog.querySelector('form')!.addEventListener('submit', () => dialog.close());

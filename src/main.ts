@@ -1,5 +1,6 @@
 import { createGame, type MapHooks } from './game';
 import { parseGameOptions, parseSeed } from './game-options';
+import { launch, SAVE_KEY } from './game-save';
 import { actionIcon, buildingIcon } from './icons';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
@@ -59,7 +60,9 @@ $('#controls-hint').innerHTML =
   `${icons.mouse}<span>${navigator.maxTouchPoints > 0 ? 'Posun dvěma prsty · roztažením přibližuj' : 'Pravým táhni · levým vybírej · kolečkem přibližuj'}</span>`;
 
 const params = new URLSearchParams(location.search);
-const options = parseGameOptions(params);
+const initialSave = launch.save;
+launch.save = undefined;
+const options = initialSave?.options ?? parseGameOptions(params);
 if (!options.predators) {
   document.querySelector('.map-heading p')!.textContent = 'Na tomto ostrově nejsou šelmy.';
 }
@@ -328,7 +331,7 @@ const hooks: MapHooks = {
     }
   },
 };
-const { scene } = createGame(seed, hooks, options);
+const { scene } = createGame(seed, hooks, options, initialSave);
 
 function openMapInfo() {
   if (!world) return;
@@ -367,6 +370,26 @@ function renderPeople(people: Settler[], selected: string | null) {
   return peoplePanel.renderPeople(people, selected);
 }
 document.addEventListener('click', (event) => {
+  if ((event.target as Element).closest('#save-game, #export-game')) {
+    const saved = scene.snapshot();
+    const json = JSON.stringify(saved);
+    if ((event.target as Element).closest('#save-game')) {
+      try {
+        localStorage.setItem(SAVE_KEY, json);
+        toast('Hra uložena. V úvodním menu můžeš zvolit Pokračovat.');
+      } catch {
+        toast('Hru se nepodařilo uložit v prohlížeči. Zkus ji stáhnout do souboru.');
+      }
+    } else {
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `prduch-${saved.seed}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    return;
+  }
   const target = event.target as HTMLElement;
   const station = target.closest<HTMLElement>('[data-station]'),
     descend = target.closest<HTMLElement>('[data-descend]');
@@ -515,7 +538,12 @@ $('#new-island').addEventListener('click', () => {
   toast(`Objevili jsme ostrov #${seed}.`);
 });
 window.addEventListener('popstate', () => {
-  seed = parseSeed(new URL(location.href).searchParams.get('mapa')) ?? 2406;
+  const nextSeed = parseSeed(new URL(location.href).searchParams.get('mapa'));
+  if (nextSeed === null) {
+    location.reload();
+    return;
+  }
+  seed = nextSeed;
   scene.loadIsland(seed);
   saveSeed();
 });

@@ -15,7 +15,10 @@
         <h1>Ostrov Prduch</h1>
         <button type="button" disabled>Kampaň <small>Připravujeme</small></button>
         <button type="button" id="free-play">Volná hra</button>
-        <button type="button" disabled>Nahrát hru ze souboru <small>Připravujeme</small></button>
+        <button type="button" id="continue-game" disabled>Pokračovat</button>
+        <button type="button" id="import-game">Nahrát hru ze souboru</button>
+        <input id="game-file" type="file" accept=".json,application/json" hidden />
+        <p id="save-error" role="alert" hidden></p>
       </div>
     </main>
     <dialog id="free-play-dialog" aria-labelledby="free-play-title">

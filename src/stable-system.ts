@@ -47,6 +47,22 @@ export interface StableSystemHost {
 export class StableSystem {
   private escorts = new Map<string, { animal: WorldObject; stable: Building; follower: Settler }>();
   constructor(private host: StableSystemHost) {}
+  snapshotEscorts() {
+    return [...this.escorts].map(([personId, { animal, stable, follower }]) => ({
+      personId,
+      animalId: animal.id,
+      stableId: stable.id,
+      follower,
+    }));
+  }
+
+  restoreEscorts(saved: ReturnType<StableSystem['snapshotEscorts']>) {
+    for (const { personId, animalId, stableId, follower } of saved) {
+      const animal = this.host.world.objects.find((object) => object.id === animalId);
+      const stable = this.host.buildings.find((building) => building.id === stableId);
+      if (animal && stable) this.escorts.set(personId, { animal, stable, follower });
+    }
+  }
   corralNextCell(building: Building) {
     return this.nextCorralBlock(building)?.[0] ?? null;
   }
