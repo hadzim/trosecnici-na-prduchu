@@ -1,6 +1,7 @@
 export interface GameOptions {
   lives?: number;
   predators: boolean;
+  campaign?: true;
 }
 
 export function parseSeed(value: string | null) {
@@ -9,6 +10,7 @@ export function parseSeed(value: string | null) {
 }
 
 export function parseGameOptions(params: URLSearchParams): GameOptions {
+  if (params.get('kampan') === '1') return { campaign: true, predators: false };
   const lives = Number(params.get('zivoty'));
   return {
     lives: Number.isInteger(lives) && lives >= 1 && lives <= 5 ? lives : undefined,

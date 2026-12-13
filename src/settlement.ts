@@ -1,4 +1,5 @@
 import { CorralSimulation } from './corral-simulation';
+import type { Campaign } from './campaign';
 import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
 import { days } from './game-time';
@@ -242,6 +243,7 @@ export class Settlement {
     private people: Settler[],
     private blocked: Set<string>,
     private drops: DeathSite[],
+    readonly campaign?: Campaign,
   ) {
     const wreck = world.objects.find((o) => o.kind === 'wreck') ?? people[0].spawn;
     this.storages.push({
@@ -385,9 +387,10 @@ export class Settlement {
     return this.equipmentSystem.dropHeld(person, kind);
   }
   setAction(person: Settler, action: WorkAction) {
-    this.stableSystem.cancelEscort(person);
     if (isCarrier(person)) action = 'carry';
     if (action === 'hunt') action = 'move';
+    if (!this.allowsAction(action)) return;
+    this.stableSystem.cancelEscort(person);
     leaveTower(person);
     this.groundTargets.delete(person.id);
     this.resourceTargets.delete(person.id);
@@ -423,7 +426,13 @@ export class Settlement {
     return footprint(kind, x, y).map((cell) => ({ ...cell, valid: this.cellFree(cell.x, cell.y) }));
   }
   canPlace(x: number, y: number, kind: Building['kind'] = 'tower') {
-    return this.placementCells(kind, x, y).every((cell) => cell.valid);
+    return this.allowsBuilding(kind) && this.placementCells(kind, x, y).every((cell) => cell.valid);
+  }
+  allowsAction(action: WorkAction) {
+    return this.campaign?.allowsAction(action) ?? true;
+  }
+  allowsBuilding(kind: Building['kind']) {
+    return this.campaign?.allowsBuilding(kind) ?? true;
   }
   demolish(id: string) {
     const building = this.buildings.find((b) => b.id === id);
@@ -599,17 +608,19 @@ export class Settlement {
   target(person: Settler, object: WorldObject) {
     if (isCarrier(person)) return false;
     const action = person.action ?? 'move';
-    if (!matches(action, object)) return false;
+    if (!this.allowsAction(action) || !matches(action, object)) return false;
     this.setAction(person, action);
     this.resourceTargets.set(person.id, object.id);
     this.choose(person);
     return true;
   }
   targetBuilding(person: Settler, building: Building) {
+    if (!this.allowsAction('build')) return;
     this.buildingTargets.set(person.id, building.id);
     this.choose(person);
   }
   targetDrop(person: Settler, index: number) {
+    if (!this.allowsAction('carry')) return;
     this.setAction(person, 'carry');
     this.groundTargets.set(person.id, index);
     this.choose(person);
@@ -674,6 +685,7 @@ export class Settlement {
     this.nextScan.set(person.id, 0);
   }
   update(dt: number, advanceAnimals = true) {
+    this.campaign?.advance(this.people, this);
     this.stableSystem.updateEscorts(dt);
     this.clock += dt;
     this.updateProduction(dt);

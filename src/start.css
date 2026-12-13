@@ -108,3 +108,34 @@
 #back-to-start:hover {
   background: #24474b;
 }
+
+#new-island[hidden],
+#map-area:has(#campaign-objective:not([hidden])) .map-heading {
+  display: none;
+}
+
+#campaign-objective:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  left: 16px;
+  width: min(340px, calc(100% - 88px));
+  pointer-events: none;
+  padding: 10px 12px;
+  border: 1px solid #ffffff25;
+  border-radius: 10px;
+  background: #112e33ed;
+}
+
+#campaign-objective small {
+  color: var(--lime);
+  font-size: 10px;
+}
+#campaign-objective h2 {
+  font-size: 17px;
+  margin: 4px 0;
+}
+#campaign-objective p {
+  font-size: 13px;
+  margin: 0;
+}

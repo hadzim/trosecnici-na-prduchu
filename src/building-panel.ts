@@ -138,9 +138,13 @@ export function createBuildingPanel(context: {
     if (detail) detail.dataset.stamp = stamp;
   }
   function renderBuildMenu() {
-    const stamp = JSON.stringify(
-      context.scene.settlement.buildings.map((b) => [b.kind, b.progress >= 1]),
+    const available = (Object.keys(BUILDING_NAMES) as Building['kind'][]).filter((kind) =>
+      context.scene.settlement.allowsBuilding(kind),
     );
+    const stamp = JSON.stringify([
+      available,
+      context.scene.settlement.buildings.map((b) => [b.kind, b.progress >= 1]),
+    ]);
     if (
       context.view.kind === 'build-menu' &&
       document.querySelector<HTMLElement>('#build-menu')?.dataset.stamp === stamp
@@ -148,9 +152,7 @@ export function createBuildingPanel(context: {
       return;
     context.view = { kind: 'build-menu' };
     $('#context-content').innerHTML =
-      `<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom místo na trávě. Červená políčka označují překážku.</p><div class="build-grid">${(
-        Object.keys(BUILDING_NAMES) as Building['kind'][]
-      )
+      `<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom místo na trávě. Červená políčka označují překážku.</p><div class="build-grid">${available
         .map((kind) => {
           const size =
             kind === 'stable' ? '3 × 2 + 2 × 2' : `${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]}`;

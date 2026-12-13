@@ -437,7 +437,13 @@ každého panáčka (1 až 5 nebo nekonečno) a povolit či vypnout šelmy.
 První život je život, se kterým postava začíná. Po ztrátě posledního
 života zmizí z ostrova a její předměty zůstanou na místě úmrtí.
 Při vypnutých šelmách se šelmy ani později nepřistěhují.
-Odkaz na mapu nese nastavení volné hry. Kampaň je zatím v přípravě.
+Odkaz na mapu nese nastavení volné hry.
 V přehledu mapy lze ručně uložit aktuální hru do prohlížeče nebo
 ji stáhnout do souboru. Volba Pokračovat otevře poslední hru ručně
 uloženou v tomto prohlížeči. Načtení souboru spustí stav ze souboru.
+
+První kampaň První noc na Prduchu začíná bez šelem. Po prvním přesunu
+odemkne kácení a nošení. Po uložení dvou dřev ve vraku se odemkne
+těžba kamene. Jeden kámen ve vraku odemkne stavění a dům. Po schování
+dvou panáčků do stejného domu se odemkne skladiště. Dokončení skladiště
+zpřístupní ostatní akce a budovy. Uložená hra si pamatuje etapu kampaně.

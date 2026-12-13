@@ -1,4 +1,5 @@
 import type { GameOptions } from './game-options';
+import { FINAL_CAMPAIGN_STEP } from './campaign';
 import { BUILDING_NAMES } from './definitions';
 import { ITEM_IDS } from './item-types';
 import { RECIPES } from './production';
@@ -14,6 +15,7 @@ export interface GameSave {
   version: 1;
   seed: number;
   options: GameOptions;
+  campaignStep?: number;
   elapsed: number;
   simulationTime: number;
   people: Settler[];
@@ -239,6 +241,11 @@ export function parseSave(source: string): GameSave {
     value.seed > 999999 ||
     !record(value.options) ||
     typeof value.options.predators !== 'boolean' ||
+    !optional(value.options.campaign, (option) => option === true) ||
+    !optional(
+      value.campaignStep,
+      (step) => number(step) && natural(step) && step <= FINAL_CAMPAIGN_STEP,
+    ) ||
     !optional(
       value.options.lives,
       (lives) => number(lives) && Number.isInteger(lives) && lives >= 1 && lives <= 5,

@@ -9,6 +9,7 @@ import {
   inventoryCount,
   isCarrier,
   type Settler,
+  type WorkAction,
 } from './settlers';
 import { inTowerZone, towerZones } from './tower-defense';
 import { isProtected } from './wildlife';
@@ -112,15 +113,21 @@ export function createPeoplePanel(context: {
     if (!host.querySelector('#person-detail'))
       host.innerHTML = '<section id="person-detail"></section>';
     const detail = $('#person-detail');
-    if (detail.dataset.person !== person.id) {
+    const step = String(context.scene.settlement.campaign?.step ?? '');
+    if (detail.dataset.person !== person.id || detail.dataset.campaignStep !== step) {
       detail.dataset.person = person.id;
+      detail.dataset.campaignStep = step;
       detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
       $('#person-state').insertAdjacentHTML(
         'afterend',
         `<div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
           ACTIONS,
         )
-          .filter(([id]) => !isCarrier(person) || id === 'carry')
+          .filter(
+            ([id]) =>
+              (!isCarrier(person) || id === 'carry') &&
+              context.scene.settlement.allowsAction(id as WorkAction),
+          )
           .map(
             ([id, label]) =>
               `<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`,

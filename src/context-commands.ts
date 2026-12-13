@@ -52,6 +52,28 @@ export class ContextCommands {
     };
   }
   contextCommandAt(x: number, y: number): ContextCommand | null {
+    const command = this.resolve(x, y);
+    if (!command) return null;
+    const action =
+      command.kind === 'resource'
+        ? command.action
+        : command.kind === 'drop' || command.kind === 'supply'
+          ? 'carry'
+          : command.kind === 'build' || command.kind === 'catch'
+            ? command.kind
+            : undefined;
+    if (action && !this.host.settlement.allowsAction(action)) {
+      const message = 'Tuto akci odemkneš postupem v kampani.';
+      return {
+        kind: 'blocked',
+        message,
+        hint: { ...command.hint, available: false, detail: message },
+      };
+    }
+    return command;
+  }
+
+  private resolve(x: number, y: number): ContextCommand | null {
     const person = this.host.selectedPerson;
     if (!person) return null;
     const blocked = (label: string, message: string, icon = 'move'): ContextCommand => ({

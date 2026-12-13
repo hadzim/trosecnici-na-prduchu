@@ -202,6 +202,7 @@ const hooks: MapHooks = {
     emptyPanel();
     $('#loading').hidden = true;
     $('#map-area').setAttribute('data-ready', 'true');
+    renderCampaign();
   },
   select: renderSelection,
   position: (x, y) => {
@@ -278,6 +279,7 @@ const hooks: MapHooks = {
     if (window.innerWidth <= 760) setSidebar(true, true);
   },
   settlement: (settlement) => {
+    renderCampaign();
     if (view.kind === 'inventory') renderInventory();
     if (view.kind === 'drop') renderDrop(view.index);
     if (view.kind === 'build-menu') renderBuildMenu();
@@ -332,6 +334,20 @@ const hooks: MapHooks = {
   },
 };
 const { scene } = createGame(seed, hooks, options, initialSave);
+
+function renderCampaign() {
+  const campaign = scene.settlement.campaign;
+  if (!campaign) return;
+  const objective = $('#campaign-objective');
+  if (objective.dataset.step === String(campaign.step)) return;
+  objective.dataset.step = String(campaign.step);
+  objective.querySelector('h2')!.textContent = campaign.objective.title;
+  objective.querySelector('p')!.textContent = campaign.objective.task;
+  objective.hidden = false;
+  $<HTMLButtonElement>('#build-menu-button').disabled = !campaign.allowsBuilding('house');
+  $('#new-island').hidden = true;
+  renderPeople(scene.people, scene.selectedPerson?.id ?? null);
+}
 
 function openMapInfo() {
   if (!world) return;

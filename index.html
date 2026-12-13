@@ -13,7 +13,7 @@
       <div class="start-card">
         <img src="/favicon.svg" width="84" height="84" alt="" />
         <h1>Ostrov Prduch</h1>
-        <button type="button" disabled>Kampaň <small>Připravujeme</small></button>
+        <button type="button" id="start-campaign">Kampaň <small>První noc na Prduchu</small></button>
         <button type="button" id="free-play">Volná hra</button>
         <button type="button" id="continue-game" disabled>Pokračovat</button>
         <button type="button" id="import-game">Nahrát hru ze souboru</button>
@@ -59,6 +59,7 @@
         <main id="map-area" aria-label="Interaktivní mapa ostrova">
           <div id="game" tabindex="0" aria-label="Mapa. Posun pravým tlačítkem myši nebo dvěma prsty, přiblížení kolečkem či roztažením prstů. Fungují také šipky a klávesy plus a minus."></div>
           <div class="map-heading"><div class="map-tag"><span></span> NEPROZKOUMANÝ OSTROV</div><h2>Vítej na Prduchu.</h2><p>Pozor na šelmy. Ve dvojici je bezpečněji!</p></div>
+          <section id="campaign-objective" aria-live="polite" hidden><small>KAMPAŇ · PRVNÍ NOC NA PRDUCHU</small><h2></h2><p></p></section>
           <div class="map-tools"><button id="zoom-in" class="map-button" aria-label="Přiblížit mapu"></button><span id="zoom-label">100 %</span><button id="zoom-out" class="map-button" aria-label="Oddálit mapu"></button><span class="tool-divider"></span><button id="fit-map" class="map-button" aria-label="Ukázat celý ostrov"></button><button id="toggle-grid" class="map-button" aria-label="Zobrazit mřížku" aria-pressed="false"></button><button id="toggle-motion" class="map-button" aria-label="Pozastavit pohyb zvířat a moře" aria-pressed="false"></button></div>
           <div id="hover-label" hidden></div>
           <div class="map-caption"><span class="caption-marker"></span><div><strong>Nový domov čeká na objevení</strong><span>Klikni na strom, keř, skálu nebo zvíře.</span></div></div>

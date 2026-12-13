@@ -11,6 +11,7 @@ import { animalTraits as rawAnimalTraits } from './animal-rules';
 import { createArt, createPersonTextures, drawFoundation, drawHouse, drawTower, poly } from './art';
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
+import { Campaign } from './campaign';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
 import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
@@ -266,6 +267,7 @@ export class IslandScene extends Phaser.Scene {
       version: 1,
       seed: this.world.seed,
       options: this.options,
+      campaignStep: this.settlement.campaign?.step,
       elapsed: this.calendar.elapsed,
       simulationTime: this.simulationTime,
       people: this.people,
@@ -362,7 +364,13 @@ export class IslandScene extends Phaser.Scene {
     );
     if (saved) this.wildlife.restore(saved.wildlife);
     this.syncWildlifeArt();
-    this.settlement = new Settlement(this.world, this.people, this.blocked, this.deathSites);
+    this.settlement = new Settlement(
+      this.world,
+      this.people,
+      this.blocked,
+      this.deathSites,
+      this.options.campaign ? new Campaign(saved?.campaignStep) : undefined,
+    );
     if (saved) this.settlement.restore(saved.settlement);
     this.simulation = new GameSimulation(
       this.world,
@@ -1851,6 +1859,10 @@ export class IslandScene extends Phaser.Scene {
     return true;
   }
   startPlacement(kind: Building['kind'] | null) {
+    if (kind && this.settlement && !this.settlement.allowsBuilding(kind)) {
+      this.hooks.message('Tuto stavbu odemkneš postupem v kampani.');
+      return;
+    }
     this.placementKind = kind;
     this.placementPreview?.clear();
     if (kind) this.inspectedTower = null;

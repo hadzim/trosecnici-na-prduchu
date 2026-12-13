@@ -10,6 +10,7 @@ function begin(saved?: GameSave) {
     url.searchParams.set('mapa', String(saved.seed));
     url.searchParams.set('zivoty', String(saved.options.lives ?? 'nekonecno'));
     url.searchParams.set('selmy', saved.options.predators ? 'ano' : 'ne');
+    if (saved.options.campaign) url.searchParams.set('kampan', '1');
     history.pushState({}, '', url);
   }
   document.querySelector<HTMLElement>('#start-menu')!.hidden = true;
@@ -32,6 +33,9 @@ if (parseSeed(params.get('mapa')) !== null) {
   }
   map.value = String(seed);
   menu.hidden = false;
+  document.querySelector('#start-campaign')!.addEventListener('click', () => {
+    location.assign('?mapa=2406&kampan=1');
+  });
   const resume = document.querySelector<HTMLButtonElement>('#continue-game')!;
   const file = document.querySelector<HTMLInputElement>('#game-file')!;
   const error = document.querySelector<HTMLElement>('#save-error')!;
