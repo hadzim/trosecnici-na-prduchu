@@ -20,6 +20,25 @@ export const unit = (v: V): V => {
  * per construction stage; a depth buffer keeps beams behind the roof. */
 export class BuildingMesh {
   faces: Face[] = [];
+
+  below(height: number) {
+    const mesh = new BuildingMesh();
+    for (const face of this.faces) {
+      const points: V[] = [];
+      for (let i = 0; i < face.points.length; i++) {
+        const a = face.points[i];
+        const b = face.points[(i + 1) % face.points.length];
+        const inside = a[2] <= height;
+        if (inside) points.push(a);
+        if (inside !== b[2] <= height) {
+          const ratio = (height - a[2]) / (b[2] - a[2]);
+          points.push(a.map((value, j) => value + (b[j] - value) * ratio) as V);
+        }
+      }
+      if (points.length >= 3) mesh.faces.push({ points, color: face.color });
+    }
+    return mesh;
+  }
   face(points: V[], color: number | string, normal?: V) {
     const n = normal ?? unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
     if (dot(n, [1, 1, 5 / 6]) <= 0.001) return;

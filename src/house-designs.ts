@@ -86,11 +86,13 @@ function thatch(mesh: BuildingMesh) {
   mesh.beam([middle, back, ridge], [middle, front, ridge], 0.1, 0xe6b965);
 }
 
-export function houseDesignMesh(variant: DesignVariant) {
+export function houseDesignMesh(variant: DesignVariant, previewGround = true) {
   const mesh = new BuildingMesh();
-  for (let x = 0; x < 2; x++)
-    for (let y = 0; y < 2; y++)
-      mesh.box(x, y, -0.13, 0.99, 0.99, 0.13, (x + y) % 2 ? 0x8db160 : 0x97ba68);
+  if (previewGround) {
+    for (let x = 0; x < 2; x++)
+      for (let y = 0; y < 2; y++)
+        mesh.box(x, y, -0.13, 0.99, 0.99, 0.13, (x + y) % 2 ? 0x8db160 : 0x97ba68);
+  }
   mesh.box(0.13, 0.12, 0, 1.74, 1.58, 0.16, 0xaaa18b);
 
   if (variant === 'A') {

@@ -1,6 +1,5 @@
 ﻿import Phaser from 'phaser';
 import { factoryDesignMesh, type DesignKind } from './factory-designs';
-import { BuildingMesh, type V } from './isometric-building-art';
 const WIDTH = 320,
   HEIGHT = 320,
   RESOLUTION = 2,
@@ -27,22 +26,7 @@ export function factoryArtHeight(kind: string, progress: number) {
 export function factoryConstructionMesh(kind: DesignKind, progress: number) {
   const full = factoryDesignMesh(kind, 'C');
   if (progress >= 1) return full;
-  const mesh = new BuildingMesh(),
-    height = 0.16 + Math.max(0, progress) * 3.6;
-  for (const face of full.faces) {
-    const points: V[] = [];
-    for (let i = 0; i < face.points.length; i++) {
-      const a = face.points[i],
-        b = face.points[(i + 1) % face.points.length];
-      if (a[2] <= height) points.push(a);
-      if (a[2] <= height !== b[2] <= height) {
-        const t = (height - a[2]) / (b[2] - a[2]);
-        points.push(a.map((v, j) => v + (b[j] - v) * t) as V);
-      }
-    }
-    if (points.length >= 3) mesh.faces.push({ points, color: face.color });
-  }
-  return mesh;
+  return full.below(0.16 + Math.max(0, progress) * 3.6);
 }
 export function drawFactory(g: Phaser.GameObjects.Graphics, kind: string, progress: number) {
   let image = images.get(g);

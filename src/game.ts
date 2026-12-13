@@ -8,7 +8,7 @@ import {
   type AnimalVisual,
 } from './animal-art';
 import { animalTraits as rawAnimalTraits } from './animal-rules';
-import { createArt, createPersonTextures, drawFoundation, drawHouse, drawTower, poly } from './art';
+import { createArt, createPersonTextures, drawFoundation, drawTower, poly } from './art';
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
 import { Campaign } from './campaign';
@@ -17,6 +17,7 @@ import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import type { GameOptions } from './game-options';
 import type { GameSave } from './game-save';
+import { drawHouse, houseArtHeight } from './house-art';
 import {
   calendarLifeCycle,
   formatDuration,
@@ -740,7 +741,7 @@ export class IslandScene extends Phaser.Scene {
                   ? factoryArtHeight(b.kind, b.progress)
                   : b.kind === 'tower'
                     ? 245
-                    : 100 * size) &&
+                    : houseArtHeight(b.progress)) &&
           point.y < p.y + 24 * size
         );
       });
@@ -1983,7 +1984,7 @@ export class IslandScene extends Phaser.Scene {
               : stages >= 5
                 ? 190
                 : stages * 31 + 30
-            : (b.progress >= 1 ? 95 : (b.kind === 'house' ? 60 : 48) * b.progress + 20) * size;
+            : houseArtHeight(b.progress);
       this.buildingLabels
         .get(b.id)!
         .updateBuilding(
@@ -2011,12 +2012,15 @@ export class IslandScene extends Phaser.Scene {
         drawWarehouse(g, b.progress);
         continue;
       }
+      if (b.kind === 'house') {
+        drawHouse(g, b.progress);
+        continue;
+      }
       if (b.progress <= 0) continue;
       if (b.kind === 'tower') {
         drawTower(g, b.progress);
         continue;
       }
-      if (b.kind === 'house') drawHouse(g, b.progress);
     }
     this.syncGroundItems();
     this.syncStableAnimals();
