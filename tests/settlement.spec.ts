@@ -1,6 +1,35 @@
 import { selectOnMap } from './map-input';
 import { expect, test } from '@playwright/test';
 
+test('house inspector shows live recovery and lets a resting resident leave', async ({ page }) => {
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
+  const personId = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.scene.pause();
+    const person = scene.people[0];
+    const tile = scene.world.tiles.find((tile: { x: number; y: number }) =>
+      scene.settlement.canPlace(tile.x, tile.y, 'house'),
+    );
+    const house = scene.settlement.place('house', tile.x, tile.y);
+    house.progress = 1;
+    person.sheltered = house.id;
+    person.health = 50;
+    scene.inspectBuilding(house);
+    return person.id;
+  });
+  const recovery = page.locator(`[data-house-recovery="${personId}"]`);
+  await expect(recovery).toHaveText('50 / 100 · Zotavení za 2 dny');
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.settlement.update(15, false);
+    scene.hooks.settlement(scene.settlement);
+  });
+  await expect(recovery).toHaveText('75 / 100 · Zotavení za 1 den');
+  await page.locator(`[data-leave-id="${personId}"]`).click();
+  await expect(recovery).toHaveCount(0);
+});
+
 test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společně', async ({ page }) => {
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });

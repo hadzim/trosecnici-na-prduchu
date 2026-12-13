@@ -1,6 +1,7 @@
 import { demolitionControls } from './demolition-controls';
 import { corralCapacity } from './corral-layout';
 import type { IslandScene } from './game';
+import { days, formatDuration, HOUSE_RECOVERY_SECONDS } from './game-time';
 import { buildingIcon, itemIcon } from './icons';
 import type { View } from './panel-state';
 import { isFactory } from './production';
@@ -15,6 +16,7 @@ import {
   type Settlement,
 } from './settlement';
 import { hasBow, towerZones } from './tower-defense';
+import { actorMaxHealth, type Settler } from './settlers';
 import { SPECIES, objectName, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -67,6 +69,7 @@ export function createBuildingPanel(context: {
       }${demolitionControls(building)}</section>`;
   }
   function renderBuilding(building: Building) {
+    const occupants = context.scene.people.filter((p) => p.sheltered === building.id);
     const structural =
       building.kind === 'stable'
         ? {
@@ -82,7 +85,7 @@ export function createBuildingPanel(context: {
         : building;
     const stamp = JSON.stringify([
       structural,
-      context.scene.people.filter((p) => p.sheltered === building.id).map((p) => p.id),
+      occupants.map((p) => p.id),
       context.scene.settlement.storages.find((s) => s.id === building.id),
     ]);
     const previous = document.querySelector<HTMLElement>('#building-detail, #storage-detail');
@@ -90,8 +93,10 @@ export function createBuildingPanel(context: {
       context.view.kind === 'building' &&
       context.view.id === building.id &&
       previous?.dataset.stamp === stamp
-    )
+    ) {
+      if (building.kind === 'house' && building.progress >= 1) refreshHouseRecovery(occupants);
       return;
+    }
     context.view = { kind: 'building', id: building.id };
     const title = BUILDING_NAMES[building.kind];
     if (building.progress >= 1 && isFactory(building.kind)) {
@@ -119,23 +124,35 @@ export function createBuildingPanel(context: {
                       wood = context.scene.settlement.corralWood;
                     return `<div class="stable-actions"><button id="expand-corral" class="person-stop" data-building-id="${building.id}" ${canExpand && wood >= CORRAL_COST ? '' : 'disabled'}>Zvětšit ohradu o 2 × 2 · ${CORRAL_COST} dřeva</button>${context.donkeyTrainingPanel(building)}${!canExpand ? '<p class="section-hint">Ani ve větších spirálách není volný blok 2 × 2, který by navazoval celou stranou na ohradu.</p>' : wood < CORRAL_COST ? '<p class="section-hint">Ve skladech chybí dřevo.</p>' : ''}</div><h3>Ohrada</h3><p id="stable-count">Obsazeno ${animals.length} / ${capacity} zvířat</p><div class="storage-items stable-animals">${animals.map((a) => `<div><span class="item-label animal-label"><span class="animal-icon" aria-hidden="true">${SPECIES[a.kind].icon}</span><span data-animal-name="${a.id}">${objectName({ kind: a.kind, sex: a.sex, age: a.age } as WorldObject)}</span></span><strong data-animal-health="${a.id}">zdraví ${Math.round(a.health)}</strong><button class="release-animal" data-release-animal="${a.id}" data-stable="${building.id}" aria-label="Vypustit ${objectName({ kind: a.kind, sex: a.sex, age: a.age } as WorldObject)} na svobodu" title="Vypustit na svobodu">${context.icons.release}</button><small class="animal-needs" data-animal-needs="${a.id}">${context.stableNeeds(a)}</small></div>`).join('') || '<p>Ohrada je prázdná. Vyber trosečníka, zvol akci Chytit zvíře a klikni pravým tlačítkem na ovci, koně nebo oslíka.</p>'}</div><p class="section-hint">Zvířata v ohradě jsou v bezpečí před šelmami. Každé zvětšení o 2 × 2 stojí ${CORRAL_COST} dřeva a pojme jedno zvíře navíc. Zvířata se pasou, chodí k napajedlu a mohou mít mláďata, pokud je volné místo.</p>`;
                   })()
-                : `<h3>Schovaní obyvatelé</h3><p>${
-                    context.scene.people
-                      .filter((p) => p.sheltered === building.id)
-                      .map((p) => p.name)
-                      .join(', ') || 'Dům je prázdný.'
-                  }</p><p>Obsazeno ${context.scene.people.filter((p) => p.sheltered === building.id).length} / 2</p>`
+                : `<h3>Schovaní obyvatelé</h3><p>Obsazeno ${occupants.length} / 2</p><p class="section-hint">Uvnitř se každý den obnoví čtvrtina zdraví.</p><div class="storage-items">${occupants.map((person) => `<div><span>${person.name}</span><strong data-house-recovery="${person.id}"></strong></div>`).join('') || '<p>Dům je prázdný.</p>'}</div>`
         }</section>`;
 
-    if (building.kind === 'house' && building.progress >= 1)
-      for (const person of context.scene.people.filter((p) => p.sheltered === building.id))
+    if (building.kind === 'house' && building.progress >= 1) {
+      refreshHouseRecovery(occupants);
+      for (const person of occupants)
         $('#context-content').insertAdjacentHTML(
           'beforeend',
           `<button class="person-stop" data-leave-id="${person.id}">${person.name} · vyjít ven</button>`,
         );
+    }
     $('#context-content').insertAdjacentHTML('beforeend', demolitionControls(building));
     const detail = document.querySelector<HTMLElement>('#building-detail, #storage-detail');
     if (detail) detail.dataset.stamp = stamp;
+  }
+  function refreshHouseRecovery(occupants: Settler[]) {
+    for (const person of occupants) {
+      const label = $(`[data-house-recovery="${person.id}"]`);
+      const max = actorMaxHealth(person);
+      const remaining = (1 - person.health / max) * HOUSE_RECOVERY_SECONDS;
+      const recovery =
+        remaining <= 0
+          ? 'Plné zdraví'
+          : remaining < days(1)
+            ? 'Zotavení za méně než den'
+            : `Zotavení za ${formatDuration(remaining)}`;
+      const status = `${Math.floor(person.health)} / ${max} · ${recovery}`;
+      if (label.textContent !== status) label.textContent = status;
+    }
   }
   function renderBuildMenu() {
     const available = (Object.keys(BUILDING_NAMES) as Building['kind'][]).filter((kind) =>

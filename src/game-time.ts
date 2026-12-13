@@ -2,6 +2,7 @@ export const SECONDS_PER_DAY = 15;
 export const DAYS_PER_WEEK = 7;
 export const DAYS_PER_MONTH = 28;
 export const days = (value: number) => value * SECONDS_PER_DAY;
+export const HOUSE_RECOVERY_SECONDS = days(4);
 export const GESTATION = days(12);
 export const JUVENILE = days(24);
 export const POSTPARTUM = days(20);

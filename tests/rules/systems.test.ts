@@ -37,6 +37,28 @@ function factory() {
   return { ...f, building, store };
 }
 
+test('completed houses heal living residents proportionally and only while they stay', () => {
+  const { people, settlement } = fixture();
+  const [unarmored, armored, outside, dead, unfinished] = people;
+  const house: Building = { id: 'house', kind: 'house', x: 10, y: 10, progress: 1, materials: {} };
+  settlement.buildings.push(house, { ...house, id: 'site', progress: 0.5 });
+  unarmored.sheltered = armored.sheltered = dead.sheltered = house.id;
+  unfinished.sheltered = 'site';
+  unarmored.health = outside.health = unfinished.health = 50;
+  armored.health = 150;
+  dead.health = 0;
+  settlement.update(days(1), false);
+  assert.equal(unarmored.health, 75);
+  assert.equal(armored.health, 225);
+  assert.equal(outside.health, 50);
+  assert.equal(unfinished.health, 50);
+  assert.equal(dead.health, 0);
+  settlement.setAction(unarmored, 'move');
+  settlement.update(days(2), false);
+  assert.equal(unarmored.health, 75);
+  assert.equal(armored.health, 300);
+});
+
 test('construction outranks a much larger factory or reserve request', () => {
   assert.ok(compareEconomicDemand('wood', 'coal', { wood: 1 }, { coal: 50 }, { coal: 100 }) < 0);
   assert.ok(compareEconomicDemand('coal', 'stone', {}, { coal: 1 }, { stone: 20 }) < 0);

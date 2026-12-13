@@ -2,7 +2,7 @@ import { CorralSimulation } from './corral-simulation';
 import type { Campaign } from './campaign';
 import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
-import { days } from './game-time';
+import { days, HOUSE_RECOVERY_SECONDS } from './game-time';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryInputs, isFactory, RECIPES } from './production';
@@ -17,6 +17,7 @@ import {
   toolName,
 } from './settlement-helpers';
 import {
+  actorMaxHealth,
   buildable,
   findPathToAny,
   isCarrier,
@@ -708,7 +709,15 @@ export class Settlement {
         continue;
       }
       if (person.sheltered) {
-        person.workStatus = 'Schovaný v domě';
+        const house = this.buildings.find((building) => building.id === person.sheltered);
+        const maximum = actorMaxHealth(person);
+        if (house?.kind === 'house' && house.progress >= 1 && person.health < maximum) {
+          person.health = Math.min(
+            maximum,
+            person.health + (dt * maximum) / HOUSE_RECOVERY_SECONDS,
+          );
+        }
+        person.workStatus = person.health < maximum ? 'Zotavuje se v domě' : 'Schovaný v domě';
         continue;
       }
       let job = this.jobs.get(person.id);

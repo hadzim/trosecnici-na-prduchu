@@ -416,7 +416,10 @@ základní odstup 20 dní před další březostí, ovlivněný podmínkami
 populace. Platí také požadavky na zdraví, potravu, vodu a kapacitu.
 Šelma po ulovení a sežrání kořisti odpočívá; spánek je označen Zzz.
 
-Dokončený dům ukryje 2 lidi. Strážní věž pojme 1 člověka s lukem
+Dokončený dům ukryje 2 lidi. Uvnitř si živý panáček za herní den
+obnoví 25 % svého maximálního zdraví. Léčení skončí po úplném zotavení
+nebo při odchodu z domu. Detail domu ukazuje zdraví a odhad doby zotavení.
+Strážní věž pojme 1 člověka s lukem
 a pak chrání okolí do vzdálenosti 12 políček před šelmami.
 Při umisťování a výběru věže se oranžovou linkou ukazuje obrys území,
 které by chránila společně s již obsazenými věžemi. Políčka uvnitř
