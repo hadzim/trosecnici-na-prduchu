@@ -88,7 +88,7 @@ function ground(m: Mesh) {
   for (let i = 0; i < 5; i++)
     m.box(0.14 + i * 0.55, 2.73, 0.14, 0.5, 0.18, 0.025, i % 2 ? 0xc7bba0 : 0xa89b80);
 }
-function masonry(
+export function masonry(
   m: Mesh,
   x: number,
   y: number,
@@ -197,7 +197,7 @@ function tileSurface(m: Mesh, a: V, b: V, c: V, d: V, color: number, rows = 9, c
       m.beam(point(u, V, 0.012), point(U, V, 0.012), 0.025, DARK);
     }
 }
-function gable(
+export function gable(
   m: Mesh,
   x: number,
   y: number,
@@ -275,7 +275,7 @@ function chimney(m: Mesh, x: number, y: number, z: number, w = 0.42, h = 1.5, br
   m.box(x - 0.06, y - 0.06, z + h, w + 0.12, w + 0.12, 0.13, brick ? 0xc58b60 : 0xc7c0a5);
   m.box(x + 0.055, y + 0.055, z + h + 0.132, w - 0.11, w - 0.11, 0.012, 0x353c39);
 }
-function windowY(m: Mesh, x: number, y: number, z: number, w = 0.5, h = 0.55) {
+export function windowY(m: Mesh, x: number, y: number, z: number, w = 0.5, h = 0.55) {
   m.box(x - 0.04, y, z - 0.04, w + 0.08, 0.07, h + 0.08, LIGHT);
   m.box(x, y + 0.075, z, w, 0.012, h, 0x416361);
   m.box(x + 0.035, y + 0.09, z + 0.035, w - 0.07, 0.014, h - 0.07, 0x92b5aa);
@@ -283,7 +283,7 @@ function windowY(m: Mesh, x: number, y: number, z: number, w = 0.5, h = 0.55) {
   m.box(x, y + 0.11, z + h / 2 - 0.022, w, 0.035, 0.044, DARK);
   m.box(x - 0.07, y - 0.02, z - 0.09, w + 0.14, 0.22, 0.07, WOOD);
 }
-function windowX(m: Mesh, x: number, y: number, z: number, w = 0.5, h = 0.55) {
+export function windowX(m: Mesh, x: number, y: number, z: number, w = 0.5, h = 0.55) {
   m.box(x, y - 0.04, z - 0.04, 0.07, w + 0.08, h + 0.08, LIGHT);
   m.box(x + 0.08, y, z, 0.012, w, h, 0x416361);
   m.box(x + 0.1, y + 0.03, z + 0.03, 0.014, w - 0.06, h - 0.06, 0x92b5aa);

@@ -81,6 +81,9 @@ main {
   margin: auto;
   padding: 0 30px 130px;
 }
+#houses {
+  padding-bottom: 30px;
+}
 .design-section {
   padding: 25px 0 18px;
   scroll-margin-top: 15px;
