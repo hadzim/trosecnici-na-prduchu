@@ -149,13 +149,15 @@ export function createPeoplePanel(context: {
       detail.dataset.person = person.id;
       detail.dataset.campaignStep = step;
       detail.innerHTML = `
-        <div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div>
-        <p id="person-state"></p>
-        <p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p>
-        <meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter>
-        <div class="person-sections" role="group" aria-label="Detail postavy">
-          <button type="button" aria-controls="person-overview" data-person-section="overview">Přehled</button>
-          <button type="button" aria-controls="person-skills" data-person-section="skills">Dovednosti</button>
+        <div class="person-card-header">
+          <div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div>
+          <p id="person-state"></p>
+          <p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p>
+          <meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter>
+          <div class="person-sections" role="group" aria-label="Detail postavy">
+            <button type="button" aria-controls="person-overview" data-person-section="overview">Přehled</button>
+            <button type="button" aria-controls="person-skills" data-person-section="skills">Dovednosti</button>
+          </div>
         </div>
         <div id="person-overview">
           ${isCarrier(person) ? '' : '<p id="person-skill-summary" class="section-hint"></p>'}
@@ -182,7 +184,7 @@ export function createPeoplePanel(context: {
           <button id="give-move" class="new-island-button">Vybrat cíl na mapě</button>
           <button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>
         </div>
-        <section id="person-skills" aria-label="Dovednosti postavy" hidden>
+        <section id="person-skills" aria-label="Dovednosti postavy" tabindex="0" hidden>
           <dl>${SKILLS.filter((skill) => !isCarrier(person) || skill === 'carry')
             .map(
               (skill) =>
@@ -191,9 +193,17 @@ export function createPeoplePanel(context: {
             .join('')}</dl>
         </section>`;
       const sectionButtons = detail.querySelectorAll<HTMLButtonElement>('[data-person-section]');
+      const skills = $<HTMLElement>('#person-skills');
+      skills.addEventListener('keydown', (event) => {
+        if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key))
+          event.stopPropagation();
+      });
       function showSection(section: string) {
+        const wasShowingSkills = !skills.hidden;
+        const showSkills = section === 'skills';
         $<HTMLElement>('#person-overview').hidden = section !== 'overview';
-        $<HTMLElement>('#person-skills').hidden = section !== 'skills';
+        skills.hidden = !showSkills;
+        if (wasShowingSkills !== showSkills) host.scrollTop = 0;
         for (const button of sectionButtons)
           button.setAttribute('aria-pressed', String(button.dataset.personSection === section));
       }

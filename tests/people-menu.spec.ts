@@ -95,6 +95,37 @@ test('dovednosti jsou vidět u postavy a posila se po roce objeví v přehledu',
   await expect(page.locator('#person-detail h3')).toHaveText(newcomer);
 });
 
+test('dovednosti mají vlastní posuvník a ovládání postavy zůstává vidět', async ({ page }) => {
+  const skills = page.getByRole('region', { name: 'Dovednosti postavy' });
+  const skillsButton = page.getByRole('button', { name: 'Dovednosti', exact: true });
+  const lastSkill = skills.locator('[data-skill=carry]');
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 480 });
+    if (width === 390) await page.locator('#menu-toggle').click();
+    await page.locator('#people-menu-button').click();
+    await page.locator('[data-select-person=settler-0]').click();
+    await skillsButton.click();
+    const headerTop = (await skillsButton.boundingBox())!.y;
+    await expect(lastSkill).not.toBeInViewport();
+
+    if (width === 1280) {
+      await skills.hover();
+      await page.mouse.wheel(0, 1000);
+    } else {
+      await skills.focus();
+      await skills.press('ArrowDown');
+      await expect.poll(() => skills.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await skills.press('End');
+    }
+
+    await expect(lastSkill).toBeInViewport();
+    await expect(skillsButton).toBeInViewport();
+    expect((await skillsButton.boundingBox())!.y).toBe(headerTop);
+    expect(await page.locator('#context-content').evaluate((el) => el.scrollTop)).toBe(0);
+  }
+});
+
 for (const height of [667, 844]) {
   test(`přehled a výběr fungují na mobilu bez posouvání menu (${height})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height });

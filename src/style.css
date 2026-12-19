@@ -336,7 +336,8 @@ button.brand:focus-visible {
   scrollbar-width: thin;
   scrollbar-color: #93aca0 transparent;
 }
-#context-content:focus-visible {
+#context-content:focus-visible,
+#person-skills:focus-visible {
   outline: 2px solid var(--lime);
   outline-offset: -2px;
 }
@@ -392,6 +393,21 @@ button.brand:focus-visible {
   border-color: #d8eaaa;
   background: #d8eaaa;
   color: #243b2c;
+}
+#person-detail:has(#person-skills:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.person-card-header {
+  flex-shrink: 0;
+}
+#person-skills {
+  flex: 1;
+  min-height: 3rem;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: #93aca0 transparent;
 }
 #person-skills dl {
   margin: 4px 0 0;
