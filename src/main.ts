@@ -1,11 +1,12 @@
 import { createGame, type MapHooks } from './game';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, SAVE_KEY } from './game-save';
-import { actionIcon, buildingIcon } from './icons';
+import { actionIcon, buildingIcon, itemIcon } from './icons';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
   BUILDING_NAMES,
   CORRAL_COST,
+  ITEMS,
   type Building,
   type Livestock,
   type Settlement,
@@ -15,6 +16,20 @@ import { BERRY_MAX, objectName, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
+const stockBarItems = ['wood', 'stone', 'coal', 'iron', 'gold', 'steel', 'rope', 'meat', 'berries'];
+$('#resource-stock').innerHTML = stockBarItems
+  .map(
+    (kind) =>
+      `<span title="${ITEMS[kind]}">${itemIcon(kind)}<output aria-live="off" aria-label="${ITEMS[kind]}" data-stock-count="${kind}">0</output></span>`,
+  )
+  .join('');
+function renderStockBar(settlement: Settlement) {
+  const stock = settlement.warehouseStock;
+  for (const label of $('#resource-stock').querySelectorAll<HTMLElement>('[data-stock-count]')) {
+    const quantity = String(stock[label.dataset.stockCount!] ?? 0);
+    if (label.textContent !== quantity) label.textContent = quantity;
+  }
+}
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const icons = {
   search: icon('<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'),
@@ -278,6 +293,7 @@ const hooks: MapHooks = {
     if (window.innerWidth <= 760) setSidebar(true, true);
   },
   settlement: (settlement) => {
+    renderStockBar(settlement);
     renderCampaign();
     if (view.kind === 'inventory') renderInventory();
     if (view.kind === 'drop') renderDrop(view.index);

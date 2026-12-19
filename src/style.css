@@ -663,8 +663,33 @@ button:hover {
   border-radius: 7px;
 }
 .workspace {
-  height: calc(100dvh - 82px);
+  height: calc(100dvh - 112px);
   display: flex;
+}
+#resource-stock {
+  height: 30px;
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
+  gap: clamp(5px, 2vw, 22px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #19383b;
+  border-bottom: 1px solid var(--line);
+  color: #ebefda;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 8px;
+}
+#resource-stock > span {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+#resource-stock svg {
+  width: 15px;
+  height: 15px;
 }
 .sidebar {
   width: 278px;
@@ -1345,7 +1370,7 @@ dialog dl {
     gap: 10px;
   }
   .workspace {
-    height: calc(100dvh - 66px);
+    height: calc(100dvh - 96px);
   }
   .brand {
     gap: 9px;
