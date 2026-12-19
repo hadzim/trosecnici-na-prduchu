@@ -1,7 +1,7 @@
 import { bodySize, fitsUnderTree } from './body-size';
 import { equipped, startingEquipment } from './equipment';
 import { PathQueue } from './path-queue';
-import type { SkillPractice } from './skills';
+import type { Skill, SkillPractice } from './skills';
 import type { World } from './world';
 
 export interface Cell {
@@ -61,6 +61,7 @@ export interface Settler extends Cell {
   inventory: InventoryItem[];
   equipment?: InventoryItem[];
   skills?: SkillPractice;
+  study?: Skill;
   tower?: string;
   towerExit?: Cell;
   action?: WorkAction;
@@ -346,6 +347,7 @@ export function respawnSettler(person: Settler): DeathSite | null {
   person.path = [];
   person.action = 'move';
   person.sheltered = undefined;
+  person.study = undefined;
   person.workStatus = undefined;
   return site;
 }

@@ -762,6 +762,42 @@ export function charcoalKilnMesh() {
   bin(m, 2.06, 1.78, 0.68, 0.64, 'coal');
   return m;
 }
+
+export function schoolMesh(academy: boolean) {
+  const m = new Mesh();
+  ground(m);
+  const width = academy ? 2.55 : 2.05;
+  const depth = academy ? 2.1 : 1.63;
+  const eaves = academy ? 2.05 : 1.5;
+  const x = (3 - width) / 2;
+  const wallColor = academy ? 0xd9d3ba : 0xe7d4a0;
+  masonry(m, x, 0.38, 0.14, width, depth, eaves - 0.14, wallColor);
+  const front = 0.38 + depth;
+  doors(m, 1.17, front, 0.15, 0.66, 0.92);
+  windowY(m, x + 0.17, front, 0.58, 0.41, 0.47);
+  windowY(m, 1.93, front, 0.58, 0.41, 0.47);
+  windowX(m, x + width, 0.72, 0.58, 0.52, 0.47);
+  leanRoof(
+    m,
+    x - 0.09,
+    0.25,
+    width + 0.18,
+    depth + 0.27,
+    eaves + 0.54,
+    eaves,
+    academy ? 0x3e6682 : 0x587e70,
+  );
+  m.box(1.0, front + 0.1, 0.14, 1, 0.25, 0.1, 0xa59a84);
+  if (academy) {
+    windowY(m, 1.23, front, 1.42, 0.53, 0.4);
+    m.box(2.4, 0.68, eaves + 0.23, 0.24, 0.24, 0.54, 0xa89b80);
+    m.box(2.34, 0.62, eaves + 0.75, 0.36, 0.36, 0.11, 0xe0bb62);
+  } else {
+    m.box(1.24, front + 0.085, 1.17, 0.52, 0.045, 0.21, 0x8f6846);
+    m.box(1.34, front + 0.13, 1.22, 0.32, 0.015, 0.11, 0xf0dda8);
+  }
+  return m;
+}
 export function factoryDesignMesh(kind: DesignKind, variant: DesignVariant) {
   const m = new Mesh();
   ground(m);

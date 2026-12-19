@@ -1,6 +1,6 @@
 import type { GameOptions } from './game-options';
 import { FINAL_CAMPAIGN_STEP } from './campaign';
-import { BUILDING_NAMES } from './definitions';
+import { BUILDING_NAMES, isUpgradeable } from './definitions';
 import { isResource, ITEM_IDS } from './item-types';
 import { MAX_RESERVE_TARGET } from './economy';
 import { SECONDS_PER_YEAR } from './game-time';
@@ -85,6 +85,7 @@ const person = (value: unknown) =>
           member(skill, SKILLS) && number(seconds) && seconds >= 0 && seconds <= MAX_PRACTICE,
       ),
   ) &&
+  optional(value.study, (skill) => member(skill, SKILLS)) &&
   optional(value.equipment, inventory);
 const object = (value: unknown) =>
   record(value) &&
@@ -120,14 +121,16 @@ const building = (value: unknown) =>
     (upgraded) =>
       upgraded === true &&
       value.progress === 1 &&
-      (value.kind === 'house' || value.kind === 'warehouse' || value.kind === 'pantry'),
+      typeof value.kind === 'string' &&
+      isUpgradeable(value.kind),
   ) &&
   optional(
     value.upgrade,
     (upgrade) =>
       value.progress === 1 &&
       !value.upgraded &&
-      (value.kind === 'house' || value.kind === 'warehouse' || value.kind === 'pantry') &&
+      typeof value.kind === 'string' &&
+      isUpgradeable(value.kind) &&
       record(upgrade) &&
       number(upgrade.progress) &&
       upgrade.progress >= 0 &&

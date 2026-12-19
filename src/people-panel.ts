@@ -229,8 +229,12 @@ export function createPeoplePanel(context: {
           )
           .join('')}</div>`;
     }
-    $('#leave-house').hidden = !person.sheltered && !person.tower;
-    $('#leave-house').textContent = person.tower ? 'Sestoupit z věže' : 'Vyjít z domu';
+    $('#leave-house').hidden = !person.sheltered && !person.tower && !person.study;
+    $('#leave-house').textContent = person.study
+      ? 'Ukončit studium'
+      : person.tower
+        ? 'Sestoupit z věže'
+        : 'Vyjít z domu';
     $('#person-state').textContent = personActivity(person);
     $('#person-health').textContent =
       `Zdraví ${Math.round(person.health)} / ${actorMaxHealth(person)}`;
@@ -245,7 +249,9 @@ export function createPeoplePanel(context: {
     $('#person-protection').textContent = person.tower
       ? 'Na strážní věži'
       : person.sheltered
-        ? 'V bezpečí uvnitř domu'
+        ? person.study
+          ? 'V bezpečí při studiu'
+          : 'V bezpečí uvnitř domu'
         : person.health <= 0
           ? 'Za chvíli bude opět u lodi.'
           : inTowerZone(person, towerZones(context.scene.settlement.buildings, people))

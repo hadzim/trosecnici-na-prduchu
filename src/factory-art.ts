@@ -1,6 +1,11 @@
 ﻿import Phaser from 'phaser';
-import { charcoalKilnMesh, factoryDesignMesh, type DesignKind } from './factory-designs';
-type WorkshopArt = DesignKind | 'charcoal';
+import {
+  charcoalKilnMesh,
+  factoryDesignMesh,
+  schoolMesh,
+  type DesignKind,
+} from './factory-designs';
+type WorkshopArt = DesignKind | 'charcoal' | 'school' | 'academy';
 const WIDTH = 320,
   HEIGHT = 320,
   RESOLUTION = 2,
@@ -25,7 +30,12 @@ export function factoryArtHeight(kind: WorkshopArt, progress: number) {
 }
 /** The selected models rise progressively from their foundations. */
 export function factoryConstructionMesh(kind: WorkshopArt, progress: number) {
-  const full = kind === 'charcoal' ? charcoalKilnMesh() : factoryDesignMesh(kind, 'C');
+  const full =
+    kind === 'charcoal'
+      ? charcoalKilnMesh()
+      : kind === 'school' || kind === 'academy'
+        ? schoolMesh(kind === 'academy')
+        : factoryDesignMesh(kind, 'C');
   if (progress >= 1) return full;
   return full.below(0.16 + Math.max(0, progress) * 3.6);
 }

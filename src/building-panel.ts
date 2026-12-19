@@ -7,6 +7,8 @@ import { buildingIcon, itemIcon } from './icons';
 import { createMarketPanel } from './market-panel';
 import type { View } from './panel-state';
 import { isFactory } from './production';
+import { createSchoolPanel } from './school-panel';
+import { studySpeed } from './skills';
 import {
   BUILDING_NAMES,
   CORRAL_COST,
@@ -34,6 +36,7 @@ export function createBuildingPanel(context: {
   renderFactory: (building: Building) => void;
 }) {
   const renderMarket = createMarketPanel();
+  const renderSchool = createSchoolPanel();
   function renderStorage(
     settlement: Settlement,
     id: string,
@@ -81,9 +84,12 @@ export function createBuildingPanel(context: {
         ? 'Vylepšit dům'
         : building.kind === 'pantry'
           ? 'Vylepšit spižírnu'
-          : 'Vylepšit skladiště';
-    const units = building.kind === 'house' ? 'osoby' : 'předmětů';
-    return `<div class="building-upgrade">${work ? `<p class="upgrade-progress">Vylepšení · ${Math.round(work.progress * 100)} %</p>` : `<button class="person-stop" data-upgrade-building="${building.id}">${label}</button>`}<p class="section-hint">Kapacita ${base} → ${upgraded} ${units}</p><p class="section-hint">${work ? 'Dodáno / potřeba' : 'Cena vylepšení'}</p><div class="build-cost">${Object.entries(
+          : building.kind === 'school'
+            ? 'Vylepšit na akademii'
+            : 'Vylepšit skladiště';
+    const isSchool = building.kind === 'school';
+    const units = building.kind === 'house' || isSchool ? 'osoby' : 'předmětů';
+    return `<div class="building-upgrade">${work ? `<p class="upgrade-progress">Vylepšení · ${Math.round(work.progress * 100)} %</p>` : `<button class="person-stop" data-upgrade-building="${building.id}">${label}</button>`}<p class="section-hint">Kapacita ${base} → ${upgraded} ${units}${isSchool ? ` · praxe ${studySpeed()}× → ${studySpeed(true)}×` : ''}</p><p class="section-hint">${work ? 'Dodáno / potřeba' : 'Cena vylepšení'}</p><div class="build-cost">${Object.entries(
       cost,
     )
       .map(
@@ -95,6 +101,16 @@ export function createBuildingPanel(context: {
       )}</div>${work ? '<p class="section-hint">Suroviny musí donést postavy. Vylepšení dokončí trosečník s akcí Stavět.</p>' : ''}</div>`;
   }
   function renderBuilding(building: Building) {
+    if (building.kind === 'school' && building.progress >= 1) {
+      context.view = { kind: 'building', id: building.id };
+      renderSchool(
+        context.scene.settlement,
+        context.scene.people,
+        building,
+        renderUpgrade(building),
+      );
+      return;
+    }
     if (building.kind === 'market' && building.progress >= 1) {
       context.view = { kind: 'building', id: building.id };
       renderMarket(context.scene.settlement, building);
@@ -216,11 +232,13 @@ export function createBuildingPanel(context: {
                   ? `Místo pro ${buildingCapacity('pantry')} kusů jídla`
                   : kind === 'market'
                     ? 'Směna surovin 10 : 1'
-                    : kind === 'tower'
-                      ? 'Strážní ochoz se žlutou vlajkou'
-                      : isFactory(kind)
-                        ? 'Výroba · 5 míst pro každou vstupní surovinu'
-                        : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
+                    : kind === 'school'
+                      ? 'Studium dovedností pro dva trosečníky'
+                      : kind === 'tower'
+                        ? 'Strážní ochoz se žlutou vlajkou'
+                        : isFactory(kind)
+                          ? 'Výroba · 5 míst pro každou vstupní surovinu'
+                          : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
           return `<button class="build-choice" title="${blurb}" data-build-kind="${kind}" aria-pressed="${context.scene.placementKind === kind}"><strong>${buildingIcon(kind)}<span class="build-name">${BUILDING_NAMES[kind]}</span></strong><span class="build-size">${size}</span><span class="build-cost" aria-label="${COSTS[kind].wood} dřeva, ${COSTS[kind].stone} ${stone}"><span>${itemIcon('wood')}${COSTS[kind].wood}</span><span>${itemIcon('stone')}${COSTS[kind].stone}</span></span><small>${blurb} · postaveno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress >= 1).length} / rozestavěno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress < 1).length}</small></button>`;
         })
         .join(

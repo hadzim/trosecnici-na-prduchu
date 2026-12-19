@@ -59,6 +59,10 @@ export const actionIcon = (action: string) => svg(actionPaths[action] ?? actionP
 const buildingPaths = {
   charcoal:
     '<path d="m3 34 21-10 21 10-21 11Z" fill="#a49275"/><path d="m7 30 3-13 9-7 12 1 8 8 3 12-10 8H16Z" fill="#866d56"/><path d="m10 17 9-7 12 1 8 8-14 5Z" fill="#b79b7c"/><path d="M20 14V8h10v7l-4 3Z" fill="#655246"/><path d="M20 38V28l8-4 7 3v10Z" fill="#3e2e29"/><path d="m23 35 6-5 3 4-4 3Z" fill="#dc7648"/>',
+  school:
+    '<path d="m6 22 18 9v14L6 36Z" fill="#c6a575"/><path d="m24 31 18-9v14l-18 9Z" fill="#ead7ad"/><path d="m4 20 18-13 22 12-20 11Z" fill="#618775"/><path d="m4 20 20 10 20-11v4L24 34 4 24Z" fill="#446b60"/><path d="m9 29 7 4v5l-7-4Zm25 2 5-3v5l-5 3Z" fill="#8caeac"/><path d="m26 35 6-3v9l-6 3Z" fill="#84573c"/>',
+  academy:
+    '<path d="m5 21 19 9v16L5 37Z" fill="#b8af97"/><path d="m24 30 19-9v16l-19 9Z" fill="#e1d8bd"/><path d="m3 20 19-14 23 13-21 11Z" fill="#537b97"/><path d="m3 20 21 10 21-11v4L24 34 3 24Z" fill="#365775"/><path d="M32 14V5l6-3v9Z" fill="#d9b866"/><path d="m8 29 6 3v5l-6-3Zm27 0 5-3v5l-5 3Z" fill="#7fa6ae"/><path d="m26 35 7-4v9l-7 4Z" fill="#6c5346"/>',
   house:
     '<path d="m7 20 17 8v17L7 37Z" fill="#d1cdb5"/><path d="m24 28 17-8v17l-17 8Z" fill="#e4e6d9"/><path d="m4 15 20-10 20 10-20 10Z" fill="#218c9b"/><path d="m4 15 20 10 20-10v5L24 30 4 20Z" fill="#f1e7c7"/><path d="m4 15 20 10v3L4 18Z" fill="#17616f"/><path d="m24 25 20-10v3L24 28Z" fill="#1b7482"/><path d="m11 25 8 4v13l-8-4Z" fill="#705238"/><path d="m12 27 6 3v5l-6-3Z" fill="#a7beb8"/><path d="m15 29 0 5m-3-4 6 3" stroke="#493a2b" stroke-width="1"/><circle cx="17" cy="37" r="1" fill="#d6b46f"/><path d="m29 30 7-3v7l-7 3Z" fill="#719ea6" stroke="#f8f2d6"/><g fill="#53acb4"><ellipse cx="16" cy="14" rx="2.4" ry="1.3"/><ellipse cx="24" cy="10" rx="2.4" ry="1.3"/><ellipse cx="24" cy="18" rx="2.4" ry="1.3"/><ellipse cx="32" cy="14" rx="2.4" ry="1.3"/></g>',
   warehouse:

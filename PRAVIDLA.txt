@@ -458,10 +458,17 @@ například „3 měsíce“ nebo „víc než 2 týdny“.
 
 V detailu postavy jsou pod položkou „Dovednosti“ úroveň a praxe
 v kácení, těžbě kamene a nerostů, stavění, úpravě terénu, sběru,
-ochočování, lukostřelbě a nošení. Počítá se jen doba strávená
-prací, u nošení chůze s nákladem do cíle. Za každých 336 dní
+ochočování, lukostřelbě a nošení. Praxi z práce připisuje doba výkonu
+činnosti, u nošení chůze s nákladem do cíle. Za každých 336 dní
 praxe v jedné dovednosti stoupne její rychlost o 20 % původní
 rychlosti, nejvýše na dvojnásobek. Praxe a příchody se ukládají.
+
+Ve škole lze vybrat postavu a jednu dovednost ke studiu. Místo se
+rezervuje už při cestě. Po příchodu získává žák praxi čtyřnásobnou
+rychlostí. Škola pojme dva žáky. Po dosažení nejvyšší úrovně žák školu
+opustí. Studium lze kdykoli ukončit a jeho stav se ukládá s hrou.
+Za 8 dřev a 6 kamenů postavy vylepší školu na akademii se čtyřmi místy
+a osminásobnou rychlostí studia. Během vylepšování funguje původní škola.
 
 Zvířata mají samce, samice a mláďata. Při páření se objeví srdíčka;
 březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje

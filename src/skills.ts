@@ -1,5 +1,5 @@
 import { SECONDS_PER_DAY, SECONDS_PER_YEAR } from './game-time';
-import type { Settler, WorkAction } from './settlers';
+import type { Settler } from './settlers';
 
 export const SKILL_NAMES = {
   chop: 'Kácení dřeva',
@@ -18,9 +18,12 @@ export const SKILLS = Object.keys(SKILL_NAMES) as Skill[];
 export const MAX_SKILL_LEVEL = 6;
 const BONUS_PER_LEVEL = 20;
 export const MAX_PRACTICE = (MAX_SKILL_LEVEL - 1) * SECONDS_PER_YEAR;
+export const studySpeed = (academy = false) => (academy ? 8 : 4);
 
-export const isSkill = (action: WorkAction): action is Skill =>
+export const isSkill = (action: string): action is Skill =>
   Object.prototype.hasOwnProperty.call(SKILL_NAMES, action);
+export const canStudySkill = (person: Settler, skill: Skill) =>
+  (person.skills?.[skill] ?? 0) < MAX_PRACTICE;
 
 export const practicedDays = (person: Settler, skill: Skill) =>
   Math.floor((person.skills?.[skill] ?? 0) / SECONDS_PER_DAY);

@@ -38,7 +38,7 @@ export const ITEMS: Record<string, string> = {
   armor: 'Brnění',
 } satisfies Record<ItemKind, string>;
 export type BuildingKind =
-  'house' | 'warehouse' | 'pantry' | 'market' | 'tower' | 'stable' | FactoryKind;
+  'house' | 'warehouse' | 'pantry' | 'market' | 'school' | 'tower' | 'stable' | FactoryKind;
 export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   house: { wood: 2, stone: 1 },
   warehouse: { wood: 3, stone: 2 },
@@ -50,6 +50,7 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   toolshop: { wood: 5, stone: 4 },
   smithy: { wood: 4, stone: 5 },
   charcoal: { wood: 3, stone: 2 },
+  school: { wood: 5, stone: 4 },
 };
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'Dům',
@@ -58,6 +59,7 @@ export const BUILDING_NAMES: Record<BuildingKind, string> = {
   market: 'Obchodní centrum',
   tower: 'Strážní věž',
   stable: 'Stáj',
+  school: 'Škola',
   ...FACTORIES,
 };
 export const FOOTPRINTS: Record<BuildingKind, number> = {
@@ -71,15 +73,17 @@ export const FOOTPRINTS: Record<BuildingKind, number> = {
   toolshop: 3,
   smithy: 3,
   charcoal: 3,
+  school: 3,
 };
 export const CORRAL_COST = 3;
 export const CAPACITY_UPGRADES = {
   house: { base: 2, upgraded: 4, cost: { wood: 4, stone: 2 } },
   warehouse: { base: 100, upgraded: 200, cost: { wood: 6, stone: 4 } },
   pantry: { base: 30, upgraded: 60, cost: { wood: 4, stone: 3 } },
+  school: { base: 2, upgraded: 4, cost: { wood: 8, stone: 6 } },
 } as const;
-export function isUpgradeable(kind: BuildingKind): kind is keyof typeof CAPACITY_UPGRADES {
-  return kind === 'house' || kind === 'warehouse' || kind === 'pantry';
+export function isUpgradeable(kind: string): kind is keyof typeof CAPACITY_UPGRADES {
+  return Object.prototype.hasOwnProperty.call(CAPACITY_UPGRADES, kind);
 }
 export function buildingCapacity(kind: keyof typeof CAPACITY_UPGRADES, upgraded = false) {
   const capacity = CAPACITY_UPGRADES[kind];
@@ -139,6 +143,8 @@ export interface Building extends Cell, ConstructionWork {
   animals?: Livestock[];
   donkeyTraining?: { animalId: string; remaining: number };
 }
+export const buildingName = (building: Pick<Building, 'kind' | 'upgraded'>) =>
+  building.kind === 'school' && building.upgraded ? 'Akademie' : BUILDING_NAMES[building.kind];
 export interface Storage extends Cell {
   id: string;
   capacity: number;

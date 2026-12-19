@@ -8,7 +8,7 @@ import { Settlement } from '../../src/settlement';
 import type { Building } from '../../src/definitions';
 import { GameSimulation } from '../../src/simulation';
 import { GameCalendar, SECONDS_PER_YEAR, days } from '../../src/game-time';
-import { skillBonus } from '../../src/skills';
+import { MAX_PRACTICE, skillBonus } from '../../src/skills';
 import { WildlifeSimulation } from '../../src/wildlife';
 
 function fixture() {
@@ -121,6 +121,52 @@ test('workers supply the charcoal kiln and foundry orders produce physical coal 
       (drop) => drop.ownerId === foundry.id && drop.items.some((i) => i.kind === 'goldBrick'),
     ),
   );
+});
+
+test('school reserves seats on departure and improves to a four-seat academy through construction', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked);
+  const settlement = new Settlement(world, people, blocked, []);
+  const school = settlement.place('school', 5, 5)!;
+  const [first, second, third, fourth, fifth, builder] = people;
+  for (const person of people)
+    Object.assign(person, { x: 4, y: 5, path: [], action: 'move', inventory: [] });
+  assert.equal(settlement.sendToSchool(first, school, 'chop'), false);
+  school.progress = 1;
+  first.x = 2;
+  assert.equal(settlement.sendToSchool(first, school, 'chop'), true);
+  assert.equal(settlement.sendToSchool(second, school, 'carry'), true);
+  assert.equal(settlement.sendToSchool(third, school, 'stone'), false);
+  settlement.update(days(1), false);
+  assert.equal(first.skills?.chop, undefined);
+  advanceSettler(first, days(1), world);
+  settlement.update(0, false);
+  settlement.update(days(1), false);
+  assert.equal(first.skills?.chop, days(4));
+  assert.equal(second.skills?.carry, days(4));
+  assert.equal(first.skills?.stone, undefined);
+
+  assert.equal(settlement.upgradeBuilding(school.id), true);
+  assert.equal(settlement.sendToSchool(third, school, 'stone'), false);
+  school.upgrade!.materials = { wood: 8, stone: 6 };
+  builder.inventory = [{ kind: 'hammer', quantity: 1 }];
+  assert.equal(settlement.assign(builder, 'build', school.id, school), true);
+  settlement.update(days(4), false);
+  assert.equal(school.upgraded, true);
+  const before = first.skills!.chop!;
+  settlement.update(days(1), false);
+  assert.equal(first.skills?.chop, before + days(8));
+  assert.equal(settlement.sendToSchool(third, school, 'stone'), true);
+  assert.equal(settlement.sendToSchool(fourth, school, 'build'), true);
+  assert.equal(settlement.sendToSchool(fifth, school, 'mine'), false);
+  first.skills!.chop = MAX_PRACTICE - 1;
+  settlement.update(1, false);
+  assert.equal(first.skills?.chop, MAX_PRACTICE);
+  assert.equal(first.sheltered, undefined);
+  assert.equal(settlement.sendToSchool(fifth, school, 'mine'), true);
+  assert.equal(settlement.demolish(school.id), true);
+  assert.ok(people.every((person) => !person.sheltered && !person.study));
 });
 
 test('market exchanges ordinary stock atomically and leaves one resource at its entrance', () => {

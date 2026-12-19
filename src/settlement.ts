@@ -40,7 +40,15 @@ import {
   walkable,
 } from './settlers';
 import { StableSystem, type StableSystemHost } from './stable-system';
-import { isSkill, workProgress, workTime } from './skills';
+import {
+  canStudySkill,
+  isSkill,
+  practiceSkill,
+  SKILL_NAMES,
+  studySpeed,
+  workProgress,
+  workTime,
+} from './skills';
 import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { WorkerSystem, type WorkerSystemHost } from './worker-system';
 import { objectName, type World, type WorldObject } from './world';
@@ -455,6 +463,7 @@ export class Settlement {
     this.jobs.delete(person.id);
     person.action = action;
     person.sheltered = undefined;
+    person.study = undefined;
     person.workStatus = undefined;
     // Finish the current edge when changing jobs.
     person.path =
@@ -596,7 +605,10 @@ export class Settlement {
       const job = this.jobs.get(person.id),
         sheltered = person.sheltered === id,
         preferred = this.buildingTargets.get(person.id) === id;
-      if (sheltered) person.sheltered = undefined;
+      if (sheltered) {
+        person.sheltered = undefined;
+        person.study = undefined;
+      }
       if (preferred) this.buildingTargets.delete(person.id);
       if (sheltered || preferred || job?.target === id || job?.goal === id) {
         this.cancelJob(person);
@@ -687,6 +699,7 @@ export class Settlement {
       return false;
     if (person.health <= 0 || !this.approach(person, position, kind === 'terrain')) return false;
     person.sheltered = undefined;
+    person.study = undefined;
     this.jobs.set(person.id, { kind, target, progress: 0 });
     return true;
   }
@@ -694,6 +707,40 @@ export class Settlement {
     if (this.entryBlockReason(person, building)) return false;
     this.setAction(person, 'move');
     return this.assign(person, 'shelter', building.id, building);
+  }
+  schoolStudents(building: Building) {
+    return this.people.filter((person) => {
+      const job = this.jobs.get(person.id);
+      return (
+        person.health > 0 &&
+        !!person.study &&
+        (person.sheltered === building.id ||
+          (job?.kind === 'shelter' && job.target === building.id))
+      );
+    });
+  }
+  sendToSchool(person: Settler, building: Building, skill: string) {
+    if (
+      building.kind !== 'school' ||
+      building.progress < 1 ||
+      !this.buildings.includes(building) ||
+      isCarrier(person) ||
+      person.health <= 0 ||
+      person.study ||
+      person.tower ||
+      !isSkill(skill) ||
+      !canStudySkill(person, skill) ||
+      this.schoolStudents(building).length >= buildingCapacity('school', building.upgraded) ||
+      !this.approach(person, building)
+    )
+      return false;
+    const path = person.path;
+    this.setAction(person, 'move');
+    person.path = path;
+    person.study = skill;
+    person.workStatus = 'Jde studovat';
+    this.jobs.set(person.id, { kind: 'shelter', target: building.id, progress: 0 });
+    return true;
   }
   entryBlockReason(person: Settler, building: Building): string | null {
     if (isCarrier(person)) return 'Oslík nosič nemůže vstoupit do budovy.';
@@ -955,6 +1002,7 @@ export class Settlement {
     return object.category === 'trees' ? 'chop' : object.category === 'rocks' ? 'stone' : 'mine';
   }
   private cancelJob(person: Settler) {
+    if (this.jobs.get(person.id)?.kind === 'shelter') person.study = undefined;
     this.jobs.delete(person.id);
     person.path =
       Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
@@ -977,6 +1025,7 @@ export class Settlement {
       if (person.health <= 0) {
         this.jobs.delete(person.id);
         this.resourceTargets.delete(person.id);
+        person.study = undefined;
         continue;
       }
       if (person.tower) {
@@ -985,6 +1034,13 @@ export class Settlement {
       }
       if (person.sheltered) {
         const house = this.buildings.find((building) => building.id === person.sheltered);
+        if (house?.kind === 'school' && person.study) {
+          const skill = person.study;
+          practiceSkill(person, skill, dt * studySpeed(house.upgraded));
+          if (canStudySkill(person, skill)) person.workStatus = `Studuje · ${SKILL_NAMES[skill]}`;
+          else this.setAction(person, 'move');
+          continue;
+        }
         const maximum = actorMaxHealth(person);
         if (house?.kind === 'house' && house.progress >= 1 && person.health < maximum) {
           person.health = Math.min(
@@ -1077,25 +1133,27 @@ export class Settlement {
       }
       if (person.path.length) {
         person.workStatus =
-          job.kind === 'supply'
-            ? 'Nese materiál na stavbu'
-            : job.kind === 'deposit'
-              ? job.onlyTools
-                ? 'Vrací nástroje do skladu'
-                : 'Nese náklad do skladu'
-              : job.kind === 'tool'
-                ? `Jde pro ${toolName(job.tool!)}`
-                : job.kind === 'loot'
-                  ? 'Jde vyzvednout předměty'
-                  : job.kind === 'withdraw'
-                    ? 'Jde pro materiál do skladu'
-                    : job.kind === 'shelter' && person.action === 'auto'
-                      ? 'Jde si odpočinout do domu'
-                      : 'Jde k úkolu';
+          person.study && job.kind === 'shelter'
+            ? 'Jde studovat'
+            : job.kind === 'supply'
+              ? 'Nese materiál na stavbu'
+              : job.kind === 'deposit'
+                ? job.onlyTools
+                  ? 'Vrací nástroje do skladu'
+                  : 'Nese náklad do skladu'
+                : job.kind === 'tool'
+                  ? `Jde pro ${toolName(job.tool!)}`
+                  : job.kind === 'loot'
+                    ? 'Jde vyzvednout předměty'
+                    : job.kind === 'withdraw'
+                      ? 'Jde pro materiál do skladu'
+                      : job.kind === 'shelter' && person.action === 'auto'
+                        ? 'Jde si odpočinout do domu'
+                        : 'Jde k úkolu';
         continue;
       }
       if (dist(person, target) > 1.15) {
-        if (!this.approach(person, target)) this.jobs.delete(person.id);
+        if (!this.approach(person, target)) this.cancelJob(person);
         continue;
       }
       if (job.kind === 'equip') {
@@ -1161,7 +1219,9 @@ export class Settlement {
         this.jobs.delete(person.id);
         this.nextScan.set(person.id, 0);
       } else if (job.kind === 'shelter') {
-        if (
+        if (building?.kind === 'school') {
+          if (person.study) person.sheltered = building.id;
+        } else if (
           this.people.filter((p) => p.sheltered === building!.id || p.tower === building!.id)
             .length <
           (building!.kind === 'tower'
