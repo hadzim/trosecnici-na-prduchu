@@ -58,6 +58,49 @@ test('completed houses heal living residents proportionally and only while they 
   assert.equal(armored.health, 300);
 });
 
+test('upgrading a house pays from ordinary stores and doubles actual occupancy', () => {
+  const { world, people, blocked, settlement, drops } = fixture();
+  const tile = world.tiles.find((t) => {
+    const door = world.tileAt(t.x - 1, t.y);
+    return (
+      door?.terrain === 'grass' &&
+      !blocked.has(`${door.x},${door.y}`) &&
+      settlement.canPlace(t.x, t.y, 'house')
+    );
+  })!;
+  const house = settlement.place('house', tile.x, tile.y)!;
+  const [wreck] = settlement.storages;
+  wreck.items = { wood: 1, stone: 2 };
+  settlement.storages.push(
+    { id: 'warehouse', x: 0, y: 0, capacity: 100, items: { wood: 2 } },
+    { id: 'factory', x: 0, y: 0, capacity: 10, factory: 'toolshop', items: { wood: 5 } },
+  );
+  assert.equal(settlement.upgradeBuilding(house.id), false);
+  house.progress = 1;
+  assert.equal(settlement.upgradeBuilding(house.id), false);
+  assert.deepEqual(wreck.items, { wood: 1, stone: 2 });
+  for (const person of people.slice(0, 5)) Object.assign(person, { x: tile.x - 1, y: tile.y });
+  assert.equal(settlement.enter(people[0], house), true);
+  assert.equal(settlement.enter(people[1], house), true);
+  assert.equal(settlement.enter(people[2], house), false);
+  wreck.items.wood++;
+  assert.equal(settlement.upgradeBuilding(house.id), true);
+  assert.equal(settlement.upgradeBuilding(house.id), false);
+  assert.deepEqual(wreck.items, { wood: 0, stone: 0 });
+  assert.equal(settlement.storages[1].items.wood, 0);
+  assert.equal(settlement.storages[2].items.wood, 5);
+  assert.equal(settlement.enter(people[2], house), true);
+  assert.equal(settlement.enter(people[3], house), true);
+  assert.equal(settlement.enter(people[4], house), false);
+  settlement.update(0, false);
+  assert.equal(people.filter((person) => person.sheltered === house.id).length, 4);
+  assert.equal(settlement.demolish(house.id), true);
+  assert.deepEqual(drops.find((drop) => drop.ownerId === house.id)?.items, [
+    { kind: 'wood', quantity: 3 },
+    { kind: 'stone', quantity: 1 },
+  ]);
+});
+
 test('construction outranks a much larger factory or reserve request', () => {
   assert.ok(compareEconomicDemand('wood', 'coal', { wood: 1 }, { coal: 50 }, { coal: 100 }) < 0);
   assert.ok(compareEconomicDemand('coal', 'stone', {}, { coal: 1 }, { stone: 20 }) < 0);

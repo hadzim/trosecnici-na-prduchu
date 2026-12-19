@@ -2033,6 +2033,15 @@ dialog dl {
   font-size: 10px;
   line-height: 1.2;
 }
+.building-upgrade .section-hint {
+  margin: 4px 0;
+}
+.building-upgrade .build-cost {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
 #build-menu .build-grid .build-cost {
   display: flex;
   justify-content: center;

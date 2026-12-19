@@ -119,8 +119,8 @@ function renderMapInfo() {
 function renderSelection(object: WorldObject | null) {
   return objectPanel.renderSelection(object);
 }
-function renderStorage(settlement: Settlement, id: string, title: string, kind?: Building['kind']) {
-  return buildingPanel.renderStorage(settlement, id, title, kind);
+function renderStorage(settlement: Settlement, id: string, title: string) {
+  return buildingPanel.renderStorage(settlement, id, title);
 }
 
 function renderDrop(index: number) {
@@ -494,6 +494,13 @@ document.addEventListener('click', (event) => {
   if (target.closest('#cancel-placement')) scene.startPlacement(null);
   const demolition = target.closest<HTMLElement>('#demolish-building');
   if (demolition?.dataset.buildingId) scene.demolishBuilding(demolition.dataset.buildingId);
+  const upgrade = target.closest<HTMLElement>('[data-upgrade-building]');
+  if (upgrade) {
+    const id = upgrade.dataset.upgradeBuilding!;
+    if (scene.settlement.upgradeBuilding(id)) toast('Kapacita budovy se zvýšila.');
+    const building = scene.settlement.buildings.find((b) => b.id === id);
+    if (building) renderBuilding(building);
+  }
   const expand = target.closest<HTMLElement>('#expand-corral');
   if (expand?.dataset.buildingId) {
     if (scene.expandCorral(expand.dataset.buildingId))

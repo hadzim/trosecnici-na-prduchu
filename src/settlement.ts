@@ -54,12 +54,15 @@ export type { Building, BuildingKind, Job, Livestock, Storage } from './definiti
 import {
   ACTIONS,
   Building,
+  buildingCapacity,
+  CAPACITY_UPGRADES,
   CORRAL_COST,
   COSTS,
   demolitionRefund,
   footprint,
   FOOTPRINTS,
   initialCorral,
+  isUpgradeable,
   Job,
   Storage,
   targetSize,
@@ -100,9 +103,7 @@ export class Settlement {
       add: (...args: Parameters<EquipmentSystemHost['add']>) => owner.add(...args),
       free: (...args: Parameters<WorkerSystemHost['free']>) => owner.free(...args),
       cellFree: (...args: Parameters<StableSystemHost['cellFree']>) => owner.cellFree(...args),
-      get corralWood() {
-        return owner.corralWood;
-      },
+      spendWarehouseStock: (cost: Record<string, number>) => owner.spendWarehouseStock(cost),
       get blocked() {
         return owner.blocked;
       },
@@ -143,6 +144,9 @@ export class Settlement {
         owner.sortedRequests(...args),
       get corralWoodDemand() {
         return owner.corralWoodDemand;
+      },
+      get corralWood() {
+        return owner.corralWood;
       },
       get reserveDemand() {
         return owner.reserveDemand;
@@ -444,6 +448,34 @@ export class Settlement {
   allowsBuilding(kind: Building['kind']) {
     return this.campaign?.allowsBuilding(kind) ?? true;
   }
+  private spendWarehouseStock(cost: Record<string, number>) {
+    const storages = this.storages.filter((s) => !s.factory);
+    const stock = storageStock(storages);
+    if (!Object.entries(cost).every(([kind, quantity]) => (stock[kind] ?? 0) >= quantity))
+      return false;
+    for (const [kind, quantity] of Object.entries(cost)) {
+      let remaining = quantity;
+      for (const storage of storages) {
+        const taken = Math.min(storage.items[kind] ?? 0, remaining);
+        if (taken > 0) storage.items[kind] -= taken;
+        remaining -= taken;
+        if (!remaining) break;
+      }
+    }
+    return true;
+  }
+  upgradeBuilding(id: string) {
+    const building = this.buildings.find((b) => b.id === id);
+    if (!building || building.progress < 1 || building.upgraded || !isUpgradeable(building.kind))
+      return false;
+    const storage = this.storages.find((s) => s.id === id && !s.factory);
+    if (building.kind === 'warehouse' && !storage) return false;
+    if (!this.spendWarehouseStock(CAPACITY_UPGRADES[building.kind].cost)) return false;
+    building.upgraded = true;
+    if (storage && building.kind === 'warehouse')
+      storage.capacity = buildingCapacity('warehouse', building.upgraded);
+    return true;
+  }
   demolish(id: string) {
     const building = this.buildings.find((b) => b.id === id);
     if (!building) return false;
@@ -609,7 +641,10 @@ export class Settlement {
         p.tower === building.id ||
         (this.jobs.get(p.id)?.kind === 'shelter' && this.jobs.get(p.id)?.target === building.id),
     ).length;
-    if (occupied >= (building.kind === 'tower' ? TOWER_CAPACITY : 2))
+    if (
+      occupied >=
+      (building.kind === 'tower' ? TOWER_CAPACITY : buildingCapacity('house', building.upgraded))
+    )
       return building.kind === 'tower'
         ? 'Věž je obsazená. Pojme jednoho lučištníka.'
         : 'Dům je plný.';
@@ -959,7 +994,10 @@ export class Settlement {
       } else if (job.kind === 'shelter') {
         if (
           this.people.filter((p) => p.sheltered === building!.id || p.tower === building!.id)
-            .length < (building!.kind === 'tower' ? TOWER_CAPACITY : 2)
+            .length <
+          (building!.kind === 'tower'
+            ? TOWER_CAPACITY
+            : buildingCapacity('house', building!.upgraded))
         ) {
           if (building!.kind === 'tower') {
             if (!hasBow(person)) {
@@ -1004,7 +1042,7 @@ export class Settlement {
               id: building!.id,
               x: building!.x,
               y: building!.y,
-              capacity: 100,
+              capacity: buildingCapacity('warehouse'),
               items: {},
               size: FOOTPRINTS.warehouse,
             });

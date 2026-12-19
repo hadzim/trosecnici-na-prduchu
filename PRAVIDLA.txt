@@ -205,6 +205,7 @@ Vrak má kapacitu 10 kusů. Na začátku obsahuje:
   - 1 luk.
 
 Dokončené skladiště má kapacitu 100 jednotlivých předmětů.
+Jednorázové vylepšení za 6 dřev a 4 kameny ji zvýší na 200.
 Kapacita se počítá po kusech, nikoli po druzích zboží.
 
 Člověk unese v rukou nejvýše 2 kusy včetně nástrojů.
@@ -429,7 +430,11 @@ Trosečník s lukem v ruce může pravým kliknutím dostat příkaz
 a opakovaně střílí, dokud šelma žije. Výstřel ubere 30 zdraví
 a po ulovení zůstanou na místě 3 kusy masa.
 
-Dokončený dům ukryje 2 lidi. Uvnitř si živý panáček za herní den
+Dokončený dům ukryje 2 lidi. Jednorázové vylepšení za 4 dřeva
+a 2 kameny zvýší kapacitu na 4 lidi. Vylepšení domu i skladiště
+se hradí z běžných skladů, včetně vraku, a platí ihned. Při demolici
+se jeho cena započítá do vrácených surovin.
+Uvnitř domu si živý panáček za herní den
 obnoví 25 % svého maximálního zdraví. Léčení skončí po úplném zotavení
 nebo při odchodu z domu. Detail domu ukazuje zdraví a odhad doby zotavení.
 Strážní věž pojme 1 člověka s lukem

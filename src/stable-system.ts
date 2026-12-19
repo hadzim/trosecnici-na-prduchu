@@ -16,20 +16,12 @@ import {
 } from './settlers';
 import type { World, WorldObject } from './world';
 
-import {
-  Building,
-  CORRAL_COST,
-  DONKEY_TRAINING_TIME,
-  Job,
-  stableBase,
-  Storage,
-} from './definitions';
+import { Building, CORRAL_COST, DONKEY_TRAINING_TIME, Job, stableBase } from './definitions';
 
 export interface StableSystemHost {
   cellFree(x: number, y: number): boolean;
   buildings: Building[];
-  corralWood: number;
-  storages: Storage[];
+  spendWarehouseStock(cost: Record<string, number>): boolean;
   blocked: Set<string>;
   world: World;
   corrals: Map<string, CorralSimulation>;
@@ -97,17 +89,7 @@ export class StableSystem {
     if (!building || !building.corral) return false;
     const next = this.nextCorralBlock(building);
     if (!next) return false;
-    if (this.host.corralWood < CORRAL_COST) return false;
-    let remaining = CORRAL_COST;
-    for (const store of this.host.storages.filter((s) => !s.factory)) {
-      const take = Math.min(store.items.wood ?? 0, remaining);
-      if (take > 0) {
-        store.items.wood = (store.items.wood ?? 0) - take;
-        remaining -= take;
-      }
-      if (!remaining) break;
-    }
-    if (remaining > 0) return false;
+    if (!this.host.spendWarehouseStock({ wood: CORRAL_COST })) return false;
     for (const cell of next) this.host.blocked.add(`${cell.x},${cell.y}`);
     building.corral.push(...next);
     building.materials.wood = (building.materials.wood ?? 0) + CORRAL_COST;

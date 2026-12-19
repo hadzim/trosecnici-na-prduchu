@@ -17,6 +17,20 @@ test('a saved island resumes from the browser and from an exported file', async 
     );
     const house = scene.settlement.place('house', tile.x, tile.y);
     house.materials.wood = 1;
+    const warehouseTile = scene.world.tiles.find((tile: { x: number; y: number }) =>
+      scene.settlement.canPlace(tile.x, tile.y, 'warehouse'),
+    );
+    const warehouse = scene.settlement.place('warehouse', warehouseTile.x, warehouseTile.y);
+    warehouse.progress = 1;
+    scene.settlement.storages.push({
+      id: warehouse.id,
+      x: warehouse.x,
+      y: warehouse.y,
+      size: 3,
+      capacity: 100,
+      items: { wood: 6, stone: 3, steel: 2 },
+    });
+    scene.inspectBuilding(warehouse);
     scene.wildlife.agents[0].hunger = 23;
     scene.deathSites.push({
       x: person.x,
@@ -24,8 +38,24 @@ test('a saved island resumes from the browser and from an exported file', async 
       ownerId: person.id,
       items: [{ kind: 'stone', quantity: 1 }],
     });
-    return { house: house.id, person: person.id, animal: scene.wildlife.agents[0].object.id };
+    return {
+      house: house.id,
+      warehouse: warehouse.id,
+      person: person.id,
+      animal: scene.wildlife.agents[0].object.id,
+    };
   });
+  const upgrade = page.getByRole('button', { name: 'Vylepšit skladiště' });
+  await expect(upgrade).toBeDisabled();
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.settlement.storages.find((store: any) => store.id === 'wreck-store').items = { stone: 1 };
+    scene.hooks.settlement(scene.settlement);
+  });
+  await expect(upgrade).toBeEnabled();
+  await upgrade.click();
+  await expect(page.locator('#storage-detail .capacity')).toHaveText('Obsazeno 2 / 200');
+  await expect(upgrade).toHaveCount(0);
   await page.locator('#map-info-button').click();
   await page.getByRole('button', { name: 'Uložit hru', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Hra uložena');
@@ -37,7 +67,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', {
       timeout: 30000,
     });
-    return page.evaluate(({ house, person, animal }) => {
+    return page.evaluate(({ house, warehouse, person, animal }) => {
       const scene = (window as any).prduch;
       scene.scene.pause();
       const saved = scene.snapshot();
@@ -47,6 +77,9 @@ test('a saved island resumes from the browser and from an exported file', async 
         elapsed: Math.floor(saved.elapsed),
         lives: scene.people.find((p: { id: string }) => p.id === person).lives,
         wood: scene.settlement.buildings.find((b: { id: string }) => b.id === house).materials.wood,
+        upgraded: saved.settlement.buildings.find((b: { id: string }) => b.id === warehouse)
+          .upgraded,
+        storage: saved.settlement.storages.find((s: { id: string }) => s.id === warehouse).capacity,
         hunger: Math.floor(
           scene.wildlife.agents.find((a: { object: { id: string } }) => a.object.id === animal)
             .hunger,
@@ -64,6 +97,8 @@ test('a saved island resumes from the browser and from an exported file', async 
     elapsed: 240,
     lives: 2,
     wood: 1,
+    upgraded: true,
+    storage: 200,
     hunger: 23,
     carried: [{ kind: 'wood', quantity: 1 }],
     adinka: 'unicorn-mask',

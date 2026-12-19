@@ -59,6 +59,17 @@ export const FOOTPRINTS: Record<BuildingKind, number> = {
   smithy: 3,
 };
 export const CORRAL_COST = 3;
+export const CAPACITY_UPGRADES = {
+  house: { base: 2, upgraded: 4, cost: { wood: 4, stone: 2 } },
+  warehouse: { base: 100, upgraded: 200, cost: { wood: 6, stone: 4 } },
+} as const;
+export function isUpgradeable(kind: BuildingKind): kind is keyof typeof CAPACITY_UPGRADES {
+  return kind === 'house' || kind === 'warehouse';
+}
+export function buildingCapacity(kind: keyof typeof CAPACITY_UPGRADES, upgraded = false) {
+  const capacity = CAPACITY_UPGRADES[kind];
+  return upgraded ? capacity.upgraded : capacity.base;
+}
 export const DONKEY_TRAINING_TIME = days(3);
 export interface Livestock {
   id: string;
@@ -103,6 +114,7 @@ export interface Building extends Cell {
   id: string;
   kind: BuildingKind;
   progress: number;
+  upgraded?: true;
   materials: Record<string, number>;
   production?: { item: string; remaining: number; waiting?: boolean }[];
   corral?: Cell[];
@@ -122,6 +134,11 @@ export function demolitionRefund(building: Building): InventoryItem[] {
     materials = { ...COSTS[building.kind] };
     if (building.kind === 'stable')
       materials.wood += Math.max(0, corralCapacity(building) - 1) * CORRAL_COST;
+    if (building.upgraded && isUpgradeable(building.kind)) {
+      const { wood, stone } = CAPACITY_UPGRADES[building.kind].cost;
+      materials.wood += wood;
+      materials.stone += stone;
+    }
   } else materials = building.materials;
   return Object.entries(materials)
     .map(([kind, quantity]) => ({ kind, quantity: Math.floor(quantity / 2) }))

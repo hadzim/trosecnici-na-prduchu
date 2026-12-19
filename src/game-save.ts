@@ -93,6 +93,13 @@ const building = (value: unknown) =>
   member(value.kind, Object.keys(BUILDING_NAMES)) &&
   number(value.progress) &&
   items(value.materials) &&
+  optional(
+    value.upgraded,
+    (upgraded) =>
+      upgraded === true &&
+      value.progress === 1 &&
+      (value.kind === 'house' || value.kind === 'warehouse'),
+  ) &&
   optional(value.animals, (value) => list(value, animal)) &&
   optional(value.corral, (value) => list(value, cell)) &&
   optional(value.production, (value) =>
