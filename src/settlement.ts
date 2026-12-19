@@ -2,10 +2,16 @@ import { animalTraits } from './animal-rules';
 import { createArrival } from './arrivals';
 import { CorralSimulation } from './corral-simulation';
 import type { Campaign } from './campaign';
-import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
+import {
+  compareDemand,
+  compareEconomicDemand,
+  MAX_RESERVE_TARGET,
+  RESERVE_TARGETS,
+} from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
 import { days, HOUSE_RECOVERY_SECONDS } from './game-time';
 import { storageStock } from './inventory';
+import { isResource } from './item-types';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryInputs, isFactory, RECIPES } from './production';
@@ -175,6 +181,7 @@ export class Settlement {
         owner.fetchDemand(...args),
       canDeliver: (...args: Parameters<WorkerSystemHost['canDeliver']>) =>
         owner.canDeliver(...args),
+      canStoreReserve: (kind: string) => owner.logisticsSystem.canStoreReserve(kind),
       availableSupply: (...args: Parameters<WorkerSystemHost['availableSupply']>) =>
         owner.availableSupply(...args),
       sites: (...args: Parameters<WorkerSystemHost['sites']>) => owner.sites(...args),
@@ -240,12 +247,23 @@ export class Settlement {
   get corralWoodDemand() {
     return Math.max(0, this.corralWoodRequired() - this.corralWood);
   }
+  reserveTargets: Record<string, number> = { ...RESERVE_TARGETS };
+  setReserveTarget(kind: string, quantity: number) {
+    if (
+      !isResource(kind) ||
+      !Number.isInteger(quantity) ||
+      quantity < 0 ||
+      quantity > MAX_RESERVE_TARGET
+    )
+      return false;
+    this.reserveTargets[kind] = quantity;
+    return true;
+  }
   get reserveDemand() {
     const result: Record<string, number> = {};
-    for (const [kind, target] of Object.entries(RESERVE_TARGETS)) {
-      const stored = this.storages
-        .filter((s) => !s.factory)
-        .reduce((n, s) => n + (s.items[kind] ?? 0), 0);
+    const stock = this.warehouseStock;
+    for (const [kind, target] of Object.entries(this.reserveTargets)) {
+      const stored = stock[kind] ?? 0;
       if (stored < target) result[kind] = target - stored;
     }
     return result;
@@ -294,6 +312,7 @@ export class Settlement {
     return {
       buildings: this.buildings,
       storages: this.storages,
+      reserveTargets: this.reserveTargets,
       jobs: [...this.jobs],
       released: this.released,
       clock: this.clock,
@@ -320,6 +339,7 @@ export class Settlement {
   restore(saved: ReturnType<Settlement['snapshot']>) {
     this.buildings = saved.buildings;
     this.storages = saved.storages;
+    this.reserveTargets = { ...RESERVE_TARGETS, ...saved.reserveTargets };
     this.jobs = new Map(saved.jobs);
     this.released = saved.released;
     this.clock = saved.clock;
@@ -1012,6 +1032,15 @@ export class Settlement {
         this.cancelJob(person);
         continue;
       }
+      if (
+        job.kind === 'resource' &&
+        job.reserve &&
+        job.item &&
+        (!this.reserveDemand[job.item] || !this.logisticsSystem.canStoreReserve(job.item))
+      ) {
+        this.cancelJob(person);
+        continue;
+      }
       if (job.kind === 'supply' && !this.needsCargo(building!, person)) {
         this.cancelJob(person);
         continue;
@@ -1195,7 +1224,8 @@ export class Settlement {
         if (job.progress >= 1) {
           if (action === 'gather') {
             const berries = object!.berries ?? 0;
-            object!.berries = berries - this.add(person, 'berries', Math.floor(berries));
+            const available = job.reserve ? Math.min(1, Math.floor(berries)) : Math.floor(berries);
+            object!.berries = berries - this.add(person, 'berries', available);
             this.jobs.delete(person.id);
             this.choose(person);
             continue;

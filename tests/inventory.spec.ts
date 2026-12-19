@@ -104,7 +104,7 @@ test('sidebar tools open a live inventory and it fits on mobile without scrollin
   );
   await page.locator('#inventory-button').click();
   await expect(page.locator('#inventory-panel')).toBeVisible();
-  await expect(page.locator('.inventory-entry')).toHaveCount(15);
+  await expect(page.locator('.inventory-entry')).toHaveCount(17);
   await expect(page.locator('[data-item=wood] strong')).toHaveText('10');
   await expect(page.locator('[data-item=armor] strong')).toHaveText('2');
   await expect(page.locator('[data-item=axe] strong')).toHaveText('3');
@@ -147,4 +147,23 @@ test('sidebar tools open a live inventory and it fits on mobile without scrollin
   }
   await page.locator('#clear-selection').click();
   await expect(page.locator('#inventory-panel')).toHaveCount(0);
+});
+
+test('lišta zásob dovolí změnit společné cíle a otevřít inventář', async ({ page }) => {
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
+  await page.setViewportSize({ width: 390, height: 667 });
+  await page.locator('#resource-stock').click();
+  const wood = page.locator('[data-reserve-target=wood]');
+  const coal = page.locator('[data-reserve-target=coal]');
+  await expect(wood).toHaveValue('20');
+  await wood.fill('0');
+  await wood.press('Tab');
+  await coal.fill('12');
+  await coal.press('Tab');
+  await expect(page.locator('[data-reserve-target=berries]')).toBeInViewport();
+  await page.locator('#open-inventory').click();
+  await page.locator('#open-reserves').click();
+  await expect(wood).toHaveValue('0');
+  await expect(coal).toHaveValue('12');
 });

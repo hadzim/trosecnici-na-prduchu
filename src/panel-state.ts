@@ -1,6 +1,7 @@
 export type View =
   | { kind: 'none' }
   | { kind: 'inventory' }
+  | { kind: 'reserves' }
   | { kind: 'map' }
   | { kind: 'build-menu' }
   | { kind: 'people' }

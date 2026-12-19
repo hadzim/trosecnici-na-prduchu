@@ -73,6 +73,8 @@ export const productionAction = (kind: string): WorkAction | undefined =>
     ? 'chop'
     : kind === 'stone'
       ? 'stone'
-      : ['iron', 'coal', 'gold'].includes(kind)
-        ? 'mine'
-        : undefined;
+      : kind === 'berries'
+        ? 'gather'
+        : ['iron', 'coal', 'gold'].includes(kind)
+          ? 'mine'
+          : undefined;

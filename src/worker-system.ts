@@ -49,6 +49,7 @@ export interface WorkerSystemHost {
   factoryDemand: Record<string, number>;
   demand: Record<string, number>;
   canDeliver(kind: string): boolean;
+  canStoreReserve(kind: string): boolean;
   availableSupply(kind: string, reserve?: boolean): number;
   world: World;
   sites(person: Settler): Building[];
@@ -79,7 +80,8 @@ export class WorkerSystem {
     const action = person.action ?? 'move';
     if (action === 'move' && person.inventory.every((i) => isEquipment(i.kind))) return;
     let effective: WorkAction = action,
-      product: string | undefined;
+      product: string | undefined,
+      forReserve = false;
     if (action === 'gather' && this.host.deliverDemandCargo(person)) return;
     if (action === 'auto' || action === 'carry') {
       if (this.host.deliverDemandCargo(person)) return;
@@ -132,12 +134,13 @@ export class WorkerSystem {
             const task = productionAction(kind);
             if (
               task &&
-              this.host.canDeliver(kind) &&
+              this.host.canStoreReserve(kind) &&
               this.host.availableSupply(kind, true) < reserve[kind] &&
               this.host.world.objects.some((o) => matches(task, o) && resourceProduct(o) === kind)
             ) {
               effective = task;
               product = kind;
+              forReserve = true;
               break;
             }
           }
@@ -245,7 +248,9 @@ export class WorkerSystem {
     }
     for (const object of this.resourceCandidates(person, effective, product))
       if (this.host.assign(person, 'resource', object.id, object)) {
-        this.host.jobs.get(person.id)!.item = product;
+        const job = this.host.jobs.get(person.id)!;
+        job.item = product;
+        if (forReserve) job.reserve = true;
         return;
       }
   }

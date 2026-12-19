@@ -20,6 +20,7 @@ export const ITEM_PRIORITY: Record<string, number> = {
   steel: 5,
 } satisfies Record<ItemKind, number>;
 export const RESERVE_TARGETS: Record<string, number> = { wood: 20, stone: 20 };
+export const MAX_RESERVE_TARGET = 10_000;
 export function compareDemand(
   a: string,
   b: string,

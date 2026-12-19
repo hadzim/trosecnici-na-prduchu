@@ -61,17 +61,18 @@ Poptávka sama žádné předměty nevytváří ani nepřemisťuje.
 Suroviny musí někdo získat a fyzicky přinést.
 
 
-3. ZÁSOBY PRO BUDOUCÍ STAVĚNÍ
----------------------------
+3. SKLADOVÉ ZÁSOBY
+-----------------
 
 Ekonomika vytváří samostatnou nízkoprioritní poptávku po zásobě:
 
   - 20 kusů dřeva.
   - 20 kusů kamene.
 
-Jde o společný cíl pro běžné sklady včetně vraku, nikoli o 20 kusů
-v každém jednotlivém skladu. Vstupy odložené ve výrobnách se do této
-volné zásoby nezapočítávají.
+Cíle lze upravit kliknutím na horní lištu zásob nebo z inventáře.
+Výchozí cíl pro ostatní suroviny je 0. Nula vypne poptávku po doplnění.
+Sleduje se společný stav skladišť, vraku a spižíren. Vstupy odložené
+ve výrobnách se do volné zásoby nezapočítávají. Cíle se ukládají s hrou.
 
 Poptává se pouze rozdíl do cílového množství. Při zásobě 16 dřev
 chybí 4 dřeva. Při dosažení 20 poptávka zanikne a po spotřebování
@@ -81,11 +82,13 @@ Tato poptávka nikdy nepřebije požadavek stavby ani výrobny.
 Je to cílová zásoba, nikoli zákaz skladovat více předmětů získaných
 ruční prací nebo přinesených z jiných míst.
 
-Nejdřív se využívají už existující klády a kameny na zemi.
+Nejdřív se využívají už existující suroviny na zemi.
 Při rozhodování o další těžbě se berou v úvahu také nesené kusy
 a probíhající těžba, aby všichni nezískávali zbytečně totéž.
 Po zajištění zásob automatika přestane těžit jen kvůli jejich doplnění.
 Pokud se materiál nemá kam uložit, doplňování zásoby čeká na místo.
+Automatika dokáže těžit nastavené nerosty a sbírat bobule. Maso
+a výrobky získává z dostupných předmětů. Objednávky výroby zadává hráč.
 
 
 4. AUTOMATIKA, TĚŽBA A NOŠENÍ
@@ -240,7 +243,7 @@ Přehled Inventář je pod ikonou nad levým menu vedle stavění.
 Sčítá kusy v rukou a brašnách, na těle,
 ve skladech, na zemi a dodané k rozestavěným budovám.
 Zabudovaný materiál hotových staveb už nepočítá jako volné předměty.
-Tento celkový přehled je odlišný od cílové volné zásoby 20 + 20
+Tento celkový přehled je odlišný od nastavitelné cílové zásoby
 v běžných skladech.
 Horní lišta zobrazuje zásoby dřeva, kamene, uhlí, železa, zlata,
 oceli, lan, masa a bobulí ve skladech, ve vraku a ve spižírnách.

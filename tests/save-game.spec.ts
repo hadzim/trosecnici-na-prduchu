@@ -11,6 +11,8 @@ test('a saved island resumes from the browser and from an exported file', async 
     scene.scene.pause();
     scene.calendar.elapsed = SECONDS_PER_YEAR + 240;
     scene.simulation.advanceSettlement(0, true);
+    scene.settlement.setReserveTarget('wood', 0);
+    scene.settlement.setReserveTarget('berries', 12);
     const person = scene.people[0];
     person.lives = 2;
     person.inventory = [{ kind: 'wood', quantity: 1 }];
@@ -93,6 +95,7 @@ test('a saved island resumes from the browser and from an exported file', async 
         wood: scene.settlement.buildings.find((b: { id: string }) => b.id === house).materials.wood,
         upgrade: saved.settlement.buildings.find((b: { id: string }) => b.id === warehouse).upgrade,
         storage: saved.settlement.storages.find((s: { id: string }) => s.id === warehouse).capacity,
+        reserveTargets: saved.settlement.reserveTargets,
         hunger: Math.floor(
           scene.wildlife.agents.find((a: { object: { id: string } }) => a.object.id === animal)
             .hunger,
@@ -115,6 +118,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     wood: 1,
     upgrade: { materials: { wood: 6, stone: 4 }, progress: 0.5 },
     storage: 100,
+    reserveTargets: { wood: 0, stone: 20, berries: 12 },
     hunger: 23,
     carried: [{ kind: 'wood', quantity: 1 }],
     adinka: 'unicorn-mask',

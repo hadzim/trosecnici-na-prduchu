@@ -707,6 +707,7 @@ button:hover {
   display: flex;
 }
 #resource-stock {
+  width: 100%;
   height: 30px;
   display: flex;
   justify-content: safe center;
@@ -715,7 +716,9 @@ button:hover {
   overflow-x: auto;
   scrollbar-width: none;
   background: #19383b;
+  border: 0;
   border-bottom: 1px solid var(--line);
+  cursor: pointer;
   color: #ebefda;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -730,6 +733,34 @@ button:hover {
 #resource-stock svg {
   width: 15px;
   height: 15px;
+}
+#resource-stock:hover {
+  background: #23484a;
+}
+.reserve-table {
+  width: 100%;
+  margin-bottom: 10px;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.reserve-table th,
+.reserve-table td {
+  border-bottom: 1px solid #ffffff19;
+  padding: 3px 4px;
+  text-align: right;
+}
+.reserve-table th:first-child {
+  text-align: left;
+}
+.reserve-table input {
+  width: 56px;
+  padding: 3px 2px 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #19383b;
+  color: #ebefda;
+  font: inherit;
 }
 .sidebar {
   width: 278px;
@@ -2179,7 +2210,7 @@ dialog dl {
   }
 }
 
-.sidebar:has(#inventory-panel) #inventory-button {
+.sidebar:has(#inventory-panel, #reserve-panel) #inventory-button {
   background: #d8eaaa;
   color: #243b2c;
 }
@@ -2187,8 +2218,19 @@ dialog dl {
   margin-bottom: 10px;
   padding-bottom: 7px;
 }
-#inventory-panel h2 {
+.inventory-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 8px;
+}
+.inventory-heading h2 {
+  margin: 0;
+}
+.inventory-heading button {
+  font-size: 11px;
+  padding: 4px 7px;
 }
 #inventory-panel > .section-hint {
   font-size: 11px;

@@ -209,7 +209,7 @@ export class LogisticsSystem {
     if (
       person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind)) ||
       !this.host.reserveDemand[kind] ||
-      !this.stores(person).some((s) => count(s.items) < s.capacity)
+      !this.canStoreReserve(kind)
     )
       return false;
     if (!this.host.drops.some((d) => d.items.some((i) => i.kind === kind && i.quantity > 0)))
@@ -326,10 +326,10 @@ export class LogisticsSystem {
       .sort((a, b) => dist(person, a) - dist(person, b));
   }
   canDeliver(kind: string) {
-    return (
-      this.host.storages.some((s) => !s.factory && storageRoom(s, kind) > 0) ||
-      this.host.buildings.some((b) => this.missing(b, kind) > 0)
-    );
+    return this.canStoreReserve(kind) || this.host.buildings.some((b) => this.missing(b, kind) > 0);
+  }
+  canStoreReserve(kind: string) {
+    return this.host.storages.some((s) => !s.factory && storageRoom(s, kind) > 0);
   }
   fetchGround(
     person: Settler,

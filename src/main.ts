@@ -2,6 +2,7 @@ import { createGame, type MapHooks } from './game';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, SAVE_KEY } from './game-save';
 import { actionIcon, buildingIcon, itemIcon } from './icons';
+import { RESOURCE_KINDS } from './item-types';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
   BUILDING_NAMES,
@@ -16,13 +17,10 @@ import { BERRY_MAX, objectName, type World, type WorldObject } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
-const stockBarItems = ['wood', 'stone', 'coal', 'iron', 'gold', 'steel', 'rope', 'meat', 'berries'];
-$('#resource-stock').innerHTML = stockBarItems
-  .map(
-    (kind) =>
-      `<span title="${ITEMS[kind]}">${itemIcon(kind)}<output aria-live="off" aria-label="${ITEMS[kind]}" data-stock-count="${kind}">0</output></span>`,
-  )
-  .join('');
+$('#resource-stock').innerHTML = RESOURCE_KINDS.map(
+  (kind) =>
+    `<span title="${ITEMS[kind]}">${itemIcon(kind)}<output aria-live="off" aria-label="${ITEMS[kind]}" data-stock-count="${kind}">0</output></span>`,
+).join('');
 function renderStockBar(settlement: Settlement) {
   const stock = settlement.warehouseStock;
   for (const label of $('#resource-stock').querySelectorAll<HTMLElement>('[data-stock-count]')) {
@@ -296,6 +294,7 @@ const hooks: MapHooks = {
     renderStockBar(settlement);
     renderCampaign();
     if (view.kind === 'inventory') renderInventory();
+    if (view.kind === 'reserves') inventoryPanel.renderReserves();
     if (view.kind === 'drop') renderDrop(view.index);
     if (view.kind === 'build-menu') renderBuildMenu();
     if (view.kind === 'map') renderMapInfo();
@@ -374,6 +373,15 @@ function openMapInfo() {
 }
 $('#map-info-button').addEventListener('click', openMapInfo);
 $('#sidebar-map-button').addEventListener('click', openMapInfo);
+function openReserves() {
+  if (!world) return;
+  scene.startPlacement(null);
+  scene.selectPerson(null);
+  scene.selectObject(null);
+  inventoryPanel.renderReserves();
+  if (window.innerWidth <= 760) setSidebar(true);
+}
+$('#resource-stock').addEventListener('click', openReserves);
 $('#inventory-button').addEventListener('click', () => {
   if (!world) return;
   scene.startPlacement(null);
@@ -400,6 +408,13 @@ $('#build-menu-button').addEventListener('click', () => {
 function renderPeople(people: Settler[], selected: string | null) {
   return peoplePanel.renderPeople(people, selected);
 }
+$('#context-content').addEventListener('change', (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.dataset.reserveTarget) return;
+  const kind = input.dataset.reserveTarget;
+  scene.settlement.setReserveTarget(kind, input.valueAsNumber);
+  input.value = String(scene.settlement.reserveTargets[kind] ?? 0);
+});
 document.addEventListener('click', (event) => {
   if ((event.target as Element).closest('#save-game, #export-game')) {
     const saved = scene.snapshot();
@@ -422,6 +437,8 @@ document.addEventListener('click', (event) => {
     return;
   }
   const target = event.target as HTMLElement;
+  if (target.closest('#open-reserves')) openReserves();
+  if (target.closest('#open-inventory')) renderInventory();
   const station = target.closest<HTMLElement>('[data-station]'),
     descend = target.closest<HTMLElement>('[data-descend]');
   if (station) {

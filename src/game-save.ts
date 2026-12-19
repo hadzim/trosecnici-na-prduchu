@@ -1,7 +1,8 @@
 import type { GameOptions } from './game-options';
 import { FINAL_CAMPAIGN_STEP } from './campaign';
 import { BUILDING_NAMES } from './definitions';
-import { ITEM_IDS } from './item-types';
+import { isResource, ITEM_IDS } from './item-types';
+import { MAX_RESERVE_TARGET } from './economy';
 import { SECONDS_PER_YEAR } from './game-time';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
@@ -187,6 +188,15 @@ function wildlife(value: unknown) {
 function settlement(value: unknown) {
   return (
     record(value) &&
+    optional(
+      value.reserveTargets,
+      (targets) =>
+        record(targets) &&
+        Object.entries(targets).every(
+          ([kind, target]) =>
+            isResource(kind) && number(target) && natural(target) && target <= MAX_RESERVE_TARGET,
+        ),
+    ) &&
     list(value.buildings, building) &&
     list(
       value.storages,

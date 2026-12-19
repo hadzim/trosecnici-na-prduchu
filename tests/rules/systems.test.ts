@@ -76,6 +76,48 @@ function flatWorld(): World {
   };
 }
 
+test('a pantry reserve can trigger automatic gathering when the wreck is full', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1', '8,6']);
+  const [person] = createSettlers(world, blocked);
+  const settlement = new Settlement(world, [person], blocked, []);
+  const pantry = settlement.place('pantry', 5, 6)!;
+  pantry.progress = 1;
+  settlement.storages.push({
+    id: pantry.id,
+    x: pantry.x,
+    y: pantry.y,
+    capacity: 30,
+    items: {},
+    size: 2,
+    pantry: true,
+  });
+  Object.assign(person, { x: 7, y: 6, action: 'auto', inventory: [] });
+  world.objects.push({
+    id: 'bush',
+    kind: 'berries',
+    category: 'berries',
+    x: 8,
+    y: 6,
+    variant: 0,
+    berries: 5,
+  });
+  settlement.storages[0].items = { stone: 10 };
+  settlement.setReserveTarget('wood', 0);
+  settlement.setReserveTarget('stone', 0);
+  settlement.setReserveTarget('berries', 2);
+  for (let i = 0; i < 300; i++) {
+    advanceSettler(person, 0.1);
+    settlement.update(0.1, false);
+  }
+  assert.equal(settlement.warehouseStock.berries, 2);
+  assert.deepEqual(settlement.reserveDemand, {});
+  const restored = new Settlement(world, [], blocked, []);
+  restored.restore(structuredClone(settlement.snapshot()));
+  assert.deepEqual(restored.reserveTargets, { wood: 0, stone: 0, berries: 2 });
+  assert.deepEqual(restored.reserveDemand, {});
+});
+
 test('work experience advances only the practiced skill and speeds up the next task', () => {
   const world = flatWorld();
   const blocked = new Set(['1,1', '5,4']);
