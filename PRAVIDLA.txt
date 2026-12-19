@@ -83,9 +83,10 @@ Tato poptávka nikdy nepřebije požadavek stavby ani výrobny.
 Je to cílová zásoba, nikoli zákaz skladovat více předmětů získaných
 ruční prací nebo přinesených z jiných míst.
 
-Nejdřív se využívají už existující suroviny na zemi.
-Při rozhodování o další těžbě se berou v úvahu také nesené kusy
-a probíhající těžba, aby všichni nezískávali zbytečně totéž.
+Nejdřív se využívají už existující dostupné suroviny na zemi.
+Při rozhodování o další těžbě se berou v úvahu dodávky na cestě
+do skladu a probíhající těžba do zásoby. Suroviny na nepřístupném
+místě doplňování zásob nezastaví.
 Po zajištění zásob automatika přestane těžit jen kvůli jejich doplnění.
 Pokud se materiál nemá kam uložit, doplňování zásoby čeká na místo.
 Automatika dokáže těžit nastavené nerosty a sbírat bobule. Maso

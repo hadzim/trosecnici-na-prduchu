@@ -49,12 +49,13 @@ export interface WorkerSystemHost {
   constructionDemand: Record<string, number>;
   factoryDemand: Record<string, number>;
   demand: Record<string, number>;
-  canDeliver(kind: string): boolean;
+  canDeliver(kind: string, person?: Settler): boolean;
   canStoreReserve(kind: string, person: Settler): boolean;
   canSupplyDemand(person: Settler, kind: string, construction: boolean): boolean;
   canGetTool(person: Settler, kind: string): boolean;
   fetchTool(person: Settler, kind: string): boolean;
-  availableSupply(kind: string, reserve?: boolean): number;
+  availableSupply(kind: string): number;
+  incomingReserveSupply(kind: string): number;
   world: World;
   sites(person: Settler): Building[];
   missing(building: Building, kind: string): number;
@@ -148,7 +149,7 @@ export class WorkerSystem {
             const tool = task && toolFor(task);
             if (
               task &&
-              this.host.availableSupply(kind, true) < reserve[kind] &&
+              this.host.incomingReserveSupply(kind) < reserve[kind] &&
               this.host.world.objects.some(
                 (o) => matches(task, o) && resourceProduct(o) === kind,
               ) &&
@@ -192,7 +193,7 @@ export class WorkerSystem {
       person.workStatus = 'Čeká na volnou ohradu ve stáji';
       return;
     }
-    if (effective === 'gather' && !this.host.canDeliver('berries')) {
+    if (effective === 'gather' && !this.host.canDeliver('berries', person)) {
       person.workStatus = 'Čeká na místo pro bobule';
       return;
     }
@@ -252,14 +253,21 @@ export class WorkerSystem {
         ),
       ),
     ];
-    for (const kind of kinds)
-      if (this.host.canDeliver(kind) && this.host.fetchGround(person, kind)) return;
-    if (kinds.length) {
+    for (const kind of kinds) if (this.host.fetchGround(person, kind)) return;
+    if (kinds.length && !kinds.some((kind) => this.host.canDeliver(kind, person))) {
       person.workStatus = 'Čeká na místo ve skladu nebo na stavbu';
       return;
     }
+    const claimed = new Set(
+      [...this.host.jobs.values()]
+        .filter((job) => job.kind === 'resource')
+        .map((job) => job.target),
+    );
     for (const object of this.resourceCandidates(person, effective, product))
-      if (this.host.assign(person, 'resource', object.id, object)) {
+      if (
+        !((object.category === 'trees' || object.category === 'rocks') && claimed.has(object.id)) &&
+        this.host.assign(person, 'resource', object.id, object)
+      ) {
         const job = this.host.jobs.get(person.id)!;
         job.item = product;
         if (forReserve) job.reserve = true;

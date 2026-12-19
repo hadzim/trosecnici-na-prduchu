@@ -637,6 +637,44 @@ test('loose reserves only keep automatic settlers outside when they can reach st
   assert.equal(person.sheltered, house.id);
 });
 
+test('automatic workers fill a custom wood target despite inaccessible logs', () => {
+  const world = flatWorld();
+  for (const tile of world.tiles) if (tile.x === 8) tile.terrain = 'sea';
+  world.objects.push({ id: 'pine', kind: 'pine', category: 'trees', x: 5, y: 5, variant: 0 });
+  const blocked = new Set(['1,1', '5,5']);
+  const [person] = createSettlers(world, blocked);
+  Object.assign(person, {
+    x: 3,
+    y: 3,
+    path: [],
+    inventory: [{ kind: 'axe', quantity: 1 }],
+    action: 'auto',
+  });
+  const drops: DeathSite[] = [
+    { ownerId: 'inaccessible-logs', x: 10, y: 3, items: [{ kind: 'wood', quantity: 30 }] },
+    { ownerId: 'nearby-logs', x: 4, y: 3, items: [{ kind: 'wood', quantity: 1 }] },
+  ];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  settlement.storages[0].items = { wood: 2 };
+  settlement.setReserveTarget('wood', 7);
+  settlement.setReserveTarget('stone', 0);
+
+  settlement.update(0, false);
+  assert.deepEqual(person.inventory, [
+    { kind: 'axe', quantity: 1 },
+    { kind: 'wood', quantity: 1 },
+  ]);
+  for (let tick = 0; tick < 1000 && settlement.reserveDemand.wood; tick++) {
+    advanceSettler(person, 0.1, world);
+    settlement.update(0.1, false);
+  }
+  assert.equal(settlement.warehouseStock.wood, 7);
+  assert.equal(settlement.reserveDemand.wood, undefined);
+  assert.equal(drops[0].items[0].quantity, 30);
+  assert.equal(drops[1].items.length, 0);
+  assert.equal(drops.find((drop) => drop.ownerId === 'pine')?.items[0]?.quantity, 1);
+});
+
 for (const source of ['storage', 'ground'] as const) {
   test(`workers reserve the last axe from ${source} and leave another task available`, () => {
     const world = flatWorld();

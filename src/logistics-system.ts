@@ -274,13 +274,12 @@ export class LogisticsSystem {
     this.host.jobs.get(person.id)!.reserve = true;
     return true;
   }
-  availableSupply(kind: string, reserve = false) {
-    let total = reserve
-      ? 0
-      : this.host.storages.filter((s) => !s.factory).reduce((n, s) => n + (s.items[kind] ?? 0), 0);
+  availableSupply(kind: string) {
+    let total = this.host.storages
+      .filter((s) => !s.factory)
+      .reduce((n, s) => n + (s.items[kind] ?? 0), 0);
     // Expansion demand is already reduced by the wood reserved in ordinary stores.
-    if (!reserve && kind === 'wood')
-      total -= Math.min(this.host.corralWood, this.host.corralWoodRequired());
+    if (kind === 'wood') total -= Math.min(this.host.corralWood, this.host.corralWoodRequired());
     total += this.host.drops.reduce(
       (n, d) => n + d.items.filter((i) => i.kind === kind).reduce((n, i) => n + i.quantity, 0),
       0,
@@ -292,13 +291,35 @@ export class LogisticsSystem {
           n + p.inventory.filter((i) => i.kind === kind).reduce((n, i) => n + i.quantity, 0),
         0,
       );
+    return total + this.pendingHarvest(kind);
+  }
+  incomingReserveSupply(kind: string) {
+    let incoming = this.pendingHarvest(kind, true);
+    for (const person of this.host.people) {
+      const job = this.host.jobs.get(person.id);
+      if (person.health <= 0 || job?.kind !== 'deposit' || job.onlyTools || job.tool === kind)
+        continue;
+      const store = this.host.storages.find((s) => s.id === job.target);
+      if (!store || store.factory) continue;
+      const carried = person.inventory.find((item) => item.kind === kind)?.quantity ?? 0;
+      incoming += Math.min(carried, storageRoom(store, kind));
+    }
+    return Math.max(0, incoming - (this.host.demand[kind] ?? 0));
+  }
+  private pendingHarvest(kind: string, reserve = false) {
+    let total = 0;
+    const claimed = new Set<string>();
     for (const job of this.host.jobs.values())
       if (job.kind === 'resource') {
+        if (reserve && !job.reserve) continue;
+        if ((kind === 'wood' || kind === 'stone') && claimed.has(job.target)) continue;
         const object = this.host.world.objects.find((o) => o.id === job.target);
-        if (object && resourceProduct(object) === kind)
+        if (object && resourceProduct(object) === kind) {
+          claimed.add(job.target);
           total += kind === 'wood' ? 5 : kind === 'stone' ? 3 : 1;
+        }
       }
-    return reserve ? Math.max(0, total - (this.host.demand[kind] ?? 0)) : total;
+    return total;
   }
   needsCargo(building: Building, person: Settler) {
     return (
@@ -376,13 +397,12 @@ export class LogisticsSystem {
       .filter((s) => !s.factory && Boolean(s.pantry) === pantry)
       .sort((a, b) => dist(person, a) - dist(person, b));
   }
-  canDeliver(kind: string) {
-    return this.canStoreReserve(kind) || this.host.buildings.some((b) => this.missing(b, kind) > 0);
-  }
-  canDeliverFrom(person: Settler, kind: string) {
+  canDeliver(kind: string, person?: Settler) {
     return (
       this.canStoreReserve(kind, person) ||
-      this.host.buildings.some((b) => this.missing(b, kind) > 0 && this.host.canApproach(person, b))
+      this.host.buildings.some(
+        (b) => this.missing(b, kind) > 0 && (!person || this.host.canApproach(person, b)),
+      )
     );
   }
   canStoreReserve(kind: string, person?: Settler) {
@@ -454,8 +474,7 @@ export class LogisticsSystem {
         .sort(compare)[0] ?? '';
     const destinations = new Map<string, boolean>();
     const canDeliver = (product: string) => {
-      if (!destinations.has(product))
-        destinations.set(product, this.canDeliverFrom(person, product));
+      if (!destinations.has(product)) destinations.set(product, this.canDeliver(product, person));
       return destinations.get(product);
     };
     const candidates = this.host.drops

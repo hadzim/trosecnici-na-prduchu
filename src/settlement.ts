@@ -203,6 +203,7 @@ export class Settlement {
       fetchTool: (person: Settler, kind: string) => owner.logisticsSystem.fetchTool(person, kind),
       availableSupply: (...args: Parameters<WorkerSystemHost['availableSupply']>) =>
         owner.availableSupply(...args),
+      incomingReserveSupply: (kind: string) => owner.logisticsSystem.incomingReserveSupply(kind),
       sites: (...args: Parameters<WorkerSystemHost['sites']>) => owner.sites(...args),
       missing: (...args: Parameters<WorkerSystemHost['missing']>) => owner.missing(...args),
       fetchReserve: (...args: Parameters<WorkerSystemHost['fetchReserve']>) =>
@@ -446,8 +447,8 @@ export class Settlement {
   private fetchReserve(person: Settler, kind: string): boolean {
     return this.logisticsSystem.fetchReserve(person, kind);
   }
-  private availableSupply(kind: string, reserve?: boolean): number {
-    return this.logisticsSystem.availableSupply(kind, reserve);
+  private availableSupply(kind: string): number {
+    return this.logisticsSystem.availableSupply(kind);
   }
   equip(person: Settler, kind: string): boolean {
     return this.equipmentSystem.equip(person, kind);
@@ -1094,8 +1095,8 @@ export class Settlement {
   private stores(person: Settler): Storage[] {
     return this.logisticsSystem.stores(person);
   }
-  private canDeliver(kind: string): boolean {
-    return this.logisticsSystem.canDeliver(kind);
+  private canDeliver(kind: string, person?: Settler): boolean {
+    return this.logisticsSystem.canDeliver(kind, person);
   }
   private fetchGround(
     person: Settler,
@@ -1346,7 +1347,7 @@ export class Settlement {
           compareEconomicDemand(a.kind, b.kind, construction, factory, reserve),
         )) {
           if (job.item && item.kind !== job.item) continue;
-          if (automaticPickup && !this.logisticsSystem.canDeliverFrom(person, item.kind)) continue;
+          if (automaticPickup && !this.canDeliver(item.kind, person)) continue;
           const needed = goal
             ? this.missing(goal, item.kind)
             : job.reserve
