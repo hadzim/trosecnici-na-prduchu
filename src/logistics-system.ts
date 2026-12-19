@@ -20,7 +20,15 @@ import {
 } from './settlers';
 import type { World } from './world';
 
-import { Building, constructionCost, constructionWork, Job, Storage } from './definitions';
+import {
+  Building,
+  constructionWork,
+  deliveryCost,
+  deliveryMaterials,
+  Job,
+  Storage,
+} from './definitions';
+import { isFood } from './item-types';
 
 export interface LogisticsSystemHost {
   sortedRequests(
@@ -67,7 +75,11 @@ export class LogisticsSystem {
         if (!this.has(person, kind)) continue;
         const factory = building.progress >= 1 && isFactory(building.kind);
         if (this.host.assign(person, factory ? 'deposit' : 'supply', building.id, building)) {
-          person.workStatus = factory ? 'Nese suroviny do výrobny' : 'Nese materiál na stavbu';
+          person.workStatus = factory
+            ? 'Nese suroviny do výrobny'
+            : building.shipCargo
+              ? 'Nese zásoby na loď'
+              : 'Nese materiál na stavbu';
           return true;
         }
       }
@@ -145,7 +157,11 @@ export class LogisticsSystem {
         const ground = this.host.drops.some((d) =>
           d.items.some((i) => i.kind === product && i.quantity > 0),
         );
-        const stores = this.stores(person).filter((s) => (s.items[product] ?? 0) > 0);
+        const stores = (
+          isFood(product)
+            ? [...this.stores(person, true), ...this.stores(person)]
+            : this.stores(person)
+        ).filter((s) => (s.items[product] ?? 0) > 0);
         if (!ground && !stores.length) continue;
         if (!this.free(person)) {
           if (this.returnTools(person)) return true;
@@ -252,13 +268,8 @@ export class LogisticsSystem {
   }
   needsCargo(building: Building, person: Settler) {
     return (
-      !!constructionWork(building) &&
-      person.inventory.some(
-        (item) =>
-          item.quantity > 0 &&
-          (item.kind === 'wood' || item.kind === 'stone') &&
-          this.missing(building, item.kind) > 0,
-      )
+      !!deliveryCost(building) &&
+      person.inventory.some((item) => item.quantity > 0 && this.missing(building, item.kind) > 0)
     );
   }
   missing(building: Building, kind: string) {
@@ -272,9 +283,9 @@ export class LogisticsSystem {
         factoryInputTarget(building.kind, kind, building.production) -
           (this.host.storages.find((s) => s.id === building.id)?.items[kind] ?? 0),
       );
-    const work = constructionWork(building);
-    return work && (kind === 'wood' || kind === 'stone')
-      ? Math.max(0, constructionCost(building)[kind] - (work.materials[kind] ?? 0))
+    const cost = deliveryCost(building);
+    return cost && Object.prototype.hasOwnProperty.call(cost, kind)
+      ? Math.max(0, cost[kind] - (deliveryMaterials(building)?.[kind] ?? 0))
       : 0;
   }
   has(person: Settler, kind: string) {

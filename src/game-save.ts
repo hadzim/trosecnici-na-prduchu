@@ -137,6 +137,20 @@ const building = (value: unknown) =>
       upgrade.progress < 1 &&
       items(upgrade.materials),
   ) &&
+  optional(
+    value.ship,
+    (ship) =>
+      value.kind === 'harbor' &&
+      value.progress === 1 &&
+      record(ship) &&
+      number(ship.progress) &&
+      ship.progress >= 0 &&
+      ship.progress <= 1 &&
+      items(ship.materials),
+  ) &&
+  (record(value.ship) && value.ship.progress === 1
+    ? items(value.shipCargo)
+    : value.shipCargo === undefined) &&
   optional(value.animals, (value) => list(value, animal)) &&
   optional(value.corral, (value) => list(value, cell)) &&
   optional(value.production, (value) =>
@@ -191,6 +205,7 @@ function wildlife(value: unknown) {
 function settlement(value: unknown) {
   return (
     record(value) &&
+    optional(value.departure, id) &&
     optional(
       value.reserveTargets,
       (targets) =>

@@ -1,6 +1,7 @@
 import { corralBlock, corralCapacity } from './corral-layout';
 import type { CorralAnimalState } from './corral-simulation';
 import { days } from './game-time';
+import { HARBOR_SIZE, SHIP_COST, VOYAGE_SUPPLIES } from './harbor';
 import type { ItemKind } from './item-types';
 import { FACTORIES, type FactoryKind } from './production';
 import type { Cell, InventoryItem, WorkAction } from './settlers';
@@ -38,7 +39,15 @@ export const ITEMS: Record<string, string> = {
   armor: 'Brnění',
 } satisfies Record<ItemKind, string>;
 export type BuildingKind =
-  'house' | 'warehouse' | 'pantry' | 'market' | 'school' | 'tower' | 'stable' | FactoryKind;
+  | 'house'
+  | 'warehouse'
+  | 'pantry'
+  | 'market'
+  | 'school'
+  | 'tower'
+  | 'stable'
+  | 'harbor'
+  | FactoryKind;
 export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   house: { wood: 2, stone: 1 },
   warehouse: { wood: 3, stone: 2 },
@@ -51,6 +60,7 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   smithy: { wood: 4, stone: 5 },
   charcoal: { wood: 3, stone: 2 },
   school: { wood: 5, stone: 4 },
+  harbor: { wood: 6, stone: 4 },
 };
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'Dům',
@@ -60,6 +70,7 @@ export const BUILDING_NAMES: Record<BuildingKind, string> = {
   tower: 'Strážní věž',
   stable: 'Stáj',
   school: 'Škola',
+  harbor: 'Přístaviště',
   ...FACTORIES,
 };
 export const FOOTPRINTS: Record<BuildingKind, number> = {
@@ -74,6 +85,7 @@ export const FOOTPRINTS: Record<BuildingKind, number> = {
   smithy: 3,
   charcoal: 3,
   school: 3,
+  harbor: HARBOR_SIZE,
 };
 export const CORRAL_COST = 3;
 export const CAPACITY_UPGRADES = {
@@ -138,6 +150,8 @@ export interface Building extends Cell, ConstructionWork {
   kind: BuildingKind;
   upgraded?: true;
   upgrade?: ConstructionWork;
+  ship?: ConstructionWork;
+  shipCargo?: Record<string, number>;
   production?: { item: string; remaining: number; waiting?: boolean }[];
   corral?: Cell[];
   animals?: Livestock[];
@@ -153,13 +167,28 @@ export interface Storage extends Cell {
   pantry?: true;
   size?: number;
 }
-export function constructionWork(building: Pick<Building, 'progress' | 'materials' | 'upgrade'>) {
-  return building.progress < 1 ? building : building.upgrade;
+export function constructionWork(
+  building: Pick<Building, 'progress' | 'materials' | 'upgrade' | 'ship'>,
+) {
+  if (building.progress < 1) return building;
+  if (building.ship && building.ship.progress < 1) return building.ship;
+  return building.upgrade;
 }
-export function constructionCost(building: Building) {
+export function constructionCost(building: Building): Readonly<Record<string, number>> {
+  if (building.progress >= 1 && building.ship && building.ship.progress < 1) return SHIP_COST;
   return building.upgrade && isUpgradeable(building.kind)
     ? CAPACITY_UPGRADES[building.kind].cost
     : COSTS[building.kind];
+}
+export function deliveryMaterials(building: Building) {
+  return constructionWork(building)?.materials ?? building.shipCargo;
+}
+export function deliveryCost(building: Building) {
+  return constructionWork(building)
+    ? constructionCost(building)
+    : building.shipCargo
+      ? VOYAGE_SUPPLIES
+      : undefined;
 }
 export function demolitionRefund(building: Building): InventoryItem[] {
   let materials: Record<string, number>;
@@ -176,6 +205,9 @@ export function demolitionRefund(building: Building): InventoryItem[] {
       materials.wood += building.upgrade.materials.wood ?? 0;
       materials.stone += building.upgrade.materials.stone ?? 0;
     }
+    if (building.ship)
+      for (const [kind, quantity] of Object.entries(building.ship.materials))
+        materials[kind] = (materials[kind] ?? 0) + quantity;
   } else materials = building.materials;
   return Object.entries(materials)
     .map(([kind, quantity]) => ({ kind, quantity: Math.floor(quantity / 2) }))

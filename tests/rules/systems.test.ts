@@ -76,6 +76,82 @@ function flatWorld(): World {
   };
 }
 
+test('a harbor needs coastal water and a ship leaves only after workers load the required cargo', () => {
+  const poorMap = generateWorld(2);
+  assert.ok(poorMap.objects.filter((object) => object.kind === 'gold').length >= 5);
+  const world = flatWorld();
+  for (const tile of world.tiles) {
+    if (tile.x === 9) tile.terrain = 'sand';
+    if (tile.x === 10) tile.terrain = 'shallows';
+    if (tile.x > 10) tile.terrain = 'sea';
+  }
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  assert.equal(settlement.canPlace(5, 5, 'harbor'), false);
+  assert.equal(settlement.canPlace(9, 5, 'harbor'), false);
+  assert.equal(settlement.canPlace(12, 5, 'harbor'), false);
+  assert.equal(settlement.canPlace(10, 5, 'warehouse'), false);
+  const harbor = settlement.place('harbor', 10, 5)!;
+  assert.equal(settlement.startShip(harbor.id), false);
+  Object.assign(person, {
+    x: 9,
+    y: 6,
+    path: [],
+    action: 'build',
+    inventory: [
+      { kind: 'hammer', quantity: 1 },
+      { kind: 'stone', quantity: 1 },
+    ],
+  });
+  harbor.materials = { wood: 6, stone: 3 };
+  assert.equal(settlement.assign(person, 'supply', harbor.id, harbor), true);
+  settlement.update(0, false);
+  settlement.update(days(3), false);
+  assert.equal(harbor.progress, 1);
+  assert.equal(settlement.startShip(harbor.id), true);
+  assert.equal(settlement.startShip(harbor.id), false);
+  assert.deepEqual(settlement.constructionDemand, { wood: 20, rope: 6, steel: 4 });
+  harbor.ship!.materials = { wood: 20, rope: 5, steel: 4 };
+  person.inventory.push({ kind: 'rope', quantity: 1 });
+  assert.equal(settlement.assign(person, 'supply', harbor.id, harbor), true);
+  settlement.update(0, false);
+  settlement.update(days(8), false);
+  assert.equal(harbor.ship!.progress, 1);
+  assert.deepEqual(settlement.constructionDemand, { goldBrick: 50, berries: 20, wood: 10 });
+  harbor.shipCargo = { goldBrick: 49, berries: 19, wood: 10 };
+  assert.equal(settlement.depart(harbor.id), false);
+  settlement.storages[0].items = { goldBrick: 1 };
+  const pantry = settlement.place('pantry', 5, 5)!;
+  pantry.progress = 1;
+  settlement.storages.push({
+    id: pantry.id,
+    x: pantry.x,
+    y: pantry.y,
+    pantry: true,
+    capacity: 30,
+    items: { berries: 1 },
+  });
+  settlement.setAction(person, 'carry');
+  for (let i = 0; i < 1800 && !settlement.canDepart(harbor); i++) {
+    settlement.update(0.1, false);
+    advanceSettler(person, 0.1, world);
+  }
+  assert.deepEqual(harbor.shipCargo, { goldBrick: 50, berries: 20, wood: 10 });
+  assert.equal(settlement.warehouseStock.goldBrick, 0);
+  assert.equal(settlement.warehouseStock.berries, 0);
+  assert.equal(
+    inventoryTotals([person], settlement.storages, drops, [harbor]).goldBrick.storage,
+    50,
+  );
+  assert.equal(settlement.depart(harbor.id), true);
+  assert.equal(settlement.depart(harbor.id), false);
+  const restored = new Settlement(world, [person], blocked, drops);
+  restored.restore(structuredClone(settlement.snapshot()));
+  assert.equal(restored.voyageComplete, true);
+});
+
 test('workers supply the charcoal kiln and foundry orders produce physical coal and gold bricks', () => {
   const world = flatWorld();
   const blocked = new Set(['1,1']);

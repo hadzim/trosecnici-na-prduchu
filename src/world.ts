@@ -1,6 +1,8 @@
 import { bodySize, trunkHeight } from './body-size';
 import { days, JUVENILE, animalJuvenileAge as juvenileAge } from './game-time';
+import { VOYAGE_SUPPLIES } from './harbor';
 import { MINERAL_MAX } from './minerals';
+import { RECIPES } from './production';
 
 export const MAP_SCALE = 2;
 export const MAP_SIZE = 42 * MAP_SCALE;
@@ -579,6 +581,15 @@ export function generateWorld(seed: number): World {
       for (const tile of [pair.tile, pair.mate!]) {
         add(tile, kind, 'predators');
       }
+  }
+  // Keep the ship's gold supply attainable even on resource-poor seeds.
+  const goldForVoyage = VOYAGE_SUPPLIES.goldBrick * RECIPES.goldBrick.inputs.gold;
+  const missingGoldVeins =
+    Math.ceil(goldForVoyage / MINERAL_MAX) -
+    objects.filter((object) => object.kind === 'gold').length;
+  if (missingGoldVeins > 0) {
+    const freeGrass = shuffle(grasses.filter((tile) => !occupied.has(key(tile.x, tile.y))));
+    for (const tile of freeGrass.slice(0, missingGoldVeins)) add(tile, 'gold', 'minerals');
   }
   return { seed, tiles, objects, tileAt };
 }

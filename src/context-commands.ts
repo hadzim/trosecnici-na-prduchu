@@ -114,6 +114,17 @@ export class ContextCommands {
       };
     const object = this.host.pickObject(x, y),
       building = this.host.pickBuilding(x, y);
+    if (building && this.host.settlement.canLoadShip(person, building))
+      return {
+        kind: 'supply',
+        building,
+        hint: {
+          label: 'Naložit zásoby na loď',
+          icon: 'carry',
+          available: true,
+          detail: 'Přístaviště',
+        },
+      };
     if (isCarrier(person)) {
       if (building && constructionWork(building))
         return {
@@ -203,7 +214,7 @@ export class ContextCommands {
           kind: 'build',
           building,
           hint: this.toolHint(
-            building.upgrade ? 'Vylepšovat budovu' : 'Stavět',
+            building.upgrade ? 'Vylepšovat budovu' : building.ship ? 'Stavět loď' : 'Stavět',
             'build',
             'hammer',
             'kladivo',

@@ -19,6 +19,7 @@ import { drawFactory, factoryArtHeight } from './factory-art';
 import type { GameOptions } from './game-options';
 import type { GameSave } from './game-save';
 import { drawHouse, houseArtHeight } from './house-art';
+import { drawHarbor, harborArtHeight } from './harbor-art';
 import {
   calendarLifeCycle,
   formatDuration,
@@ -753,16 +754,18 @@ export class IslandScene extends Phaser.Scene {
                 ? warehouseArtHeight(b.progress)
                 : b.kind === 'pantry'
                   ? pantryArtHeight(b.progress)
-                  : b.kind === 'market'
-                    ? marketArtHeight(b.progress)
-                    : isFactory(b.kind) || b.kind === 'school'
-                      ? factoryArtHeight(
-                          b.kind === 'school' && b.upgraded ? 'academy' : b.kind,
-                          b.progress,
-                        )
-                      : b.kind === 'tower'
-                        ? 245
-                        : houseArtHeight(b.progress)) &&
+                  : b.kind === 'harbor'
+                    ? harborArtHeight(b)
+                    : b.kind === 'market'
+                      ? marketArtHeight(b.progress)
+                      : isFactory(b.kind) || b.kind === 'school'
+                        ? factoryArtHeight(
+                            b.kind === 'school' && b.upgraded ? 'academy' : b.kind,
+                            b.progress,
+                          )
+                        : b.kind === 'tower'
+                          ? 245
+                          : houseArtHeight(b.progress)) &&
           point.y < p.y + 24 * size
         );
       });
@@ -814,7 +817,10 @@ export class IslandScene extends Phaser.Scene {
         this.settlement.targetBuilding(person, command.building);
         break;
       case 'supply':
-        this.settlement.targetBuilding(person, command.building);
+        if (command.building.shipCargo) {
+          if (!this.settlement.loadShip(person, command.building))
+            this.hooks.message('K přístavišti se nepodařilo dojít.');
+        } else this.settlement.targetBuilding(person, command.building);
         break;
       case 'shelter':
         if (!this.settlement.enter(person, command.building))
@@ -1567,7 +1573,7 @@ export class IslandScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (!this.world || !this.cursors) return;
+    if (!this.world || !this.cursors || this.settlement.voyageComplete) return;
     if (_time >= this.nextCursorUpdate) {
       this.nextCursorUpdate = _time + 150;
       this.refreshCursorHint();
@@ -1894,7 +1900,11 @@ export class IslandScene extends Phaser.Scene {
   placeBuilding(kind: Building['kind'], x: number, y: number) {
     const building = this.settlement.place(kind, x, y);
     if (!building) {
-      this.hooks.message('Celý půdorys musí být volný, bez vody a písku, překážek a cest panáčků.');
+      this.hooks.message(
+        kind === 'harbor'
+          ? 'Přístaviště potřebuje čtyři volná políčka vody u přístupného pobřeží a spojení s mořem.'
+          : 'Celý půdorys musí být volný, bez vody a písku, překážek a cest panáčků.',
+      );
       return false;
     }
     if (this.selectedPerson?.action === 'build')
@@ -2080,14 +2090,16 @@ export class IslandScene extends Phaser.Scene {
               ? warehouseArtHeight(b.progress)
               : b.kind === 'pantry'
                 ? pantryArtHeight(b.progress)
-                : b.kind === 'market'
-                  ? marketArtHeight(b.progress)
-                  : isFactory(b.kind) || b.kind === 'school'
-                    ? factoryArtHeight(
-                        b.kind === 'school' && b.upgraded ? 'academy' : b.kind,
-                        b.progress,
-                      )
-                    : top) -
+                : b.kind === 'harbor'
+                  ? harborArtHeight(b)
+                  : b.kind === 'market'
+                    ? marketArtHeight(b.progress)
+                    : isFactory(b.kind) || b.kind === 'school'
+                      ? factoryArtHeight(
+                          b.kind === 'school' && b.upgraded ? 'academy' : b.kind,
+                          b.progress,
+                        )
+                      : top) -
             12,
         );
       g.clear();
@@ -2096,6 +2108,10 @@ export class IslandScene extends Phaser.Scene {
         continue;
       }
       if (b.progress < 1) drawFoundation(g, size);
+      if (b.kind === 'harbor') {
+        drawHarbor(g, b);
+        continue;
+      }
       if (isFactory(b.kind) || b.kind === 'school') {
         drawFactory(g, b.kind === 'school' && b.upgraded ? 'academy' : b.kind, b.progress);
         continue;

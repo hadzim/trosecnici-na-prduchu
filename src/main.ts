@@ -215,6 +215,7 @@ const hooks: MapHooks = {
     $('#loading').hidden = true;
     $('#map-area').setAttribute('data-ready', 'true');
     renderCampaign();
+    if (scene.settlement.voyageComplete) showVoyageEnd();
   },
   select: renderSelection,
   position: (x, y) => {
@@ -437,6 +438,13 @@ document.addEventListener('click', (event) => {
     return;
   }
   const target = event.target as HTMLElement;
+  const ship = target.closest<HTMLElement>('[data-start-ship]');
+  if (ship) {
+    const harbor = scene.settlement.buildings.find((b) => b.id === ship.dataset.startShip);
+    if (harbor && scene.settlement.startShip(harbor.id)) renderBuilding(harbor);
+  }
+  const departure = target.closest<HTMLElement>('[data-depart]');
+  if (departure && scene.settlement.depart(departure.dataset.depart!)) showVoyageEnd();
   if (target.closest('#open-reserves')) openReserves();
   if (target.closest('#open-inventory')) renderInventory();
   const station = target.closest<HTMLElement>('[data-station]'),
@@ -620,6 +628,12 @@ $('#copy-seed').addEventListener('click', async () => {
     toast(`Tahle mapa má číslo #${seed}. Najdeš ho také v adrese stránky.`);
   }
 });
+function showVoyageEnd() {
+  scene.setPaused(true);
+  const result = $<HTMLDialogElement>('#voyage-end');
+  if (!result.open) result.showModal();
+}
+$('#voyage-end').addEventListener('cancel', (event) => event.preventDefault());
 const dialog = $<HTMLDialogElement>('#help-dialog');
 $('#help-button').addEventListener('click', () => dialog.showModal());
 $('#close-help').addEventListener('click', () => dialog.close());

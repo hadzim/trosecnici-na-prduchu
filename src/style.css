@@ -813,6 +813,25 @@ button:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
+.harbor-cargo {
+  margin-bottom: 8px;
+}
+.harbor-cargo > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ffffff20;
+  font-variant-numeric: tabular-nums;
+}
+.harbor-cargo [data-loaded='true'] strong {
+  color: #d8eaaa;
+}
+#voyage-end .quiet-button {
+  display: inline-flex;
+  margin-top: 8px;
+}
 .school-roster {
   max-height: 132px;
   overflow: auto;

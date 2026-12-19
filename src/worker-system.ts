@@ -119,7 +119,9 @@ export class WorkerSystem {
             construction &&
             this.host
               .sites(person)
-              .some((b) => !this.host.missing(b, 'wood') && !this.host.missing(b, 'stone'))
+              .some((b) =>
+                Object.keys(constructionCost(b)).every((kind) => !this.host.missing(b, kind)),
+              )
           )
             effective = 'build';
           if (effective !== 'move') break;

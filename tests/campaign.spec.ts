@@ -65,5 +65,5 @@ test('campaign unlocks actions and buildings in order and resumes at its saved s
   });
   await complete(5);
   await page.locator('#build-menu-button').click();
-  await expect(page.locator('[data-build-kind]')).toHaveCount(11);
+  await expect(page.locator('[data-build-kind]')).toHaveCount(12);
 });

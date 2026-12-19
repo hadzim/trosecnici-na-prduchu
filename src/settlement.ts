@@ -11,6 +11,7 @@ import {
 } from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
 import { days, HOUSE_RECOVERY_SECONDS } from './game-time';
+import { facesOpenSea, harborAccess, harborShore, VOYAGE_SUPPLIES } from './harbor';
 import { storageStock } from './inventory';
 import { isResource } from './item-types';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
@@ -76,6 +77,8 @@ import {
   buildingCapacity,
   constructionCost,
   constructionWork,
+  deliveryCost,
+  deliveryMaterials,
   CORRAL_COST,
   demolitionRefund,
   footprint,
@@ -257,6 +260,10 @@ export class Settlement {
     return Math.max(0, this.corralWoodRequired() - this.corralWood);
   }
   reserveTargets: Record<string, number> = { ...RESERVE_TARGETS };
+  private departure?: string;
+  get voyageComplete() {
+    return this.departure !== undefined;
+  }
   setReserveTarget(kind: string, quantity: number) {
     if (
       !isResource(kind) ||
@@ -322,6 +329,7 @@ export class Settlement {
       buildings: this.buildings,
       storages: this.storages,
       reserveTargets: this.reserveTargets,
+      departure: this.departure,
       jobs: [...this.jobs],
       released: this.released,
       clock: this.clock,
@@ -349,6 +357,7 @@ export class Settlement {
     this.buildings = saved.buildings;
     this.storages = saved.storages;
     this.reserveTargets = { ...RESERVE_TARGETS, ...saved.reserveTargets };
+    this.departure = saved.departure;
     this.jobs = new Map(saved.jobs);
     this.released = saved.released;
     this.clock = saved.clock;
@@ -384,9 +393,10 @@ export class Settlement {
   }
   private demandRequests() {
     return this.buildings.flatMap((building) => {
-      const construction = !!constructionWork(building);
-      const kinds = construction
-        ? ['wood', 'stone']
+      const costs = deliveryCost(building);
+      const construction = !!costs;
+      const kinds = costs
+        ? Object.keys(costs)
         : isFactory(building.kind)
           ? factoryInputs(building.kind)
           : [];
@@ -489,7 +499,23 @@ export class Settlement {
     return building;
   }
   placementCells(kind: Building['kind'], x: number, y: number) {
-    return footprint(kind, x, y).map((cell) => ({ ...cell, valid: this.cellFree(cell.x, cell.y) }));
+    const cells = footprint(kind, x, y);
+    if (kind !== 'harbor')
+      return cells.map((cell) => ({ ...cell, valid: this.cellFree(cell.x, cell.y) }));
+    const harbor = { x, y };
+    const accessible =
+      harborAccess(this.world, this.blocked, harbor).length > 0 &&
+      facesOpenSea(this.world, harbor, cells);
+    return cells.map((cell) => {
+      const terrain = this.world.tileAt(cell.x, cell.y)?.terrain;
+      return {
+        ...cell,
+        valid:
+          accessible &&
+          (terrain === 'sea' || terrain === 'shallows') &&
+          this.cellFree(cell.x, cell.y, true),
+      };
+    });
   }
   canPlace(x: number, y: number, kind: Building['kind'] = 'tower') {
     return this.allowsBuilding(kind) && this.placementCells(kind, x, y).every((cell) => cell.valid);
@@ -541,6 +567,39 @@ export class Settlement {
     this.dropItems(exit, [{ kind: receive, quantity: 1 }], building.id);
     return true;
   }
+  startShip(id: string) {
+    const harbor = this.buildings.find(
+      (b) => b.id === id && b.kind === 'harbor' && b.progress >= 1,
+    );
+    if (!harbor || harbor.ship || this.voyageComplete) return false;
+    harbor.ship = { progress: 0, materials: {} };
+    return true;
+  }
+  canDepart(harbor: Building) {
+    return (
+      !this.voyageComplete &&
+      harbor.kind === 'harbor' &&
+      harbor.ship?.progress === 1 &&
+      this.people.some((p) => p.health > 0 && !isCarrier(p)) &&
+      Object.entries(VOYAGE_SUPPLIES).every(
+        ([kind, needed]) => (harbor.shipCargo?.[kind] ?? 0) >= needed,
+      )
+    );
+  }
+  canLoadShip(person: Settler, harbor: Building) {
+    return !!harbor.shipCargo && this.needsCargo(harbor, person);
+  }
+  loadShip(person: Settler, harbor: Building) {
+    if (!this.canLoadShip(person, harbor) || !this.allowsAction('carry')) return false;
+    this.setAction(person, 'carry');
+    return this.assign(person, 'supply', harbor.id, harbor);
+  }
+  depart(id: string) {
+    const harbor = this.buildings.find((b) => b.id === id);
+    if (!harbor || !this.canDepart(harbor)) return false;
+    this.departure = id;
+    return true;
+  }
   upgradeBuilding(id: string) {
     const building = this.buildings.find((b) => b.id === id);
     if (
@@ -556,7 +615,19 @@ export class Settlement {
   demolish(id: string) {
     const building = this.buildings.find((b) => b.id === id);
     if (!building) return false;
-    this.dropItems(building, demolitionRefund(building), building.id);
+    const refundPoint =
+      building.kind === 'harbor'
+        ? (harborAccess(this.world, this.blocked, building)[0] ??
+          harborShore(this.world, building)[0] ??
+          building)
+        : building;
+    this.dropItems(refundPoint, demolitionRefund(building), building.id);
+    if (building.shipCargo)
+      this.dropItems(
+        refundPoint,
+        Object.entries(building.shipCargo).map(([kind, quantity]) => ({ kind, quantity })),
+        `${id}-cargo`,
+      );
     for (const job of building.production ?? [])
       if (!job.waiting)
         this.dropItems(
@@ -617,15 +688,15 @@ export class Settlement {
     }
     return true;
   }
-  private cellFree(x: number, y: number) {
+  private cellFree(x: number, y: number, harbor = false) {
     if (this.people.some((p) => p.towerExit?.x === x && p.towerExit?.y === y)) return false;
-    if (this.world.tileAt(x, y)?.terrain !== 'grass') return false;
+    if (harbor ? this.blocked.has(key({ x, y })) : !buildable(this.world, this.blocked, { x, y }))
+      return false;
     return (
       !this.drops.some(
         (d) =>
           d.items.some((i) => i.quantity > 0) && Math.round(d.x) === x && Math.round(d.y) === y,
       ) &&
-      buildable(this.world, this.blocked, { x, y }) &&
       !this.world.objects.some((o) => Math.round(o.x) === x && Math.round(o.y) === y) &&
       !this.people.some(
         (p) =>
@@ -677,6 +748,18 @@ export class Settlement {
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
     if (!start) return false;
     if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) return false;
+    if ('kind' in target && target.kind === 'harbor') {
+      const path = findPathToAny(
+        this.world,
+        this.blocked,
+        start,
+        harborAccess(this.world, this.blocked, target),
+        person.size ?? 1.5,
+      );
+      if (!path) return false;
+      person.path = moving ? [start, ...path] : path;
+      return true;
+    }
     const entrances: Cell[] = [];
     const size = targetSize(target);
     for (let dx = -1; dx <= size; dx++)
@@ -1009,6 +1092,7 @@ export class Settlement {
     this.nextScan.set(person.id, 0);
   }
   update(dt: number, advanceAnimals = true, onShot?: BowShot) {
+    if (this.voyageComplete) return;
     this.campaign?.advance(this.people, this);
     this.stableSystem.updateEscorts(dt);
     this.clock += dt;
@@ -1136,7 +1220,9 @@ export class Settlement {
           person.study && job.kind === 'shelter'
             ? 'Jde studovat'
             : job.kind === 'supply'
-              ? 'Nese materiál na stavbu'
+              ? building?.shipCargo
+                ? 'Nese zásoby na loď'
+                : 'Nese materiál na stavbu'
               : job.kind === 'deposit'
                 ? job.onlyTools
                   ? 'Vrací nástroje do skladu'
@@ -1152,7 +1238,13 @@ export class Settlement {
                         : 'Jde k úkolu';
         continue;
       }
-      if (dist(person, target) > 1.15) {
+      const atTarget =
+        building?.kind === 'harbor'
+          ? harborAccess(this.world, this.blocked, building).some(
+              (cell) => cell.x === person.x && cell.y === person.y,
+            )
+          : dist(person, target) <= 1.15;
+      if (!atTarget) {
         if (!this.approach(person, target)) this.cancelJob(person);
         continue;
       }
@@ -1166,11 +1258,11 @@ export class Settlement {
         this.jobs.delete(person.id);
         person.workStatus = 'Oblékl si brnění';
       } else if (job.kind === 'supply') {
-        const work = constructionWork(building!)!;
+        const materials = deliveryMaterials(building!)!;
         for (const item of person.inventory) {
           const amount = Math.min(item.quantity, this.missing(building!, item.kind));
           if (amount) {
-            work.materials[item.kind] = (work.materials[item.kind] ?? 0) + amount;
+            materials[item.kind] = (materials[item.kind] ?? 0) + amount;
             item.quantity -= amount;
           }
         }
@@ -1264,13 +1356,21 @@ export class Settlement {
           person.workStatus = 'Čeká na stavební materiál';
           continue;
         }
-        work.progress = workProgress(person, 'build', work.progress, days(3), dt);
+        const buildingShip = building!.ship === work;
+        work.progress = workProgress(
+          person,
+          'build',
+          work.progress,
+          days(buildingShip ? 8 : 3),
+          dt,
+        );
         job.working = true;
-        person.workStatus = `${building!.upgrade ? 'Vylepšuje' : 'Staví'} · ${Math.round(work.progress * 100)} %`;
+        person.workStatus = `${buildingShip ? 'Staví loď' : building!.upgrade ? 'Vylepšuje' : 'Staví'} · ${Math.round(work.progress * 100)} %`;
         if (work.progress >= 1) {
           this.jobs.delete(person.id);
           const kind = building!.kind;
-          if (building!.upgrade) {
+          if (buildingShip) building!.shipCargo = {};
+          else if (building!.upgrade) {
             delete building!.upgrade;
             building!.upgraded = true;
             if (storage && (kind === 'warehouse' || kind === 'pantry'))

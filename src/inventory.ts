@@ -20,7 +20,7 @@ export function inventoryTotals(
   people: Pick<Settler, 'inventory' | 'equipment'>[],
   storages: Pick<Storage, 'items'>[],
   piles: Pick<DeathSite, 'items'>[],
-  buildings: Pick<Building, 'progress' | 'materials' | 'upgrade'>[],
+  buildings: Pick<Building, 'progress' | 'materials' | 'upgrade' | 'ship' | 'shipCargo'>[],
 ) {
   const totals: Record<string, ItemTotals> = {};
   const add = (kind: string, quantity: number, location: Exclude<keyof ItemTotals, 'total'>) => {
@@ -40,6 +40,8 @@ export function inventoryTotals(
     const work = constructionWork(building);
     if (work)
       for (const [kind, quantity] of Object.entries(work.materials)) add(kind, quantity, 'ground');
+    for (const [kind, quantity] of Object.entries(building.shipCargo ?? {}))
+      add(kind, quantity, 'storage');
   }
   return totals;
 }

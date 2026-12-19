@@ -57,6 +57,8 @@ export const itemIcon = (kind: string) => svg(itemPaths[kind] ?? ore('#a8b7ac'))
 export const actionIcon = (action: string) => svg(actionPaths[action] ?? actionPaths.auto);
 
 const buildingPaths = {
+  harbor:
+    '<path d="m3 36 14-7 11 5-15 9Z" fill="#c6a472"/><path d="m3 36 10 7 15-9v4l-15 9L3 40Z" fill="#876444"/><path d="M5 41v5m8-1v3m14-11v7" stroke="#58422e" stroke-width="2"/><path d="m12 29 18-9 13-1-3 10-19 10-8-4Z" fill="#8c563c"/><path d="m12 29 18-9 13-1-9 8-15 7Z" fill="#d2a772"/><path d="M25 29V5" stroke="#684631" stroke-width="2"/><path d="M27 6 39 17l-12 6Z" fill="#f3e8c1"/><path d="m23 9-8 17 8-1Z" fill="#d8caa6"/>',
   charcoal:
     '<path d="m3 34 21-10 21 10-21 11Z" fill="#a49275"/><path d="m7 30 3-13 9-7 12 1 8 8 3 12-10 8H16Z" fill="#866d56"/><path d="m10 17 9-7 12 1 8 8-14 5Z" fill="#b79b7c"/><path d="M20 14V8h10v7l-4 3Z" fill="#655246"/><path d="M20 38V28l8-4 7 3v10Z" fill="#3e2e29"/><path d="m23 35 6-5 3 4-4 3Z" fill="#dc7648"/>',
   school:

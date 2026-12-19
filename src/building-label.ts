@@ -7,7 +7,6 @@ export class BuildingLabel extends Phaser.GameObjects.Container {
   private title: Phaser.GameObjects.Text;
   private progress: Phaser.GameObjects.Text;
   private materials: {
-    kind: 'wood' | 'stone';
     icon: Phaser.GameObjects.Image;
     count: Phaser.GameObjects.Text;
   }[];
@@ -18,9 +17,8 @@ export class BuildingLabel extends Phaser.GameObjects.Container {
     this.background = scene.add.graphics();
     this.title = scene.add.text(0, 0, '', style).setOrigin(0.5, 0);
     this.progress = scene.add.text(0, 0, '', style).setOrigin(0.5, 0);
-    this.materials = (['wood', 'stone'] as const).map((kind) => ({
-      kind,
-      icon: scene.add.image(0, 0, `material-${kind}`).setOrigin(0, 0.5),
+    this.materials = Array.from({ length: 3 }, () => ({
+      icon: scene.add.image(0, 0, 'material-wood').setOrigin(0, 0.5),
       count: scene.add.text(0, 0, '', style).setOrigin(0, 0.5),
     }));
     this.add([
@@ -38,14 +36,27 @@ export class BuildingLabel extends Phaser.GameObjects.Container {
     const work = constructionWork(building);
     const waiting = work?.progress === 0;
     const buildingNow = !!work && work.progress > 0;
-    const costs = constructionCost(building);
-    this.title.setText(buildingName(building) + (building.upgrade ? ' · Vylepšení' : ''));
+    const costs = Object.entries(constructionCost(building));
+    const shipWork = !!work && work === building.ship;
+    this.title.setText(
+      shipWork
+        ? 'Stavba velké lodi'
+        : buildingName(building) + (building.upgrade ? ' · Vylepšení' : ''),
+    );
     this.progress.setText(`${Math.round((work?.progress ?? 1) * 100)} %`).setVisible(buildingNow);
-    for (const row of this.materials) {
-      row.count.setText(`${work?.materials[row.kind] ?? 0}/${costs[row.kind]}`).setVisible(waiting);
-      row.icon.setVisible(waiting);
+    for (const [index, row] of this.materials.entries()) {
+      const cost = costs[index];
+      row.count.setVisible(waiting && !!cost);
+      row.icon.setVisible(waiting && !!cost);
+      if (waiting && cost) {
+        const [kind, needed] = cost;
+        row.count.setText(`${work.materials[kind] ?? 0}/${needed}`);
+        row.icon
+          .setTexture(kind === 'wood' || kind === 'stone' ? `material-${kind}` : `item-${kind}`)
+          .setDisplaySize(24, 24);
+      }
     }
-    const height = waiting ? 88 : buildingNow ? 59 : 34;
+    const height = waiting ? 36 + costs.length * 26 : buildingNow ? 59 : 34;
     const width = Math.max(
       112,
       this.title.width + 24,

@@ -3,6 +3,7 @@ import { corralCapacity } from './corral-layout';
 import { buildingCapacity, CAPACITY_UPGRADES, isUpgradeable } from './definitions';
 import type { IslandScene } from './game';
 import { days, formatDuration, HOUSE_RECOVERY_SECONDS } from './game-time';
+import { harborPanel } from './harbor-panel';
 import { buildingIcon, itemIcon } from './icons';
 import { createMarketPanel } from './market-panel';
 import type { View } from './panel-state';
@@ -134,6 +135,7 @@ export function createBuildingPanel(context: {
       structural,
       occupants.map((p) => p.id),
       context.scene.settlement.storages.find((s) => s.id === building.id),
+      building.kind === 'harbor' && context.scene.settlement.canDepart(building),
     ]);
     const previous = document.querySelector<HTMLElement>('#building-detail, #storage-detail');
     if (
@@ -152,6 +154,11 @@ export function createBuildingPanel(context: {
     }
     if (building.kind === 'tower' && building.progress >= 1) {
       renderTower(building);
+      return;
+    }
+    if (building.kind === 'harbor') {
+      $('#context-content').innerHTML = harborPanel(building, context.scene.settlement);
+      $('#building-detail').dataset.stamp = stamp;
       return;
     }
     const upgrade = renderUpgrade(building);
@@ -217,7 +224,7 @@ export function createBuildingPanel(context: {
       return;
     context.view = { kind: 'build-menu' };
     $('#context-content').innerHTML =
-      `<section id="build-menu"><h2>Stavby</h2><p>Vyber stavbu a potom místo na trávě. Červená políčka označují překážku.</p><div class="build-grid">${available
+      `<section id="build-menu"><h2>Stavby</h2><p>Stavby patří na trávu, přístaviště do vody u pobřeží. Červená políčka označují překážku.</p><div class="build-grid">${available
         .map((kind) => {
           const size =
             kind === 'stable' ? '3 × 2 + 2 × 2' : `${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]}`;
@@ -234,11 +241,13 @@ export function createBuildingPanel(context: {
                     ? 'Směna surovin 10 : 1'
                     : kind === 'school'
                       ? 'Studium dovedností pro dva trosečníky'
-                      : kind === 'tower'
-                        ? 'Strážní ochoz se žlutou vlajkou'
-                        : isFactory(kind)
-                          ? 'Výroba · 5 míst pro každou vstupní surovinu'
-                          : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
+                      : kind === 'harbor'
+                        ? 'Stavba velké lodi u moře'
+                        : kind === 'tower'
+                          ? 'Strážní ochoz se žlutou vlajkou'
+                          : isFactory(kind)
+                            ? 'Výroba · 5 míst pro každou vstupní surovinu'
+                            : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
           return `<button class="build-choice" title="${blurb}" data-build-kind="${kind}" aria-pressed="${context.scene.placementKind === kind}"><strong>${buildingIcon(kind)}<span class="build-name">${BUILDING_NAMES[kind]}</span></strong><span class="build-size">${size}</span><span class="build-cost" aria-label="${COSTS[kind].wood} dřeva, ${COSTS[kind].stone} ${stone}"><span>${itemIcon('wood')}${COSTS[kind].wood}</span><span>${itemIcon('stone')}${COSTS[kind].stone}</span></span><small>${blurb} · postaveno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress >= 1).length} / rozestavěno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress < 1).length}</small></button>`;
         })
         .join(

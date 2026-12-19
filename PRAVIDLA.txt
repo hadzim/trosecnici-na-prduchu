@@ -270,6 +270,7 @@ Kovárna            3 × 3                    4      5
 Obchodní centrum   3 × 3                    5      3
 Uhlíř              3 × 3                    3      2
 Škola              3 × 3                    5      4
+Přístaviště        2 × 2                    6      4
 
 V dokončeném Obchodním centru se vybírají dvě různé suroviny.
 Směna odebere 10 kusů nabídnuté suroviny ze společné skladové zásoby
@@ -277,8 +278,22 @@ a položí 1 kus požadované suroviny u vchodu, případně na volném políčk
 po obvodu. Odtud ji mohou trosečníci odnést. Ke směně lze použít
 dřevo, kámen, uhlí, železo, zlato, zlaté cihly, ocel, lana, maso a bobule.
 
-Staví se jen na volné trávě, nikoli na písku ani ve vodě.
+Pozemní stavby patří na volnou trávu. Přístaviště patří na čtyři
+volná políčka vody. Musí přiléhat k průchozímu písku nebo trávě a
+navazovat na moře.
 Náhled ukazuje zabraná políčka a červeně označuje překážky.
+
+V hotovém přístavišti lze založit stavbu velké lodi. Postavy donesou
+20 dřev, 6 lan a 4 oceli. Stavitel s kladivem ji dokončí za osm dní
+při základní dovednosti.
+Na hotovou loď nosí postavy 50 zlatých cihel, 20 bobulí a 10 dřev.
+Naložené zásoby se počítají odděleně od volných skladových zásob.
+Po naplnění všech tří položek může hráč zvolit Opustit ostrov.
+Odplutí ukončí rozehranou hru. Stav přístaviště, lodi a zásob se
+ukládá s hrou.
+Nová mapa má alespoň pět zlatých ložisek, aby šlo požadované
+cihly vyrobit z vytěžené rudy. Zlato i cihly lze také směnit
+v Obchodním centru.
 Potvrzením vzniknou jen základy na zemi, nikoli hotová budova
 nebo rám ve vzduchu. Materiál se musí fyzicky donést.
 
@@ -505,7 +520,7 @@ Obvod území skutečně chráněného obsazenými věžemi je trvale označen
 oranžovou linkou. Náhled nové věže sám ochranu před šelmami nezapíná.
 
 Člověk bez brnění začíná se zdravím 100, Kryštof a Štěpa v počátečním
-brnění mají 300/300. Po smrti se člověk obnoví u lodi bez brnění
+brnění mají 300/300. Po smrti se člověk obnoví u lodi v automatickém režimu bez brnění
 se zdravím 100; věci z rukou
 i z těla zůstávají na místě úmrtí a musí se fyzicky vyzvednout.
 Oslík nosič se tímto způsobem neobnovuje.
