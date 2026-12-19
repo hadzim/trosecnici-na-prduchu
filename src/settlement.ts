@@ -4,6 +4,7 @@ import type { Campaign } from './campaign';
 import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
 import { days, HOUSE_RECOVERY_SECONDS } from './game-time';
+import { storageStock } from './inventory';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryInputs, isFactory, RECIPES } from './production';
@@ -190,10 +191,10 @@ export class Settlement {
   buildings: Building[] = [];
   storages: Storage[] = [];
   get stock() {
-    const stock: Record<string, number> = {};
-    for (const s of this.storages)
-      for (const [k, n] of Object.entries(s.items)) stock[k] = (stock[k] ?? 0) + n;
-    return stock;
+    return storageStock(this.storages);
+  }
+  get warehouseStock() {
+    return storageStock(this.storages.filter((s) => !s.factory));
   }
   get demand() {
     const result = this.constructionDemand;

@@ -164,6 +164,9 @@ do výrobny. Postavy v režimu Automatika a Nosit předměty je
 odnášejí do skladu s volným místem. Pokud je výrobek potřeba
 jako vstup jiné výrobny, mohou ho odnést přímo tam. Rozvoz
 hotových výrobků má přednost před doplňováním běžné zásoby.
+Panel výroby ukazuje stav vstupů přímo ve výrobně a zásoby
+v běžných skladech včetně vraku. U každého receptu uvádí také,
+kolik hotových kusů je už uložených ve skladech.
 Menu uvádí aktuální výrobu, čekání na suroviny a souhrn fronty,
 například „3× Sekera“.
 

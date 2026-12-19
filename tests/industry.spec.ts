@@ -196,6 +196,11 @@ test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',
     s.inspectBuilding(s.settlement.buildings.find((b: any) => b.id === 'smithy'));
   });
   const row = page.locator('.production-row:has([data-produce=sword])');
+  await expect(page.locator('.factory-stock tr').filter({ hasText: 'Ocel' })).toContainText(
+    '5 / 5',
+  );
+  await expect(page.locator('.factory-stock [data-warehouse-stock=steel]')).toHaveText('0');
+  await expect(row.locator('[data-warehouse-stock=sword]')).toHaveText('0');
   await expect(row.locator('.production-description')).toContainText('Meč');
   await expect(row.locator('.production-cost')).toContainText('2× Ocel');
   await expect(row.locator('[data-produce]')).toHaveText('+');
@@ -204,8 +209,14 @@ test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady',
   await row.locator('[data-produce]').focus();
   await page.evaluate(() => {
     const s = (window as any).prduch;
+    s.settlement.storages.find((store: any) => store.id === 'wreck-store').items = {
+      steel: 3,
+      sword: 2,
+    };
     s.hooks.settlement(s.settlement);
   });
+  await expect(page.locator('.factory-stock [data-warehouse-stock=steel]')).toHaveText('3');
+  await expect(row.locator('[data-warehouse-stock=sword]')).toHaveText('2');
   await expect(row.locator('[data-produce]')).toBeFocused();
   const descriptionBox = (await row.locator('.production-description').boundingBox())!,
     buttonBox = (await row.locator('.production-stepper').boundingBox())!;

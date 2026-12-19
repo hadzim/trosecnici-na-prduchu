@@ -1859,6 +1859,29 @@ dialog dl {
   }
 }
 
+.factory-stock {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.factory-stock th,
+.factory-stock td {
+  padding: 3px 4px;
+  border-bottom: 1px solid #ffffff19;
+  text-align: right;
+}
+.factory-stock th:first-child {
+  text-align: left;
+}
+.factory-stock thead th {
+  color: #b9cbbf;
+  font-weight: 500;
+}
+.factory-stock .game-icon {
+  width: 16px;
+  height: 16px;
+}
 .production-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1889,7 +1912,8 @@ dialog dl {
   margin-left: auto;
   white-space: nowrap;
 }
-.production-cost {
+.production-cost,
+.production-warehouse {
   display: block;
   color: #b9cbbf;
   font-size: 10px;
@@ -1960,10 +1984,12 @@ dialog dl {
     height: 17px;
   }
   .production-description .production-duration,
-  .production-cost {
+  .production-cost,
+  .production-warehouse {
     font-size: 9px;
   }
-  .production-cost {
+  .production-cost,
+  .production-warehouse {
     margin-top: 2px;
   }
   .production-button {

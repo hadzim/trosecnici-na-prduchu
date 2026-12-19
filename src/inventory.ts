@@ -8,6 +8,13 @@ export interface ItemTotals {
   ground: number;
   total: number;
 }
+export function storageStock(storages: Pick<Storage, 'items'>[]) {
+  const stock: Record<string, number> = {};
+  for (const storage of storages)
+    for (const [kind, quantity] of Object.entries(storage.items))
+      stock[kind] = (stock[kind] ?? 0) + quantity;
+  return stock;
+}
 /** Count physical items once, including deliveries still lying at unfinished sites. */
 export function inventoryTotals(
   people: Pick<Settler, 'inventory' | 'equipment'>[],
