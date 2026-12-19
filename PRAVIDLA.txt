@@ -351,7 +351,8 @@ Oslík nosič:
 Levé tlačítko vybírá postavu, zvíře, budovu či políčko.
 Pravé kliknutí s vybraným člověkem zadává akci podle cíle:
 strom = kácet, skála = těžit, parcela = stavět, předmět = přenášet,
-volné místo = dojít tam. Potřebný nástroj si postava nejdřív obstará.
+volné místo = dojít tam. Šelma = lovit, pokud má postava v ruce luk.
+Potřebný pracovní nástroj si postava nejdřív obstará.
 Při výběru postavy se u kurzoru myši zobrazuje ikonka a název akce
 pravého kliknutí: například „Pokácet strom“, „Vytěžit kámen“,
 „Vytěžit nerost“, „Přenést předměty“, „Stavět“, „Schovat se do domu“,
@@ -415,6 +416,10 @@ březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje
 základní odstup 20 dní před další březostí, ovlivněný podmínkami
 populace. Platí také požadavky na zdraví, potravu, vodu a kapacitu.
 Šelma po ulovení a sežrání kořisti odpočívá; spánek je označen Zzz.
+Trosečník s lukem v ruce může pravým kliknutím dostat příkaz
+„Ulovit šelmu“. Přiblíží se na dostřel nejvýše 5 políček, zamíří
+a opakovaně střílí, dokud šelma žije. Výstřel ubere 30 zdraví
+a po ulovení zůstanou na místě 3 kusy masa.
 
 Dokončený dům ukryje 2 lidi. Uvnitř si živý panáček za herní den
 obnoví 25 % svého maximálního zdraví. Léčení skončí po úplném zotavení

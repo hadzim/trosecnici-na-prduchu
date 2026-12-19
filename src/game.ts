@@ -786,6 +786,9 @@ export class IslandScene extends Phaser.Scene {
         this.setAction('catch');
         this.settlement.target(person, command.object);
         break;
+      case 'hunt':
+        this.settlement.hunt(person, command.object);
+        break;
       case 'build':
         this.setAction('build');
         this.settlement.targetBuilding(person, command.building);
@@ -803,6 +806,25 @@ export class IslandScene extends Phaser.Scene {
     }
     this.notifyPeople();
     this.refreshCursorHint();
+  }
+  private showBowShot(person: Settler, predator: WorldObject) {
+    const from = toWorld(person.x, person.y),
+      to = toWorld(predator.x, predator.y),
+      startY = from.y - 42,
+      endY = to.y - 32;
+    const arrow = this.add
+      .rectangle(from.x, startY, 15, 2, 0xf3db9b)
+      .setRotation(Math.atan2(endY - startY, to.x - from.x))
+      .setDepth(Math.max(from.y, to.y) + 1);
+    this.tweens.add({
+      targets: arrow,
+      x: to.x,
+      y: endY,
+      duration: 100 + Math.hypot(person.x - predator.x, person.y - predator.y) * 35,
+      onComplete: () => arrow.destroy(),
+    });
+    if (predator.health === 0)
+      this.hooks.message(`${person.name} dokončil lov. Maso zůstalo na zemi.`);
   }
   private pointerDistance() {
     const p = [...this.pointers.values()];
@@ -1529,7 +1551,9 @@ export class IslandScene extends Phaser.Scene {
     }
     const dt = Math.min(delta, 50) / 1000;
     this.respawnDeadPeople();
-    const date = this.simulation.advanceSettlement(dt, this.motionPaused),
+    const date = this.simulation.advanceSettlement(dt, this.motionPaused, (person, predator) =>
+        this.showBowShot(person, predator),
+      ),
       dateLabel = document.querySelector('#game-date');
     if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;
     this.syncPeopleArt();
@@ -1596,6 +1620,15 @@ export class IslandScene extends Phaser.Scene {
         sprite.setTexture(art.key, art.frame).setFlipX(art.flip);
       } else {
         const visual = advancePersonVisual(person, this.personVisuals.get(person.id), dt);
+        const job = this.settlement.jobs.get(person.id);
+        if (job?.kind === 'hunt' && job.working) {
+          const target = this.world.objects.find((object) => object.id === job.target);
+          if (target)
+            visual.heading =
+              (Math.round(Math.atan2(target.y - person.y, target.x - person.x) / (Math.PI / 4)) +
+                8) %
+              8;
+        }
         this.personVisuals.set(person.id, visual);
         createPersonTextures(this, person);
         const art = humanTexture(person, visual);

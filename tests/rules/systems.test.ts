@@ -130,3 +130,42 @@ test('simulation advances calendar and people without a renderer or DOM', () => 
   sim.advancePerson(p, 0.1);
   assert.ok(p.x > x);
 });
+
+test('a bow hunter follows a moving predator into range and stops when the bow is lost', () => {
+  const { world, people, blocked, settlement } = fixture();
+  const person = people[0],
+    predator = world.objects.find((object) => object.category === 'predators')!,
+    herbivore = world.objects.find((object) => object.category === 'animals')!;
+  const wildlife = new WildlifeSimulation(world, people, blocked);
+  const sim = new GameSimulation(world, people, settlement, wildlife, new GameCalendar());
+  blocked.clear();
+  const start = world.tiles.find((tile) =>
+    Array.from({ length: 10 }, (_, i) => world.tileAt(tile.x + i, tile.y)).every(
+      (next) => next?.terrain === 'grass',
+    ),
+  )!;
+  Object.assign(person, { x: start.x, y: start.y, inventory: [] });
+  Object.assign(predator, { x: start.x + 7, y: start.y });
+  const health = predator.health;
+  assert.equal(settlement.hunt(person, predator), false);
+  person.inventory = [{ kind: 'bow', quantity: 1 }];
+  assert.equal(settlement.hunt(person, herbivore), false);
+  assert.equal(settlement.hunt(person, predator), true);
+  sim.advanceSettlement(1, true);
+  assert.equal(predator.health, health);
+  const oldDestination = person.path.at(-1)!;
+  assert.ok(oldDestination.x > start.x);
+  predator.x += 2;
+  sim.advanceSettlement(1, true);
+  assert.ok(person.path.at(-1)!.x > oldDestination.x);
+  for (let tick = 0; tick < 200 && predator.health === health; tick++) {
+    sim.advanceSettlement(0.05, true);
+    sim.advancePerson(person, 0.05);
+  }
+  assert.equal(predator.health, health! - 30);
+  assert.ok(Math.hypot(person.x - predator.x, person.y - predator.y) <= 5);
+  person.inventory = [];
+  sim.advanceSettlement(1, true);
+  assert.equal(settlement.jobs.has(person.id), false);
+  assert.equal(predator.health, health! - 30);
+});

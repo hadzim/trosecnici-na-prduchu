@@ -3,6 +3,7 @@ import { bodySize } from './body-size';
 import { BUILDING_NAMES, Settlement, type Building } from './settlement';
 import type { WorkAction } from './settlers';
 import { isCarrier, walkable, type Cell, type DeathSite, type Settler } from './settlers';
+import { hasBow } from './tower-defense';
 import { objectName, type World, type WorldObject } from './world';
 export interface CursorCommandHint {
   label: string;
@@ -13,7 +14,7 @@ export interface CursorCommandHint {
 export type ContextCommand = { hint: CursorCommandHint } & (
   | { kind: 'drop'; index: number }
   | { kind: 'resource'; object: WorldObject; action: WorkAction }
-  | { kind: 'catch'; object: WorldObject }
+  | { kind: 'catch' | 'hunt'; object: WorldObject }
   | { kind: 'build' | 'shelter' | 'supply'; building: Building }
   | { kind: 'move'; tile: Cell }
   | { kind: 'blocked'; message: string }
@@ -59,7 +60,7 @@ export class ContextCommands {
         ? command.action
         : command.kind === 'drop' || command.kind === 'supply'
           ? 'carry'
-          : command.kind === 'build' || command.kind === 'catch'
+          : command.kind === 'build' || command.kind === 'catch' || command.kind === 'hunt'
             ? command.kind
             : undefined;
     if (action && !this.host.settlement.allowsAction(action)) {
@@ -146,7 +147,18 @@ export class ContextCommands {
           'catch',
         );
       if (object?.category === 'predators')
-        return blocked('Šelmu nelze lovit', 'Šelmy zatím nelze lovit.', 'catch');
+        return hasBow(person)
+          ? {
+              kind: 'hunt',
+              object,
+              hint: {
+                label: 'Ulovit šelmu',
+                icon: 'hunt',
+                available: true,
+                detail: objectName(object),
+              },
+            }
+          : blocked('Ulovit šelmu', 'Trosečník musí mít v ruce luk.', 'hunt');
       if (building && building.progress < 1)
         return {
           kind: 'build',

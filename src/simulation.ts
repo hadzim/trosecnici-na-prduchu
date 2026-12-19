@@ -1,5 +1,5 @@
 import { GameCalendar } from './game-time';
-import type { Settlement } from './settlement';
+import type { BowShot, Settlement } from './settlement';
 import { advanceSettler, type Settler } from './settlers';
 import type { WildlifeSimulation } from './wildlife';
 import type { World } from './world';
@@ -14,9 +14,9 @@ export class GameSimulation {
     readonly calendar: GameCalendar,
   ) {}
 
-  advanceSettlement(dt: number, animalsPaused: boolean) {
+  advanceSettlement(dt: number, animalsPaused: boolean, onShot?: BowShot) {
     const date = this.calendar.advance(dt);
-    this.settlement.update(dt, !animalsPaused);
+    this.settlement.update(dt, !animalsPaused, onShot);
     return date;
   }
 

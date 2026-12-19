@@ -130,6 +130,7 @@ export function demolitionRefund(building: Building): InventoryItem[] {
 export interface Job {
   kind:
     | 'resource'
+    | 'hunt'
     | 'build'
     | 'supply'
     | 'deposit'

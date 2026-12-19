@@ -165,6 +165,7 @@ function settlement(value: unknown) {
         number(job.progress) &&
         member(job.kind, [
           'resource',
+          'hunt',
           'build',
           'supply',
           'deposit',

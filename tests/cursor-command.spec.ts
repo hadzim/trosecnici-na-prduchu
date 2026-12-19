@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import type { GameSave } from '../src/game-save';
 test.beforeEach(async ({ page }) => {
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
@@ -107,4 +108,73 @@ test('tower cursor checks bows, occupancy and drag suppression without assigning
   await expect(page.locator('#hover-label')).toBeHidden();
   await page.mouse.move(10, 10);
   await expect(page.locator('#hover-label')).toBeHidden();
+});
+
+test('right-click hunts the selected predator with a bow and leaves meat on the ground', async ({
+  page,
+}) => {
+  const { point, id } = await page.evaluate(() => {
+    const s = (window as any).prduch;
+    const predator = s.world.objects.find((o: any) => o.category === 'predators');
+    const person = s.selectedPerson;
+    s.settlement.setAction(person, 'move');
+    Object.assign(person, {
+      x: Math.round(predator.x) - 3,
+      y: Math.round(predator.y),
+      inventory: [],
+    });
+    predator.health = 60;
+    s.pickDrop = () => null;
+    s.pickBuilding = () => undefined;
+    s.pickObject = () => predator;
+    const r = s.game.canvas.getBoundingClientRect();
+    return { point: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, id: predator.id };
+  });
+  const hint = page.locator('#hover-label');
+  await page.mouse.move(point.x, point.y);
+  await expect(hint).toHaveAttribute('data-command', 'hunt');
+  await expect(hint).toHaveAttribute('data-available', 'false');
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await expect(page.locator('#toast')).toContainText('musí mít v ruce luk');
+  expect(await page.evaluate(() => (window as any).prduch.settlement.jobs.size)).toBe(0);
+
+  await page.evaluate(() => {
+    (window as any).prduch.selectedPerson.inventory = [{ kind: 'bow', quantity: 1 }];
+  });
+  await page.mouse.move(point.x + 1, point.y);
+  await expect(hint).toHaveAttribute('data-available', 'true');
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  expect(
+    await page.evaluate(async () => {
+      const { parseSave } = await import('/src/game-save.ts' as string);
+      const s = (window as any).prduch;
+      const saved: GameSave = parseSave(JSON.stringify(s.snapshot()));
+      return saved.settlement.jobs.find(([id]) => id === s.selectedPerson.id)?.[1];
+    }),
+  ).toMatchObject({ kind: 'hunt', target: id });
+
+  const result = await page.evaluate((id) => {
+    const s = (window as any).prduch;
+    const target = s.world.objects.find((object: any) => object.id === id);
+    s.pickObject = () => s.world.objects.find((object: any) => object.id === id) ?? null;
+    for (let frame = 1; frame <= 20; frame++) s.update(frame * 50, 50);
+    const healthAfterFirstShot = target.health;
+    for (let frame = 21; frame <= 40; frame++) s.update(frame * 50, 50);
+    return {
+      healthAfterFirstShot,
+      exists: s.world.objects.some((object: any) => object.id === id),
+      spriteExists: s.sprites.has(id),
+      jobExists: s.settlement.jobs.has(s.selectedPerson.id),
+      drops: s.deathSites
+        .filter((site: any) => site.ownerId === id)
+        .flatMap((site: any) => site.items),
+    };
+  }, id);
+  expect(result).toEqual({
+    healthAfterFirstShot: 30,
+    exists: false,
+    spriteExists: false,
+    jobExists: false,
+    drops: [{ kind: 'meat', quantity: 3 }],
+  });
 });

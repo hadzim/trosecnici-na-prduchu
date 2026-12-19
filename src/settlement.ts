@@ -1,3 +1,4 @@
+import { animalTraits } from './animal-rules';
 import { CorralSimulation } from './corral-simulation';
 import type { Campaign } from './campaign';
 import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
@@ -30,7 +31,7 @@ import {
 import { StableSystem, type StableSystemHost } from './stable-system';
 import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { WorkerSystem, type WorkerSystemHost } from './worker-system';
-import type { World, WorldObject } from './world';
+import { objectName, type World, type WorldObject } from './world';
 import type { WildlifeSnapshot } from './wildlife';
 export { corralCapacity, corralCell } from './corral-layout';
 export {
@@ -62,6 +63,11 @@ import {
   Storage,
   targetSize,
 } from './definitions';
+
+const BOW_RANGE = 5;
+const BOW_DAMAGE = 30;
+const BOW_SHOT_SECONDS = 1;
+export type BowShot = (person: Settler, predator: WorldObject) => void;
 
 export class Settlement {
   private systemContext = this.createSystemContext();
@@ -615,6 +621,84 @@ export class Settlement {
     this.choose(person);
     return true;
   }
+  hunt(person: Settler, predator: WorldObject) {
+    if (
+      isCarrier(person) ||
+      person.health <= 0 ||
+      !hasBow(person) ||
+      !this.allowsAction('hunt') ||
+      predator.category !== 'predators' ||
+      (predator.health ?? 1) <= 0 ||
+      !this.world.objects.includes(predator)
+    )
+      return false;
+    this.setAction(person, 'move');
+    this.jobs.set(person.id, { kind: 'hunt', target: predator.id, progress: BOW_SHOT_SECONDS });
+    person.workStatus = 'Loví šelmu';
+    return true;
+  }
+  private advanceHunt(
+    person: Settler,
+    job: Job,
+    predator: WorldObject | undefined,
+    dt: number,
+    onShot?: BowShot,
+  ) {
+    if (predator?.category !== 'predators' || (predator.health ?? 1) <= 0 || !hasBow(person)) {
+      this.cancelJob(person);
+      person.workStatus = undefined;
+      return;
+    }
+
+    const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
+    if (dist(person, predator) > BOW_RANGE) {
+      person.workStatus = 'Přibližuje se k šelmě';
+      const destination = person.path.at(-1);
+      if (destination && dist(destination, predator) <= BOW_RANGE) return;
+      const start = moving ? person.path[0] : person;
+      const goals: Cell[] = [];
+      const centerX = Math.round(predator.x),
+        centerY = Math.round(predator.y);
+      for (let dy = -BOW_RANGE; dy <= BOW_RANGE; dy++)
+        for (let dx = -BOW_RANGE; dx <= BOW_RANGE; dx++) {
+          const cell = { x: centerX + dx, y: centerY + dy };
+          if (dist(cell, predator) <= BOW_RANGE) goals.push(cell);
+        }
+      const path = start && findPathToAny(this.world, this.blocked, start, goals, person.size);
+      if (path) person.path = moving ? [start, ...path] : path;
+      else {
+        this.cancelJob(person);
+        person.workStatus = 'K šelmě není cesta';
+      }
+      return;
+    }
+    if (moving) {
+      person.path = person.path.slice(0, 1);
+      return;
+    }
+    person.path = [];
+    person.workStatus = 'Míří lukem';
+    job.working = true;
+    job.progress -= dt;
+    if (job.progress > 0) return;
+
+    job.progress = BOW_SHOT_SECONDS;
+    predator.health = Math.max(
+      0,
+      (predator.health ?? animalTraits(predator.kind).maxHealth) - BOW_DAMAGE,
+    );
+    if (predator.health === 0) {
+      this.world.objects = this.world.objects.filter((object) => object !== predator);
+      this.dropItems(
+        { x: Math.round(predator.x), y: Math.round(predator.y) },
+        [{ kind: 'meat', quantity: 3 }],
+        predator.id,
+      );
+      this.cancelJob(person);
+      person.workStatus = `Ulovená šelma · ${objectName(predator)}`;
+    }
+    onShot?.(person, predator);
+  }
   targetBuilding(person: Settler, building: Building) {
     if (!this.allowsAction('build')) return;
     this.buildingTargets.set(person.id, building.id);
@@ -685,7 +769,7 @@ export class Settlement {
       Number.isInteger(person.x) && Number.isInteger(person.y) ? [] : person.path.slice(0, 1);
     this.nextScan.set(person.id, 0);
   }
-  update(dt: number, advanceAnimals = true) {
+  update(dt: number, advanceAnimals = true, onShot?: BowShot) {
     this.campaign?.advance(this.people, this);
     this.stableSystem.updateEscorts(dt);
     this.clock += dt;
@@ -732,6 +816,16 @@ export class Settlement {
             person.action && person.action !== 'move' ? 'Čeká na dostupnou práci' : 'Čeká na pokyn';
           continue;
         }
+      }
+      if (job.kind === 'hunt') {
+        this.advanceHunt(
+          person,
+          job,
+          this.world.objects.find((o) => o.id === job.target),
+          dt,
+          onShot,
+        );
+        continue;
       }
       const building = this.buildings.find((b) => b.id === job!.target),
         storage = this.storages.find((s) => s.id === job!.target);
