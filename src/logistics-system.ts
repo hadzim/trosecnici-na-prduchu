@@ -379,11 +379,62 @@ export class LogisticsSystem {
   canDeliver(kind: string) {
     return this.canStoreReserve(kind) || this.host.buildings.some((b) => this.missing(b, kind) > 0);
   }
+  canDeliverFrom(person: Settler, kind: string) {
+    return (
+      this.canStoreReserve(kind, person) ||
+      this.host.buildings.some((b) => this.missing(b, kind) > 0 && this.host.canApproach(person, b))
+    );
+  }
   canStoreReserve(kind: string, person?: Settler) {
     return this.host.storages.some(
       (s) =>
         !s.factory && storageRoom(s, kind) > 0 && (!person || this.host.canApproach(person, s)),
     );
+  }
+  private *toolSources(person: Settler, kind: string) {
+    for (const store of this.stores(person)) {
+      const reserved = [...this.host.jobs].filter(
+        ([id, job]) =>
+          id !== person.id &&
+          job.target === store.id &&
+          ((job.kind === 'tool' && job.source !== 'ground' && job.tool === kind) ||
+            (job.kind === 'withdraw' && job.item === kind)),
+      ).length;
+      if ((store.items[kind] ?? 0) > reserved)
+        yield { id: store.id, position: store, source: 'storage' as const };
+    }
+    const drops = this.host.drops
+      .map((drop, index) => ({ drop, id: String(index) }))
+      .filter(({ drop }) => drop.items.some((item) => item.kind === kind && item.quantity > 0))
+      .sort((a, b) => dist(person, a.drop) - dist(person, b.drop));
+    for (const { drop, id } of drops) {
+      const reserved = [...this.host.jobs].filter(
+        ([worker, job]) =>
+          worker !== person.id &&
+          job.target === id &&
+          ((job.kind === 'tool' && job.source === 'ground' && job.tool === kind) ||
+            (job.kind === 'loot' && (!job.item || job.item === kind))),
+      ).length;
+      if (
+        drop.items.filter((item) => item.kind === kind).reduce((n, item) => n + item.quantity, 0) >
+        reserved
+      )
+        yield { id, position: drop, source: 'ground' as const };
+    }
+  }
+  canGetTool(person: Settler, kind: string) {
+    if (this.has(person, kind)) return true;
+    for (const { position } of this.toolSources(person, kind))
+      if (this.host.canApproach(person, position)) return true;
+    return false;
+  }
+  fetchTool(person: Settler, kind: string) {
+    for (const { id, position, source } of this.toolSources(person, kind)) {
+      if (!this.host.assign(person, 'tool', id, position)) continue;
+      Object.assign(this.host.jobs.get(person.id)!, { tool: kind, source });
+      return true;
+    }
+    return false;
   }
   fetchGround(
     person: Settler,
@@ -401,6 +452,12 @@ export class LogisticsSystem {
         .filter((i) => i.quantity > 0 && (!kind || i.kind === kind))
         .map((i) => i.kind)
         .sort(compare)[0] ?? '';
+    const destinations = new Map<string, boolean>();
+    const canDeliver = (product: string) => {
+      if (!destinations.has(product))
+        destinations.set(product, this.canDeliverFrom(person, product));
+      return destinations.get(product);
+    };
     const candidates = this.host.drops
       .map((drop, index) => ({ drop, index }))
       .filter(
@@ -410,11 +467,7 @@ export class LogisticsSystem {
             (i) =>
               i.quantity > 0 &&
               (!kind || i.kind === kind) &&
-              (kind && isTool(kind)
-                ? true
-                : goal
-                  ? !!kind && this.missing(goal, kind) > 0
-                  : this.canDeliver(i.kind)),
+              (goal ? this.missing(goal, i.kind) > 0 : canDeliver(i.kind)),
           ),
       );
     candidates.sort(

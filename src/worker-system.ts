@@ -52,6 +52,8 @@ export interface WorkerSystemHost {
   canDeliver(kind: string): boolean;
   canStoreReserve(kind: string, person: Settler): boolean;
   canSupplyDemand(person: Settler, kind: string, construction: boolean): boolean;
+  canGetTool(person: Settler, kind: string): boolean;
+  fetchTool(person: Settler, kind: string): boolean;
   availableSupply(kind: string, reserve?: boolean): number;
   world: World;
   sites(person: Settler): Building[];
@@ -104,6 +106,7 @@ export class WorkerSystem {
           for (const kind of kinds) {
             if (this.host.fetchDemand(person, kind, construction)) return;
             const task = productionAction(kind);
+            const tool = task && toolFor(task);
             const needed = construction ? demand[kind] : (this.host.demand[kind] ?? 0);
             if (
               task &&
@@ -111,6 +114,7 @@ export class WorkerSystem {
               this.host.world.objects.some(
                 (o) => matches(task, o) && resourceProduct(o) === kind,
               ) &&
+              (!tool || this.host.canGetTool(person, tool)) &&
               this.host.canSupplyDemand(person, kind, construction)
             ) {
               effective = task;
@@ -127,7 +131,8 @@ export class WorkerSystem {
                 (b) =>
                   Object.keys(constructionCost(b)).every((kind) => !this.host.missing(b, kind)) &&
                   this.host.canApproach(person, b),
-              )
+              ) &&
+            this.host.canGetTool(person, 'hammer')
           )
             effective = 'build';
           if (effective !== 'move') break;
@@ -140,12 +145,14 @@ export class WorkerSystem {
           )) {
             if (this.host.fetchReserve(person, kind)) return;
             const task = productionAction(kind);
+            const tool = task && toolFor(task);
             if (
               task &&
               this.host.availableSupply(kind, true) < reserve[kind] &&
               this.host.world.objects.some(
                 (o) => matches(task, o) && resourceProduct(o) === kind,
               ) &&
+              (!tool || this.host.canGetTool(person, tool)) &&
               this.host.canStoreReserve(kind, person)
             ) {
               effective = task;
@@ -190,14 +197,9 @@ export class WorkerSystem {
       return;
     }
     if (required && !this.host.has(person, required)) {
-      for (const store of this.host.stores(person))
-        if ((store.items[required] ?? 0) > 0 && this.host.assign(person, 'tool', store.id, store)) {
-          this.host.jobs.get(person.id)!.tool = required;
-          person.workStatus = `Jde pro ${toolName(required)}`;
-          return;
-        }
-      if (this.host.fetchGround(person, required)) return;
-      person.workStatus = `Čeká na ${toolName(required)}`;
+      person.workStatus = this.host.fetchTool(person, required)
+        ? `Jde pro ${toolName(required)}`
+        : `Čeká na ${toolName(required)}`;
       return;
     }
     if (effective === 'build') {

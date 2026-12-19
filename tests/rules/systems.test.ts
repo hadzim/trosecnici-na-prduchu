@@ -637,6 +637,70 @@ test('loose reserves only keep automatic settlers outside when they can reach st
   assert.equal(person.sheltered, house.id);
 });
 
+for (const source of ['storage', 'ground'] as const) {
+  test(`workers reserve the last axe from ${source} and leave another task available`, () => {
+    const world = flatWorld();
+    const blocked = new Set(['1,1', '8,5', '7,9']);
+    world.objects.push(
+      { id: 'tree', kind: 'pine', category: 'trees', x: 8, y: 5, variant: 0 },
+      { id: 'rock', kind: 'stone', category: 'rocks', x: 7, y: 9, variant: 0 },
+    );
+    const people = createSettlers(world, blocked).slice(0, 2);
+    for (const person of people)
+      Object.assign(person, { x: 5, y: 5, inventory: [], action: 'auto' });
+    const drops: DeathSite[] =
+      source === 'ground'
+        ? [{ x: 2, y: 3, ownerId: 'old-tools', items: [{ kind: 'axe', quantity: 1 }] }]
+        : [];
+    const settlement = new Settlement(world, people, blocked, drops);
+    const store = settlement.storages[0];
+    store.items = { axe: source === 'storage' ? 1 : 0, pickaxe: 1 };
+
+    settlement.update(0, false);
+    assert.equal(settlement.jobs.get(people[0].id)?.tool, 'axe');
+    assert.equal(settlement.jobs.get(people[0].id)?.source, source);
+    assert.equal(settlement.jobs.get(people[1].id)?.tool, 'pickaxe');
+    for (let tick = 0; tick < 150; tick++) {
+      for (const person of people) advanceSettler(person, 0.1, world);
+      settlement.update(0.1, false);
+      if (people.every((person) => settlement.jobs.get(person.id)?.kind === 'resource')) break;
+    }
+    assert.deepEqual(
+      people.map((person) => person.inventory[0]?.kind),
+      ['axe', 'pickaxe'],
+    );
+    assert.deepEqual(
+      people.map((person) => settlement.jobs.get(person.id)?.target),
+      ['tree', 'rock'],
+    );
+  });
+}
+
+test('a carrier leaves loose tools alone until there is room in a reachable warehouse', () => {
+  const world = flatWorld();
+  for (const tile of world.tiles) if (tile.x === 8) tile.terrain = 'sea';
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  Object.assign(person, { x: 2, y: 1, inventory: [], action: 'carry' });
+  const drops: DeathSite[] = [
+    { ownerId: 'loose-axe', x: 2, y: 1, items: [{ kind: 'axe', quantity: 1 }] },
+  ];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  const wreck = settlement.storages[0];
+  wreck.items = { stone: wreck.capacity };
+  settlement.storages.push({ id: 'remote-store', x: 11, y: 7, capacity: 100, items: {} });
+
+  for (let tick = 0; tick < 10; tick++) settlement.update(1, false);
+  assert.deepEqual(person.inventory, []);
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].items[0]?.quantity, 1);
+
+  wreck.items.stone--;
+  for (let tick = 0; tick < 10; tick++) settlement.update(1, false);
+  assert.equal(wreck.items.axe, 1);
+  assert.deepEqual(person.inventory, []);
+});
+
 test('upgrading a house needs deliveries and hammer work before it doubles occupancy', () => {
   const { world, people, blocked, settlement, drops } = fixture();
   const tile = world.tiles.find((t) => {

@@ -199,6 +199,8 @@ export class Settlement {
         owner.logisticsSystem.canStoreReserve(kind, person),
       canSupplyDemand: (person: Settler, kind: string, construction: boolean) =>
         owner.logisticsSystem.canSupplyDemand(person, kind, construction),
+      canGetTool: (person: Settler, kind: string) => owner.logisticsSystem.canGetTool(person, kind),
+      fetchTool: (person: Settler, kind: string) => owner.logisticsSystem.fetchTool(person, kind),
       availableSupply: (...args: Parameters<WorkerSystemHost['availableSupply']>) =>
         owner.availableSupply(...args),
       sites: (...args: Parameters<WorkerSystemHost['sites']>) => owner.sites(...args),
@@ -1201,12 +1203,22 @@ export class Settlement {
         storage = this.storages.find((s) => s.id === job!.target);
       const object = this.world.objects.find((o) => o.id === job!.target),
         drop =
-          job.kind === 'loot' || (job.kind === 'equip' && job.source === 'ground')
+          job.kind === 'loot' ||
+          ((job.kind === 'equip' || job.kind === 'tool') && job.source === 'ground')
             ? this.drops[Number(job.target)]
             : undefined;
       const target = building ?? storage ?? object ?? drop;
       const goal = job.goal ? this.buildings.find((b) => b.id === job!.goal) : undefined;
       if (!target || (job.goal && (!goal || !this.missing(goal, job.item!)))) {
+        this.cancelJob(person);
+        continue;
+      }
+      if (
+        job.kind === 'tool' &&
+        (job.source === 'ground'
+          ? !drop?.items.some((item) => item.kind === job!.tool && item.quantity > 0)
+          : (storage?.items[job.tool!] ?? 0) <= 0)
+      ) {
         this.cancelJob(person);
         continue;
       }
@@ -1309,22 +1321,29 @@ export class Settlement {
         person.workStatus = 'Uložil předměty';
       } else if (job.kind === 'withdraw' || job.kind === 'tool') {
         const kind = job.kind === 'tool' ? job.tool! : job.item!;
-        const limit =
-          job.kind === 'tool'
-            ? 1
-            : Math.min(this.free(person), goal ? this.missing(goal, kind) : this.free(person));
-        const amount = this.add(person, kind, Math.min(storage!.items[kind] ?? 0, limit));
-        storage!.items[kind] = (storage!.items[kind] ?? 0) - amount;
+        if (job.kind === 'tool' && job.source === 'ground') {
+          const item = drop!.items.find((item) => item.kind === kind && item.quantity > 0)!;
+          item.quantity -= this.add(person, kind, 1);
+          drop!.items = drop!.items.filter((item) => item.quantity > 0);
+        } else {
+          const limit =
+            job.kind === 'tool' ? 1 : goal ? this.missing(goal, kind) : this.free(person);
+          const amount = this.add(person, kind, Math.min(storage!.items[kind] ?? 0, limit));
+          storage!.items[kind] = (storage!.items[kind] ?? 0) - amount;
+        }
         this.jobs.delete(person.id);
         this.nextScan.set(person.id, 0);
       } else if (job.kind === 'loot') {
         const construction = this.constructionDemand,
           factory = this.factoryDemand,
           reserve = this.reserveDemand;
+        const automaticPickup =
+          !job.item && this.groundTargets.get(person.id) !== Number(job.target);
         for (const item of [...drop!.items].sort((a, b) =>
           compareEconomicDemand(a.kind, b.kind, construction, factory, reserve),
         )) {
           if (job.item && item.kind !== job.item) continue;
+          if (automaticPickup && !this.logisticsSystem.canDeliverFrom(person, item.kind)) continue;
           const needed = goal
             ? this.missing(goal, item.kind)
             : job.reserve
