@@ -315,14 +315,15 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   H(
     [muzzleX, 0, -4],
     [longMuzzle ? 13 : hare ? 6 : 10, headSize[1] * 0.76, hare ? 6 : 8],
-    sheep ? 0x858270 : a.pale,
+    equine ? a.fur : sheep ? 0x858270 : a.pale,
     0.4,
   );
-  H(
-    [muzzleX + (longMuzzle ? 6 : hare ? 2 : 4), 0, -3],
-    [hare ? 2 : 3, headSize[1] * 0.42, hare ? 3 : 4],
-    boar ? 0xb18a75 : 0x394746,
-  );
+  if (!equine)
+    H(
+      [muzzleX + (longMuzzle ? 6 : hare ? 2 : 4), 0, -3],
+      [hare ? 2 : 3, headSize[1] * 0.42, hare ? 3 : 4],
+      boar ? 0xb18a75 : 0x394746,
+    );
   for (const side of [-1, 1]) {
     const earHeight = donkey
       ? 22
@@ -355,6 +356,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     if (!closed) H([4.7, side * (headSize[1] / 2 + 1.1), 2.8], [1, 0.6, 1], 0xffefb8, 0.1);
     if (boar) H([10, side * 6, -6], [3, 2.6, 8], 0xe5d6b1, 0.3, 0.3);
     if (boar) H([muzzleX + 7.7, side * 2, -3], [0.6, 1.3, 1.3], a.dark, 0.1);
+    if (equine) H([muzzleX + 6.4, side * 2.4, -2.5], [1, 1.5, 1.8], a.dark);
   }
   if (equine) {
     H([3, 0, 6], [9, donkey ? 4 : 8, 5], a.dark, 0.3);
