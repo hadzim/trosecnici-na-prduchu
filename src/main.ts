@@ -76,16 +76,16 @@ const params = new URLSearchParams(location.search);
 const initialSave = launch.save;
 launch.save = undefined;
 const options = initialSave?.options ?? parseGameOptions(params);
-if (!options.predators) {
-  document.querySelector('.map-heading p')!.textContent = 'Na tomto ostrově nejsou šelmy.';
-}
 let seed = parseSeed(params.get('mapa')) ?? 2406;
+let highlands = initialSave ? !!initialSave.disasters : !!options.highlands;
 let world: World;
 let gridVisible = false;
 
 function saveSeed(push = false) {
   const url = new URL(location.href);
   url.searchParams.set('mapa', String(seed));
+  if (highlands) url.searchParams.set('vysocina', '1');
+  else url.searchParams.delete('vysocina');
   if (push) history.pushState({}, '', url);
   else history.replaceState({}, '', url);
   try {
@@ -120,7 +120,7 @@ function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
   setView({ kind: 'none' });
   $('#context-content').innerHTML =
-    '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
+    `<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>${highlands ? 'Dovezené zásoby najdeš u lodi.' : 'Vrak slouží jako první skladiště.'}</p></div>`;
 }
 
 function renderInventory() {
@@ -214,12 +214,20 @@ const objectPanel = createObjectPanel(panelContext);
 const hooks: MapHooks = {
   ready: (loaded) => {
     world = loaded;
+    highlands = !!loaded.highlands;
+    $('.map-heading h2').textContent = highlands ? 'Hornatý ostrov' : 'Vítej na Prduchu.';
+    $('.map-heading p').textContent = highlands
+      ? 'Bohatá ložiska a neklidné živly.'
+      : options.predators
+        ? 'Pozor na šelmy. Ve dvojici je bezpečněji!'
+        : 'Na tomto ostrově nejsou šelmy.';
     $('#seed-label').textContent = `#${world.seed}`;
     emptyPanel();
     $('#loading').hidden = true;
     $('#map-area').setAttribute('data-ready', 'true');
     renderCampaign();
-    if (scene.settlement.voyageComplete) showVoyageEnd();
+    const previousDeparture = scene.settlement.departureHarbor;
+    if (previousDeparture) queueMicrotask(() => sailToNewIsland(previousDeparture));
   },
   select: renderSelection,
   position: (x, y) => {
@@ -312,7 +320,12 @@ const hooks: MapHooks = {
       } else emptyPanel();
     } else if (view.kind === 'object') {
       const object = world.objects.find((o) => view.kind === 'object' && o.id === view.id);
-      if (object?.kind === 'wreck') renderStorage(settlement, 'wreck-store', 'Vrak · skladiště');
+      if (object?.kind === 'wreck')
+        renderStorage(
+          settlement,
+          'wreck-store',
+          highlands ? 'Loď · skladiště' : 'Vrak · skladiště',
+        );
     }
   },
   zoom: (percent) => {
@@ -448,7 +461,7 @@ document.addEventListener('click', (event) => {
     if (harbor && scene.settlement.startShip(harbor.id)) renderBuilding(harbor);
   }
   const departure = target.closest<HTMLElement>('[data-depart]');
-  if (departure && scene.settlement.depart(departure.dataset.depart!)) showVoyageEnd();
+  if (departure?.dataset.depart) sailToNewIsland(departure.dataset.depart);
   if (target.closest('#open-reserves')) openReserves();
   if (target.closest('#open-inventory')) renderInventory();
   const station = target.closest<HTMLElement>('[data-station]'),
@@ -595,23 +608,29 @@ $('#toggle-motion').addEventListener('click', () => {
   scene.setPaused(!scene.paused);
   updatePauseButton();
 });
-$('#new-island').addEventListener('click', () => {
-  const previous = seed;
+function randomIslandSeed(previous: number) {
+  let next: number;
   do {
-    seed = (crypto.getRandomValues(new Uint32Array(1))[0] % 999999) + 1;
-  } while (seed === previous);
+    next = (crypto.getRandomValues(new Uint32Array(1))[0] % 999999) + 1;
+  } while (next === previous);
+  return next;
+}
+$('#new-island').addEventListener('click', () => {
+  seed = randomIslandSeed(seed);
+  highlands = false;
   saveSeed(true);
-  scene.loadIsland(seed);
+  scene.loadIsland(seed, undefined, undefined, false);
   toast(`Objevili jsme ostrov #${seed}.`);
 });
 window.addEventListener('popstate', () => {
-  const nextSeed = parseSeed(new URL(location.href).searchParams.get('mapa'));
+  const url = new URL(location.href);
+  const nextSeed = parseSeed(url.searchParams.get('mapa'));
   if (nextSeed === null) {
     location.reload();
     return;
   }
   seed = nextSeed;
-  scene.loadIsland(seed);
+  scene.loadIsland(seed, undefined, undefined, url.searchParams.get('vysocina') === '1');
   saveSeed();
 });
 
@@ -632,12 +651,16 @@ $('#copy-seed').addEventListener('click', async () => {
     toast(`Tahle mapa má číslo #${seed}. Najdeš ho také v adrese stránky.`);
   }
 });
-function showVoyageEnd() {
-  scene.setPaused(true);
-  const result = $<HTMLDialogElement>('#voyage-end');
-  if (!result.open) result.showModal();
+function sailToNewIsland(harbor: string) {
+  const next = randomIslandSeed(seed);
+  if (!scene.sailToIsland(harbor, next)) {
+    toast('Loď ještě nemůže vyplout.');
+    return;
+  }
+  seed = next;
+  saveSeed();
+  toast(`Posádka přistála na hornatém ostrově #${seed}.`);
 }
-$('#voyage-end').addEventListener('cancel', (event) => event.preventDefault());
 const dialog = $<HTMLDialogElement>('#help-dialog');
 $('#help-button').addEventListener('click', () => dialog.showModal());
 $('#close-help').addEventListener('click', () => dialog.close());

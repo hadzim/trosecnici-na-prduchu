@@ -11,7 +11,7 @@ import { animalTraits as rawAnimalTraits } from './animal-rules';
 import { createArt, createPersonTextures, drawFoundation, drawTower, poly } from './art';
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
-import { Campaign } from './campaign';
+import { Campaign, FINAL_CAMPAIGN_STEP } from './campaign';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
 import { buildingName, constructionWork } from './definitions';
 import { corralFenceEdges, wateringCells } from './corral-layout';
@@ -27,6 +27,7 @@ import {
   animalJuvenileAge as juvenileAge,
 } from './game-time';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
+import { disasterSummary } from './island-disasters';
 import { mineralRemaining } from './minerals';
 import { drawPantry, pantryArtHeight } from './pantry-art';
 import { drawMarket, marketArtHeight } from './market-art';
@@ -54,6 +55,7 @@ import { practicedDays, SKILLS } from './skills';
 import { GameSimulation } from './simulation';
 import { drawStableShelter } from './stable-art';
 import { inTowerZone, TOWER_RADIUS, towerPerimeter, towerZones } from './tower-defense';
+import { prepareLanding, type VoyageLanding } from './voyage';
 import { drawWarehouse, warehouseArtHeight } from './warehouse-art';
 import { isJuvenile, isProtected, WildlifeSimulation } from './wildlife';
 import {
@@ -108,6 +110,10 @@ export interface MapHooks {
 }
 
 export class IslandScene extends Phaser.Scene {
+  islandNumber = 1;
+  get lastDisaster() {
+    return this.simulation.disasters?.last;
+  }
   private contextCommands = (() => {
     const owner = this;
     return new ContextCommands({
@@ -279,6 +285,8 @@ export class IslandScene extends Phaser.Scene {
       elapsed: this.calendar.elapsed,
       simulationTime: this.simulationTime,
       lastArrivalYear: this.simulation.lastArrivalYear,
+      islandNumber: this.islandNumber,
+      disasters: this.simulation.disasters?.snapshot(),
       people: this.people,
       objects: this.world.objects,
       drops: this.deathSites,
@@ -288,11 +296,39 @@ export class IslandScene extends Phaser.Scene {
     };
   }
 
-  loadIsland(seed: number, saved?: GameSave) {
+  sailToIsland(id: string, seed: number) {
+    const harbor = this.settlement.buildings.find((b) => b.id === id);
+    if (
+      !harbor?.shipCargo ||
+      seed === this.world.seed ||
+      (!this.settlement.canDepart(harbor) && this.settlement.departureHarbor !== id)
+    )
+      return false;
+    const landing = prepareLanding(seed, this.people);
+    if (!landing) return false;
+    this.loadIsland(seed, undefined, {
+      ...landing,
+      islandNumber: this.islandNumber + 1,
+      elapsed: this.calendar.elapsed,
+      lastArrivalYear: this.simulation.lastArrivalYear,
+      campaignStep: this.settlement.campaign?.step,
+      cargo: { ...harbor.shipCargo },
+      reserveTargets: { ...this.settlement.reserveTargets },
+    });
+    return true;
+  }
+
+  loadIsland(
+    seed: number,
+    saved?: GameSave,
+    landing?: VoyageLanding,
+    highlands = !!this.options.highlands,
+  ) {
     const date = document.querySelector('#game-date');
+    this.islandNumber = landing?.islandNumber ?? saved?.islandNumber ?? 1;
     this.calendar.reset();
     this.simulationTime = saved?.simulationTime ?? 0;
-    const formattedDate = this.calendar.advance(saved?.elapsed ?? 0);
+    const formattedDate = this.calendar.advance(landing?.elapsed ?? saved?.elapsed ?? 0);
     if (date) date.textContent = formattedDate;
     this.startPlacement(null);
     for (const bubble of this.heartBubbles.values()) bubble.destroy();
@@ -334,7 +370,9 @@ export class IslandScene extends Phaser.Scene {
     this.selected = null;
     this.selection.clear();
     this.hooks.hover(null);
-    this.world = generateWorld(seed);
+    this.world = landing?.world ?? generateWorld(seed, saved ? !!saved.disasters : highlands);
+    for (const tile of this.world.tiles)
+      if (tile.elevation === 3) this.blocked.add(`${tile.x},${tile.y}`);
     if (saved) {
       this.world.objects = saved.objects;
       this.deathSites = saved.drops;
@@ -358,7 +396,8 @@ export class IslandScene extends Phaser.Scene {
     if (saved) {
       this.people = saved.people;
       for (const position of saved.blocked) this.blocked.add(position);
-    } else {
+    } else if (landing) this.people = landing.people;
+    else {
       this.people = createSettlers(this.world, this.blocked);
       for (const person of this.people) person.lives = this.options.lives;
     }
@@ -367,9 +406,22 @@ export class IslandScene extends Phaser.Scene {
       this.people,
       this.blocked,
       this.deathSites,
-      this.options.campaign ? new Campaign(saved?.campaignStep) : undefined,
+      this.options.campaign
+        ? new Campaign(
+            landing?.campaignStep ?? saved?.campaignStep ?? (highlands ? FINAL_CAMPAIGN_STEP : 0),
+          )
+        : undefined,
     );
     if (saved) this.settlement.restore(saved.settlement);
+    if (landing) {
+      const store = this.settlement.storages[0];
+      store.items = landing.cargo;
+      store.capacity = Math.max(
+        150,
+        Object.values(store.items).reduce((sum, quantity) => sum + quantity, 0),
+      );
+      this.settlement.reserveTargets = landing.reserveTargets;
+    }
     this.drawTerrain();
     this.renderedTerrainRevision = this.settlement.terrainRevision;
     this.wildlife = new WildlifeSimulation(
@@ -387,10 +439,14 @@ export class IslandScene extends Phaser.Scene {
       this.settlement,
       this.wildlife,
       this.calendar,
-      { lives: this.options.lives, lastArrivalYear: saved?.lastArrivalYear },
+      {
+        lives: this.options.lives,
+        lastArrivalYear: landing?.lastArrivalYear ?? saved?.lastArrivalYear,
+        disasters: saved?.disasters,
+      },
     );
     this.syncPeopleArt();
-    if (saved) {
+    if (saved || landing) {
       this.drawSettlement();
       this.syncStableAnimals();
       this.syncGroundItems();
@@ -402,6 +458,7 @@ export class IslandScene extends Phaser.Scene {
     this.fit();
     this.hooks.ready(this.world);
     this.hooks.select(null);
+    this.hooks.settlement(this.settlement);
   }
 
   private resetWaves() {
@@ -474,6 +531,19 @@ export class IslandScene extends Phaser.Scene {
         sand ? 0xb49f6b : 0x6d894f,
       );
       poly(this.terrain, points, (sand ? sandColors : grassColors)[tile.variant]);
+      if (tile.elevation) {
+        const height = tile.elevation;
+        poly(this.terrain, points, [0, 0x829958, 0x8c9472, 0x898c79][height]);
+        if (height === 3) {
+          poly(this.terrain, [x - 37, y + 1, x - 5, y - 43, x + 1, y + 19], 0x9ca49a);
+          poly(this.terrain, [x - 5, y - 43, x + 38, y, x + 1, y + 19], 0x687a77);
+          poly(
+            this.terrain,
+            [x - 5, y - 43, x + 8, y - 30, x - 10, y - 27, x - 17, y - 28],
+            0xd5ded4,
+          );
+        }
+      }
       this.terrain.lineStyle(0.7, sand ? 0xf1dfae : 0xbfce91, 0.21);
       this.terrain.strokePoints(
         [
@@ -783,7 +853,14 @@ export class IslandScene extends Phaser.Scene {
         object = this.pickObject(x, y),
         building = this.pickBuilding(x, y);
       this.hooks.hover(
-        person?.name ?? (object ? objectName(object) : building ? buildingName(building) : null),
+        person?.name ??
+          (object?.kind === 'wreck' && this.world.highlands
+            ? 'Loď'
+            : object
+              ? objectName(object)
+              : building
+                ? buildingName(building)
+                : null),
         x,
         y,
       );
@@ -1466,9 +1543,12 @@ export class IslandScene extends Phaser.Scene {
       const p = toWorld(tile.x, tile.y),
         x = (p.x - cx) * scale + width / 2,
         y = (p.y - cy) * scale + height / 2;
-      ctx.fillStyle = { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[
-        tile.terrain
-      ];
+      ctx.fillStyle =
+        tile.elevation === 3
+          ? '#969e93'
+          : { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[
+              tile.terrain
+            ];
       ctx.beginPath();
       ctx.moveTo(x, y - (TILE_H / 2) * scale);
       ctx.lineTo(x + (TILE_W / 2) * scale, y);
@@ -1598,6 +1678,10 @@ export class IslandScene extends Phaser.Scene {
           (person, animal) => this.showBowShot(person, animal),
           (person) => {
             this.hooks.message(`Na ostrov dorazila nová posila · ${person.name}.`);
+            this.hooks.population();
+          },
+          (report) => {
+            this.hooks.message(disasterSummary(report));
             this.hooks.population();
           },
         ),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareEconomicDemand } from '../../src/economy';
 import { inventoryTotals } from '../../src/inventory';
-import { generateWorld, type World } from '../../src/world';
+import { generateWorld, randomFrom, type World } from '../../src/world';
 import { advanceSettler, createSettlers, terrainSpeed, type DeathSite } from '../../src/settlers';
 import { Settlement } from '../../src/settlement';
 import type { Building } from '../../src/definitions';
@@ -10,6 +10,8 @@ import { GameSimulation } from '../../src/simulation';
 import { GameCalendar, SECONDS_PER_YEAR, days } from '../../src/game-time';
 import { MAX_PRACTICE, skillBonus } from '../../src/skills';
 import { WildlifeSimulation } from '../../src/wildlife';
+import { DISASTER_NAMES, IslandDisasters } from '../../src/island-disasters';
+import { prepareLanding } from '../../src/voyage';
 
 function fixture() {
   const world = generateWorld(2406);
@@ -74,6 +76,75 @@ function flatWorld(): World {
     tileAt: (x, y) =>
       x >= 0 && x < width && y >= 0 && y < width ? tiles[y * width + x] : undefined,
   };
+}
+
+test('a voyage lands the existing crew on a more mineral-rich mountainous island', () => {
+  const { people } = fixture();
+  people[0].skills = { build: 900 };
+  people[0].lives = 2;
+  people[0].sheltered = 'old-house';
+  people[0].action = 'auto';
+  Object.assign(people[1], { kind: 'donkey-carrier', appearance: 'donkey', action: 'carry' });
+  const landing = prepareLanding(2406, people)!;
+  assert.equal(landing.world.highlands, true);
+  assert.ok(landing.world.tiles.some((tile) => tile.elevation === 3));
+  assert.ok(
+    landing.world.objects.filter((object) => object.category === 'minerals').length >
+      generateWorld(2406).objects.filter((object) => object.category === 'minerals').length,
+  );
+  assert.deepEqual(
+    landing.people.map((person) => person.id),
+    people.map((person) => person.id),
+  );
+  assert.deepEqual(landing.people[0].spawn, { x: landing.people[0].x, y: landing.people[0].y });
+  assert.deepEqual(landing.people[0].skills, { build: 900 });
+  assert.equal(landing.people[0].lives, 2);
+  assert.equal(landing.people[0].sheltered, undefined);
+  assert.equal(landing.people[0].action, 'auto');
+  assert.equal(landing.people[1].kind, 'donkey-carrier');
+});
+
+for (const [kindIndex, kind] of Object.keys(DISASTER_NAMES).entries()) {
+  test(`a scheduled ${kind} applies its effect once and persists the next date`, () => {
+    const world = flatWorld();
+    const blocked = new Set(['1,1']);
+    const people = createSettlers(world, blocked).slice(0, 3);
+    const drops: DeathSite[] = [];
+    const settlement = new Settlement(world, people, blocked, drops);
+    const wreck = settlement.storages[0];
+    wreck.items = { wood: 30, goldBrick: 10 };
+    const house = settlement.place('house', 6, 6)!;
+    house.progress = 1;
+    const randomState = Array.from({ length: 100 }, (_, seed) => seed).find(
+      (seed) => Math.floor(randomFrom(seed)() * 5) === kindIndex,
+    )!;
+    const disasters = new IslandDisasters(1, 0, { nextAt: 10, randomState });
+    disasters.update(9, settlement, people);
+    assert.equal(disasters.last, undefined);
+    disasters.update(10, settlement, people);
+    const report = disasters.snapshot().last!;
+    assert.equal(report.kind, kind);
+    if (kind === 'ufo') {
+      assert.equal(people.length, 2);
+      assert.ok(report.abducted);
+      assert.ok(people.every((person) => person.name !== report.abducted));
+      assert.deepEqual(wreck.items, { wood: 30, goldBrick: 10 });
+      assert.deepEqual(settlement.buildings, [house]);
+    } else {
+      assert.equal(people.length, 3);
+      assert.equal(settlement.buildings.length, 0);
+      assert.equal(report.buildings, 1);
+      assert.equal(report.items, 40 - wreck.items.wood - wreck.items.goldBrick);
+      assert.ok(report.items > 0);
+      assert.deepEqual(drops, []);
+      assert.equal(blocked.has('6,6'), false);
+    }
+    const saved = disasters.snapshot();
+    assert.ok(saved.nextAt > 10);
+    const restored = new IslandDisasters(1, 10, saved);
+    restored.update(10, settlement, people);
+    assert.deepEqual(restored.snapshot(), saved);
+  });
 }
 
 test('a harbor needs coastal water and a ship leaves only after workers load the required cargo', () => {

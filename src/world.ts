@@ -43,6 +43,7 @@ export interface Tile {
   y: number;
   terrain: Terrain;
   variant: number;
+  elevation?: number;
 }
 export interface WorldObject {
   ore?: number;
@@ -63,6 +64,7 @@ export interface WorldObject {
 }
 export interface World {
   seed: number;
+  highlands?: boolean;
   tiles: Tile[];
   objects: WorldObject[];
   tileAt: (x: number, y: number) => Tile | undefined;
@@ -258,7 +260,7 @@ export function toTile(x: number, y: number): { x: number; y: number } {
   };
 }
 
-export function generateWorld(seed: number): World {
+export function generateWorld(seed: number, highlands = false): World {
   const random = randomFrom(seed);
   const phase = random() * Math.PI * 2;
   const tiles: Tile[] = [];
@@ -294,7 +296,8 @@ export function generateWorld(seed: number): World {
         1 +
         0.065 * Math.sin(3 * angle + phase) +
         0.05 * Math.cos(5 * angle - phase) +
-        0.025 * Math.sin(9 * angle + phase);
+        0.025 * Math.sin(9 * angle + phase) +
+        (highlands ? 0.1 * Math.cos(2 * angle + phase) + 0.055 * Math.sin(7 * angle) : 0);
       const terrain: Terrain = radius > coast ? 'sea' : radius > coast - 0.12 ? 'sand' : 'grass';
       tiles.push({ x, y, terrain, variant: Math.floor(random() * 4) });
     }
@@ -449,6 +452,27 @@ export function generateWorld(seed: number): World {
   }
 
   const occupied = new Set<string>();
+  if (highlands) {
+    const peaks = [
+      [MAP_SIZE * 0.39, MAP_SIZE * 0.35],
+      [MAP_SIZE * 0.62, MAP_SIZE * 0.47],
+      [MAP_SIZE * 0.46, MAP_SIZE * 0.65],
+    ].map(([x, y], i) => ({
+      x: x + 5 * Math.cos(phase + i * 2),
+      y: y + 5 * Math.sin(phase + i * 2),
+      radius: 11 + i * 2,
+    }));
+    for (const tile of tiles) {
+      if (tile.terrain !== 'grass') continue;
+      const height = Math.max(
+        ...peaks.map(
+          ({ x, y, radius }) => 1 - Math.hypot(tile.x - x, (tile.y - y) * 1.15) / radius,
+        ),
+      );
+      tile.elevation = height > 0.7 ? 3 : height > 0.42 ? 2 : height > 0.12 ? 1 : 0;
+      if (tile.elevation === 3) occupied.add(key(tile.x, tile.y));
+    }
+  }
   const add = (tile: Tile, kind: Species, category: Category) => {
     const object: WorldObject = {
       id: `${kind}-${tile.x}-${tile.y}`,
@@ -488,7 +512,8 @@ export function generateWorld(seed: number): World {
   const trees = new Set<string>();
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() < 0.05 + nearCount(tile.x, tile.y, trees, 2) * 0.1) {
+    const forest = highlands && (tile.elevation ?? 0) > 0 ? 0.015 : 0.05;
+    if (random() < forest + nearCount(tile.x, tile.y, trees, 2) * 0.1) {
       add(tile, random() < 0.6 ? 'pine' : 'oak', 'trees');
       trees.add(key(tile.x, tile.y));
     }
@@ -496,8 +521,9 @@ export function generateWorld(seed: number): World {
   const rocks = new Set<string>();
   for (const tile of shuffle(grasses)) {
     if (occupied.has(key(tile.x, tile.y))) continue;
-    if (random() < 0.025 + nearCount(tile.x, tile.y, rocks, 2) * 0.08) {
-      const stone = random() < 0.68;
+    const rockChance = highlands ? 0.06 + (tile.elevation ?? 0) * 0.11 : 0.025;
+    if (random() < rockChance + nearCount(tile.x, tile.y, rocks, 2) * 0.08) {
+      const stone = random() < (highlands ? 0.46 : 0.68);
       add(
         tile,
         stone ? 'stone' : (['iron', 'coal', 'gold'] as const)[Math.floor(random() * 3)],
@@ -555,7 +581,12 @@ export function generateWorld(seed: number): World {
         (a.y - 33 * MAP_SCALE) ** 2 -
         ((b.x - 12 * MAP_SCALE) ** 2 + (b.y - 33 * MAP_SCALE) ** 2),
     )[0];
-  if (beach) add(beach, 'wreck', 'landmarks');
+  const landing =
+    beach ??
+    (highlands
+      ? tiles.find((tile) => tile.terrain === 'sand' && !occupied.has(key(tile.x, tile.y)))
+      : undefined);
+  if (landing) add(landing, 'wreck', 'landmarks');
   // Each predator species starts with a male and female on neighbouring free land.
   for (const kind of ['wolf', 'bear', 'tiger', 'jaguar'] as const) {
     const free = (tile: Tile | undefined) =>
@@ -591,5 +622,5 @@ export function generateWorld(seed: number): World {
     const freeGrass = shuffle(grasses.filter((tile) => !occupied.has(key(tile.x, tile.y))));
     for (const tile of freeGrass.slice(0, missingGoldVeins)) add(tile, 'gold', 'minerals');
   }
-  return { seed, tiles, objects, tileAt };
+  return { seed, highlands, tiles, objects, tileAt };
 }

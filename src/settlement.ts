@@ -269,6 +269,9 @@ export class Settlement {
   get voyageComplete() {
     return this.departure !== undefined;
   }
+  get departureHarbor() {
+    return this.departure;
+  }
   setReserveTarget(kind: string, quantity: number) {
     if (
       !isResource(kind) ||
@@ -617,37 +620,42 @@ export class Settlement {
     building.upgrade = { progress: 0, materials: {} };
     return true;
   }
-  demolish(id: string) {
+  demolish(id: string, salvage = true) {
     const building = this.buildings.find((b) => b.id === id);
     if (!building) return false;
-    const refundPoint =
-      building.kind === 'harbor'
-        ? (harborAccess(this.world, this.blocked, building)[0] ??
-          harborShore(this.world, building)[0] ??
-          building)
-        : building;
-    this.dropItems(refundPoint, demolitionRefund(building), building.id);
-    if (building.shipCargo)
-      this.dropItems(
-        refundPoint,
-        Object.entries(building.shipCargo).map(([kind, quantity]) => ({ kind, quantity })),
-        `${id}-cargo`,
-      );
-    for (const job of building.production ?? [])
-      if (!job.waiting)
+    if (salvage) {
+      const refundPoint =
+        building.kind === 'harbor'
+          ? (harborAccess(this.world, this.blocked, building)[0] ??
+            harborShore(this.world, building)[0] ??
+            building)
+          : building;
+      this.dropItems(refundPoint, demolitionRefund(building), building.id);
+      if (building.shipCargo)
+        this.dropItems(
+          refundPoint,
+          Object.entries(building.shipCargo).map(([kind, quantity]) => ({ kind, quantity })),
+          `${id}-cargo`,
+        );
+      for (const job of building.production ?? [])
+        if (!job.waiting)
+          this.dropItems(
+            building,
+            Object.entries(RECIPES[job.item].inputs).map(([kind, quantity]) => ({
+              kind,
+              quantity,
+            })),
+            building.id,
+          );
+      const storage = this.storages.find((s) => s.id === id);
+      if (storage) {
         this.dropItems(
           building,
-          Object.entries(RECIPES[job.item].inputs).map(([kind, quantity]) => ({ kind, quantity })),
-          building.id,
+          Object.entries(storage.items).map(([kind, quantity]) => ({ kind, quantity })),
+          `${id}-storage`,
         );
-    const storage = this.storages.find((s) => s.id === id);
-    if (storage) {
-      this.dropItems(
-        building,
-        Object.entries(storage.items).map(([kind, quantity]) => ({ kind, quantity })),
-        `${id}-storage`,
-      );
-      storage.items = {};
+        storage.items = {};
+      }
     }
     for (const [index, animal] of (building.animals ?? []).entries()) {
       const cell =
@@ -691,6 +699,16 @@ export class Settlement {
         person.workStatus = undefined;
       }
     }
+    return true;
+  }
+  abduct(person: Settler) {
+    const index = this.people.indexOf(person);
+    if (index < 0 || isCarrier(person) || person.health <= 0) return false;
+    this.setAction(person, 'move');
+    this.dropItems(person, [...person.inventory, ...(person.equipment ?? [])], person.id);
+    this.nextScan.delete(person.id);
+    this.harvestPiles.delete(person.id);
+    this.people.splice(index, 1);
     return true;
   }
   private cellFree(x: number, y: number, harbor = false) {

@@ -145,16 +145,18 @@ const SETTLER_PROFILES = [
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;
 export function walkable(world: World, blocked: Set<string>, cell: Cell, size = 1.5) {
-  const terrain = world.tileAt(cell.x, cell.y)?.terrain;
+  const tile = world.tileAt(cell.x, cell.y);
+  const terrain = tile?.terrain;
   return (
+    (tile?.elevation ?? 0) < 3 &&
     (terrain === 'grass' || terrain === 'sand' || terrain === 'shallows') &&
     (!blocked.has(key(cell)) || fitsUnderTree(world, cell, size))
   );
 }
 /** Buildable land excludes shallow water: foundations need dry ground. */
 export function buildable(world: World, blocked: Set<string>, cell: Cell) {
-  const terrain = world.tileAt(cell.x, cell.y)?.terrain;
-  return terrain === 'grass' && !blocked.has(key(cell));
+  const tile = world.tileAt(cell.x, cell.y);
+  return tile?.terrain === 'grass' && (tile.elevation ?? 0) < 3 && !blocked.has(key(cell));
 }
 export function findPath(
   world: World,
@@ -249,10 +251,16 @@ export function findPathMatching(
   }
   return null;
 }
-export function createSettlers(world: World, blocked: Set<string>): Settler[] {
+export function landingCells(
+  world: World,
+  blocked: Set<string>,
+  count: number,
+  dryLand = false,
+): Cell[] | null {
+  if (!count) return [];
   const wreck = world.objects.find((object) => object.kind === 'wreck') ?? { x: 12, y: 33 };
   const candidates = world.tiles
-    .filter((tile) => walkable(world, blocked, tile))
+    .filter((tile) => (!dryLand || tile.terrain !== 'shallows') && walkable(world, blocked, tile))
     .sort(
       (a, b) => Math.hypot(a.x - wreck.x, a.y - wreck.y) - Math.hypot(b.x - wreck.x, b.y - wreck.y),
     );
@@ -260,28 +268,32 @@ export function createSettlers(world: World, blocked: Set<string>): Settler[] {
     const cells: Cell[] = [];
     for (const cell of candidates) {
       if (findPath(world, blocked, first, cell) !== null) cells.push(cell);
-      if (cells.length === SETTLER_PROFILES.length) break;
+      if (cells.length === count) return cells;
     }
-    if (cells.length < SETTLER_PROFILES.length) continue;
-    return SETTLER_PROFILES.map((profile, i) => {
-      const items = startingEquipment(profile.appearance);
-      const person: Settler = {
-        ...profile,
-        size: 1.5,
-        id: `settler-${i}`,
-        x: cells[i].x,
-        y: cells[i].y,
-        spawn: { x: cells[i].x, y: cells[i].y },
-        inventory: items.filter((item) => item.kind !== 'armor'),
-        equipment: items.filter((item) => item.kind === 'armor'),
-        path: [],
-        health: 0,
-      };
-      person.health = actorMaxHealth(person);
-      return person;
-    });
   }
-  throw new Error('Na ostrově chybí místo pro celou posádku.');
+  return null;
+}
+
+export function createSettlers(world: World, blocked: Set<string>): Settler[] {
+  const cells = landingCells(world, blocked, SETTLER_PROFILES.length);
+  if (!cells) throw new Error('Na ostrově chybí místo pro celou posádku.');
+  return SETTLER_PROFILES.map((profile, i) => {
+    const items = startingEquipment(profile.appearance);
+    const person: Settler = {
+      ...profile,
+      size: 1.5,
+      id: `settler-${i}`,
+      x: cells[i].x,
+      y: cells[i].y,
+      spawn: { x: cells[i].x, y: cells[i].y },
+      inventory: items.filter((item) => item.kind !== 'armor'),
+      equipment: items.filter((item) => item.kind === 'armor'),
+      path: [],
+      health: 0,
+    };
+    person.health = actorMaxHealth(person);
+    return person;
+  });
 }
 export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position: Cell) {
   const terrain = world?.tileAt(Math.round(position.x), Math.round(position.y))?.terrain;

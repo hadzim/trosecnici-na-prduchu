@@ -50,7 +50,11 @@ export function createObjectPanel(context: {
         `<p id="ore-count" class="health-status">Zbývá ${mineralRemaining(object)} / ${MINERAL_MAX} kusů · neobnovuje se</p>`,
       );
     if (object.kind === 'wreck')
-      context.renderStorage(context.scene.settlement, 'wreck-store', 'Vrak · skladiště');
+      context.renderStorage(
+        context.scene.settlement,
+        'wreck-store',
+        context.world.highlands ? 'Loď · skladiště' : 'Vrak · skladiště',
+      );
     if (window.innerWidth <= 760) context.setSidebar(true);
   }
   return { renderSelection };

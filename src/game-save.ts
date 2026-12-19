@@ -4,6 +4,7 @@ import { BUILDING_NAMES, isUpgradeable } from './definitions';
 import { isResource, ITEM_IDS } from './item-types';
 import { MAX_RESERVE_TARGET } from './economy';
 import { SECONDS_PER_YEAR } from './game-time';
+import { DISASTER_NAMES, type DisasterSnapshot } from './island-disasters';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
 import { APPEARANCES, type DeathSite, type Settler } from './settlers';
@@ -22,6 +23,8 @@ export interface GameSave {
   elapsed: number;
   simulationTime: number;
   lastArrivalYear?: number;
+  islandNumber?: number;
+  disasters?: DisasterSnapshot;
   people: Settler[];
   objects: WorldObject[];
   drops: DeathSite[];
@@ -305,6 +308,30 @@ export function parseSave(source: string): GameSave {
     !record(value.options) ||
     typeof value.options.predators !== 'boolean' ||
     !optional(value.options.campaign, (option) => option === true) ||
+    !optional(value.options.highlands, (option) => option === true) ||
+    !optional(value.islandNumber, (index) => number(index) && natural(index) && index >= 1) ||
+    !optional(
+      value.disasters,
+      (state) =>
+        record(state) &&
+        number(state.nextAt) &&
+        state.nextAt >= 0 &&
+        number(state.randomState) &&
+        natural(state.randomState) &&
+        state.randomState <= 0xffffffff &&
+        optional(
+          state.last,
+          (report) =>
+            record(report) &&
+            member(report.kind, Object.keys(DISASTER_NAMES)) &&
+            number(report.time) &&
+            report.time >= 0 &&
+            report.time <= Number(state.nextAt) &&
+            natural(report.items) &&
+            natural(report.buildings) &&
+            optional(report.abducted, text),
+        ),
+    ) ||
     !optional(
       value.campaignStep,
       (step) => number(step) && natural(step) && step <= FINAL_CAMPAIGN_STEP,

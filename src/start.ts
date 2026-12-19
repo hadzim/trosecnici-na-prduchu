@@ -11,6 +11,8 @@ function begin(saved?: GameSave) {
     url.searchParams.set('zivoty', String(saved.options.lives ?? 'nekonecno'));
     url.searchParams.set('selmy', saved.options.predators ? 'ano' : 'ne');
     if (saved.options.campaign) url.searchParams.set('kampan', '1');
+    if (saved.disasters) url.searchParams.set('vysocina', '1');
+    else url.searchParams.delete('vysocina');
     history.pushState({}, '', url);
   }
   document.querySelector<HTMLElement>('#start-menu')!.hidden = true;

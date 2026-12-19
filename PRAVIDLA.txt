@@ -292,8 +292,18 @@ Na hotovou loď nosí postavy 50 zlatých cihel, 20 bobulí, 10 dřev,
 5 seker, 5 luků, 5 krumpáčů, 5 kladiv, 5 lan a 10 kamenů.
 Naložené zásoby se počítají odděleně od volných skladových zásob.
 Po naplnění všech položek může hráč zvolit Opustit ostrov.
-Odplutí ukončí rozehranou hru. Stav přístaviště, lodi a zásob se
-ukládá s hrou.
+Odplutí přepraví všechny přeživší trosečníky, oslíky nosiče a naložené
+zásoby na jiný náhodný hornatý ostrov. Posádce zůstanou životy,
+zdraví, výbava a dovednosti. Kalendář pokračuje. Dovezený náklad je
+ve skladišti u lodi. Nový ostrov má horské hřebeny, průchozí údolí
+a více ložisek. Stav ostrova, lodi a zásob se ukládá s hrou.
+
+Na hornatém ostrově přichází náhodná pohroma v průměru jednou za
+šest herních měsíců. Čas do další události se losuje po každé
+pohromě. Tornádo, požár, zemětřesení a povodeň zničí část zásob
+a staveb. UFO odnese jednoho náhodného trosečníka. Sklady a stavby
+při tom zůstanou v bezpečí. Poslední událost je v informacích o mapě.
+Plán příští události se ukládá s hrou.
 Nová mapa má alespoň pět zlatých ložisek, aby šlo požadované
 cihly vyrobit z vytěžené rudy. Zlato i cihly lze také směnit
 v Obchodním centru.

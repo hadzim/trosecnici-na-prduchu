@@ -853,10 +853,6 @@ button:hover {
 .harbor-cargo [data-loaded='true'] strong {
   color: #d8eaaa;
 }
-#voyage-end .quiet-button {
-  display: inline-flex;
-  margin-top: 8px;
-}
 .school-roster {
   max-height: 132px;
   overflow: auto;
