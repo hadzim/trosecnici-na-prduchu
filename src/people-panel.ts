@@ -142,38 +142,64 @@ export function createPeoplePanel(context: {
     const detail = $('#person-detail');
     const step = String(context.scene.settlement.campaign?.step ?? '');
     if (detail.dataset.person !== person.id || detail.dataset.campaignStep !== step) {
+      const lastSection =
+        detail.querySelector<HTMLElement>('#person-skills')?.hidden === false
+          ? 'skills'
+          : 'overview';
       detail.dataset.person = person.id;
       detail.dataset.campaignStep = step;
-      detail.innerHTML = `<div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div><div id="person-armor"></div><p id="person-state"></p><p class="selection-description">${person.description}</p><p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p><meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter><p id="person-protection" class="section-hint"></p><p id="person-location" class="section-hint"></p><button id="give-move" class="new-island-button">Vybrat cíl na mapě</button><button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>`;
-      $('#person-state').insertAdjacentHTML(
-        'afterend',
-        `<div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
-          ACTIONS,
-        )
-          .filter(
-            ([id]) =>
-              (!isCarrier(person) || id === 'carry') &&
-              context.scene.settlement.allowsAction(id as WorkAction),
+      detail.innerHTML = `
+        <div class="person-heading"><h3>${person.name}</h3><button id="find-person" class="person-find" title="Najít postavičku na mapě">${context.icons.search}<span>Najít</span></button></div>
+        <p id="person-state"></p>
+        <p class="health-status"><span id="person-health"></span><span id="person-lives"></span></p>
+        <meter id="health-meter" min="0" max="100" low="35" high="70" optimum="100" aria-label="Zdraví"></meter>
+        <div class="person-sections" role="group" aria-label="Detail postavy">
+          <button type="button" aria-controls="person-overview" data-person-section="overview">Přehled</button>
+          <button type="button" aria-controls="person-skills" data-person-section="skills">Dovednosti</button>
+        </div>
+        <div id="person-overview">
+          ${isCarrier(person) ? '' : '<p id="person-skill-summary" class="section-hint"></p>'}
+          <div id="person-armor"></div>
+          <div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
+            ACTIONS,
           )
-          .map(
-            ([id, label]) =>
-              `<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`,
-          )
-          .join(
-            '',
-          )}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`,
-      );
-      detail.insertAdjacentHTML(
-        'beforeend',
-        `<details id="person-skills"><summary>Dovednosti</summary><p class="section-hint">Za každý herní rok odpracovaný v dané činnosti vzroste její rychlost o 20 %.</p><dl>${SKILLS.filter(
-          (skill) => !isCarrier(person) || skill === 'carry',
-        )
-          .map(
-            (skill) =>
-              `<div data-skill="${skill}"><dt>${actionIcon(skill)}${SKILL_NAMES[skill]}</dt><dd><strong></strong><progress max="${DAYS_PER_YEAR}" aria-label="Praxe · ${SKILL_NAMES[skill]}"></progress><small></small></dd></div>`,
-          )
-          .join('')}</dl></details>`,
-      );
+            .filter(
+              ([id]) =>
+                (!isCarrier(person) || id === 'carry') &&
+                context.scene.settlement.allowsAction(id as WorkAction),
+            )
+            .map(
+              ([id, label]) =>
+                `<button data-action="${id}" aria-pressed="false">${actionIcon(id)}<span>${label}</span></button>`,
+            )
+            .join('')}</div>
+          <p id="person-cargo" class="section-hint"></p>
+          <div id="person-equipment"></div>
+          <button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>
+          <p class="selection-description">${person.description}</p>
+          <p id="person-protection" class="section-hint"></p>
+          <p id="person-location" class="section-hint"></p>
+          <button id="give-move" class="new-island-button">Vybrat cíl na mapě</button>
+          <button id="stop-person" class="person-stop">Zastavit na nejbližším políčku</button>
+        </div>
+        <section id="person-skills" aria-label="Dovednosti postavy" hidden>
+          <dl>${SKILLS.filter((skill) => !isCarrier(person) || skill === 'carry')
+            .map(
+              (skill) =>
+                `<div data-skill="${skill}"><dt>${actionIcon(skill)}${SKILL_NAMES[skill]}</dt><dd><strong></strong><progress max="${DAYS_PER_YEAR}" aria-label="Praxe · ${SKILL_NAMES[skill]}" title="Každých ${DAYS_PER_YEAR} dní praxe přidá jednu úroveň a 20 % k rychlosti."></progress><small></small></dd></div>`,
+            )
+            .join('')}</dl>
+        </section>`;
+      const sectionButtons = detail.querySelectorAll<HTMLButtonElement>('[data-person-section]');
+      function showSection(section: string) {
+        $<HTMLElement>('#person-overview').hidden = section !== 'overview';
+        $<HTMLElement>('#person-skills').hidden = section !== 'skills';
+        for (const button of sectionButtons)
+          button.setAttribute('aria-pressed', String(button.dataset.personSection === section));
+      }
+      for (const button of sectionButtons)
+        button.addEventListener('click', () => showSection(button.dataset.personSection!));
+      showSection(lastSection);
     }
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]'))
       button.setAttribute(
@@ -261,9 +287,11 @@ export function createPeoplePanel(context: {
               : 'Sám · pozor na šelmy!';
     $('#person-location').textContent =
       `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
+    let bestSkill = SKILLS[0];
     for (const skill of SKILLS) {
       const row = detail.querySelector(`[data-skill="${skill}"]`);
       if (!row) continue;
+      if ((person.skills?.[skill] ?? 0) > (person.skills?.[bestSkill] ?? 0)) bestSkill = skill;
       const level = skillLevel(person, skill);
       const practiced = practicedDays(person, skill);
       const inLevel = level === MAX_SKILL_LEVEL ? DAYS_PER_YEAR : practiced % DAYS_PER_YEAR;
@@ -277,6 +305,14 @@ export function createPeoplePanel(context: {
         count.textContent = training;
         row.querySelector('progress')!.value = inLevel;
       }
+    }
+    const skillSummary = detail.querySelector('#person-skill-summary');
+    if (skillSummary) {
+      const level = skillLevel(person, bestSkill);
+      const text = person.skills?.[bestSkill]
+        ? `${SKILL_NAMES[bestSkill]} · úroveň ${level} · +${skillBonus(person, bestSkill)} %`
+        : 'Všechny dovednosti na úrovni 1';
+      if (skillSummary.textContent !== text) skillSummary.textContent = text;
     }
     $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
     $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;

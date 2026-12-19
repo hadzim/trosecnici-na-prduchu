@@ -77,7 +77,13 @@ test('dovednosti jsou vidět u postavy a posila se po roce objeví v přehledu',
     return scene.people.at(-1).name;
   });
   await expect(page.locator('#game-date')).toHaveText('2. rok, 1. měsíc, 1. týden, 1. den');
-  await page.getByText('Dovednosti', { exact: true }).click();
+  await expect(page.locator('#person-skill-summary')).toHaveText('Kácení dřeva · úroveň 2 · +20 %');
+  const skills = page.getByRole('button', { name: 'Dovednosti', exact: true });
+  await expect(skills).toBeInViewport();
+  await skills.click();
+  await expect(skills).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#person-actions')).toBeHidden();
+  await expect(page.locator('#person-skills [data-skill]')).toHaveCount(9);
   await expect(page.locator('[data-skill=chop] strong')).toHaveText('Úroveň 2 · +20 %');
   await expect(page.locator('[data-skill=chop] small')).toHaveText('21 / 336 dní');
   await expect(page.locator('[data-skill=build] strong')).toHaveText('Úroveň 1 · +0 %');
@@ -103,6 +109,11 @@ for (const height of [667, 844]) {
     await page.locator('[data-select-person="settler-9"]').click();
     await expect(page.locator('#person-detail h3')).toHaveText('Hynek');
     await expect(page.locator('#person-actions')).toBeVisible();
+    await page.getByRole('button', { name: 'Dovednosti', exact: true }).click();
+    await expect(page.locator('[data-skill=carry]')).toBeInViewport();
+    expect(
+      await page.locator('#sidebar').evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
     expect(await page.evaluate(() => (window as any).prduch.selectedPerson?.id)).toBe('settler-9');
   });
 }
