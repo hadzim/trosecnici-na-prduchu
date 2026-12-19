@@ -317,6 +317,7 @@ button.brand:focus-visible {
 }
 .context-heading {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid #ffffff20;
@@ -330,6 +331,14 @@ button.brand:focus-visible {
 #context-content {
   flex: 1;
   min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #93aca0 transparent;
+}
+#context-content:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -2px;
 }
 #context-content h2 {
   font: 500 24px var(--display);
@@ -877,9 +886,6 @@ button:hover {
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #46615c transparent;
   z-index: 4;
 }
 .eyebrow {

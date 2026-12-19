@@ -1,6 +1,59 @@
 import { expect, test } from '@playwright/test';
 import { selectOnMap } from './map-input';
 
+test('a short window can scroll to the last building while the sidebar tools stay visible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/?mapa=2406');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
+  await page.evaluate(() => {
+    (window as any).prduch.scene.pause();
+  });
+  const content = page.locator('#context-content');
+  const tools = page.locator('.inspector-tools');
+  const buildMenu = page.locator('#build-menu-button');
+  const lastBuilding = content.locator('[data-build-kind]').last();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 480 });
+    if (width === 390) await page.locator('#menu-toggle').click();
+    await buildMenu.click();
+    const toolbarTop = (await tools.boundingBox())!.y;
+    await expect(lastBuilding).not.toBeInViewport();
+    if (width === 1280) {
+      await content.hover();
+      await page.mouse.wheel(0, 1000);
+    } else {
+      await content.focus();
+      await content.press('End');
+    }
+    await expect(lastBuilding).toBeInViewport();
+    await expect(content.locator('#cancel-placement')).toBeInViewport();
+    expect((await tools.boundingBox())!.y).toBe(toolbarTop);
+    await page.evaluate(() => {
+      const scene = (window as any).prduch;
+      const { buildings } = scene.settlement;
+      buildings.push({
+        id: `scroll-fixture-${buildings.length}`,
+        kind: 'house',
+        x: 10,
+        y: 10,
+        progress: 0,
+        materials: {},
+      });
+      scene.hooks.settlement(scene.settlement);
+    });
+    await expect(lastBuilding).toBeInViewport();
+    await lastBuilding.click();
+    await expect(lastBuilding).toHaveAttribute('aria-pressed', 'true');
+    if (width === 1280) {
+      await page.locator('#sidebar-map-button').click();
+      await buildMenu.click();
+      await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBe(0);
+    }
+  }
+});
+
 test('panel obsahuje jen objekt vybraný na mapě a zásoby se živě aktualizují', async ({ page }) => {
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });

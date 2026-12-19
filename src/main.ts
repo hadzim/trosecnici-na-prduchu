@@ -112,9 +112,13 @@ $('#sidebar-scrim').addEventListener('click', () => setSidebar(false));
 
 import type { View } from './panel-state';
 let view: View = { kind: 'none' };
+function setView(value: View) {
+  if (JSON.stringify(view) !== JSON.stringify(value)) $('#context-content').scrollTop = 0;
+  view = value;
+}
 function renderLayers() {} // Population is inspected on the map.
 function emptyPanel() {
-  view = { kind: 'none' };
+  setView({ kind: 'none' });
   $('#context-content').innerHTML =
     '<div class="empty-inspector">🏝<h2>Prozkoumej ostrov</h2><p>Klikni na postavu, zvíře, strom nebo budovu. Tady se zobrazí jen to, co právě vybereš.</p><p>Vrak slouží jako první skladiště.</p></div>';
 }
@@ -183,7 +187,7 @@ const panelContext = {
     return view;
   },
   set view(value: View) {
-    view = value;
+    setView(value);
   },
   get world() {
     return world;
@@ -225,7 +229,7 @@ const hooks: MapHooks = {
   people: renderPeople,
   personSelected: () => {
     if (scene.selectedPerson) {
-      view = { kind: 'person', id: scene.selectedPerson.id };
+      setView({ kind: 'person', id: scene.selectedPerson.id });
       renderPeople(scene.people, scene.selectedPerson.id);
     }
     if (window.innerWidth <= 760) setSidebar(true);
@@ -396,7 +400,7 @@ $('#people-menu-button').addEventListener('click', () => {
   scene.startPlacement(null);
   scene.selectPerson(null);
   scene.selectObject(null);
-  view = { kind: 'people' };
+  setView({ kind: 'people' });
   renderPeopleList(scene.people);
   if (window.innerWidth <= 760) setSidebar(true);
 });
