@@ -15,9 +15,9 @@ import {
 import { inTowerZone, towerZones } from './tower-defense';
 import {
   MAX_SKILL_LEVEL,
-  practicedDays,
   skillBonus,
   skillLevel,
+  skillProgress,
   SKILL_NAMES,
   SKILLS,
 } from './skills';
@@ -302,9 +302,7 @@ export function createPeoplePanel(context: {
       const row = detail.querySelector(`[data-skill="${skill}"]`);
       if (!row) continue;
       if ((person.skills?.[skill] ?? 0) > (person.skills?.[bestSkill] ?? 0)) bestSkill = skill;
-      const level = skillLevel(person, skill);
-      const practiced = practicedDays(person, skill);
-      const inLevel = level === MAX_SKILL_LEVEL ? DAYS_PER_YEAR : practiced % DAYS_PER_YEAR;
+      const { level, days: inLevel } = skillProgress(person, skill);
       const summary = `Úroveň ${level} · +${skillBonus(person, skill)} %`;
       const training =
         level === MAX_SKILL_LEVEL ? 'Nejvyšší úroveň' : `${inLevel} / ${DAYS_PER_YEAR} dní`;

@@ -488,6 +488,8 @@ rychlostí. Škola pojme dva žáky. Po dosažení nejvyšší úrovně žák š
 opustí. Studium lze kdykoli ukončit a jeho stav se ukládá s hrou.
 Za 8 dřev a 6 kamenů postavy vylepší školu na akademii se čtyřmi místy
 a osminásobnou rychlostí studia. Během vylepšování funguje původní škola.
+U žáka uvnitř je vidět aktuální úroveň a ukazatel postupu, který
+porovnává získané dny praxe s počtem potřebným k další úrovni.
 
 Zvířata mají samce, samice a mláďata. Při páření se objeví srdíčka;
 březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje

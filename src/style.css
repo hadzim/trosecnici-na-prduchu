@@ -890,6 +890,17 @@ button:hover {
 .school-student small {
   display: block;
 }
+.school-study-info {
+  flex: 1;
+  min-width: 0;
+}
+.school-study-info progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 3px 0;
+  accent-color: #b7cf82;
+}
 #school-detail h3 {
   margin: 8px 0 4px;
   font-size: 12px;

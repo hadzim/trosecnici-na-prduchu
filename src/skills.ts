@@ -1,4 +1,4 @@
-import { SECONDS_PER_DAY, SECONDS_PER_YEAR } from './game-time';
+import { DAYS_PER_YEAR, SECONDS_PER_DAY, SECONDS_PER_YEAR } from './game-time';
 import type { Settler } from './settlers';
 
 export const SKILL_NAMES = {
@@ -30,6 +30,13 @@ export const practicedDays = (person: Settler, skill: Skill) =>
 
 export const skillLevel = (person: Settler, skill: Skill) =>
   Math.min(MAX_SKILL_LEVEL, 1 + Math.floor((person.skills?.[skill] ?? 0) / SECONDS_PER_YEAR));
+
+export function skillProgress(person: Settler, skill: Skill) {
+  const level = skillLevel(person, skill);
+  const days =
+    level === MAX_SKILL_LEVEL ? DAYS_PER_YEAR : practicedDays(person, skill) % DAYS_PER_YEAR;
+  return { level, days };
+}
 
 export const skillBonus = (person: Settler, skill: Skill) =>
   (skillLevel(person, skill) - 1) * BONUS_PER_LEVEL;

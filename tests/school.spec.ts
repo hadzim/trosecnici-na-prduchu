@@ -35,6 +35,24 @@ test('school panel sends a settler to study, upgrades to academy and releases a 
   await panel.getByRole('button', { name: 'Kácení dřeva' }).click();
   await expect(panel).toContainText('1 / 2 žáků');
   await expect(panel.locator('.school-student')).toContainText('Kácení dřeva');
+  await expect(panel.locator('.school-student')).toContainText('na cestě');
+  const progress = panel.getByRole('progressbar', { name: 'Postup k další úrovni · Jáchym' });
+  const stop = panel.getByRole('button', { name: 'Ukončit studium · Jáchym' });
+  await expect(progress).toHaveCount(0);
+  const advanceStudy = (duration: number) =>
+    page.evaluate(async (duration) => {
+      const { days } = await import('/src/game-time.ts' as string);
+      const scene = (window as any).prduch;
+      scene.settlement.update(days(duration), false);
+      scene.hooks.settlement(scene.settlement);
+    }, duration);
+  await advanceStudy(0);
+  await expect(progress).toHaveAttribute('value', '0');
+  await stop.focus();
+  await advanceStudy(2);
+  await expect(progress).toHaveAttribute('value', '8');
+  await expect(panel.locator('[data-study-days]')).toHaveText('8 / 336 dní praxe');
+  await expect(stop).toBeFocused();
   await panel.getByRole('button', { name: 'Vylepšit na akademii' }).click();
   await expect(panel).toContainText('Dodáno / potřeba');
   await page.evaluate(() => {
@@ -47,6 +65,11 @@ test('school panel sends a settler to study, upgrades to academy and releases a 
   });
   await expect(page.locator('#building-detail h2')).toHaveText('Akademie');
   await expect(panel).toContainText('1 / 4 žáků · 8×');
+  await advanceStudy(1);
+  await expect(progress).toHaveAttribute('value', '16');
+  await advanceStudy(40);
+  await expect(panel.locator('[data-study-level]')).toHaveText('Kácení dřeva · úroveň 2');
+  await expect(progress).toHaveAttribute('value', '0');
   const saved = await page.evaluate(async () => {
     const { parseSave } = await import('/src/game-save.ts' as string);
     const scene = (window as any).prduch;
@@ -57,6 +80,6 @@ test('school panel sends a settler to study, upgrades to academy and releases a 
     };
   });
   expect(saved).toEqual({ study: 'chop', academy: true });
-  await panel.getByRole('button', { name: 'Ukončit studium · Jáchym' }).click();
+  await stop.click();
   await expect(panel).toContainText('0 / 4 žáků');
 });
