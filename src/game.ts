@@ -1258,7 +1258,7 @@ export class IslandScene extends Phaser.Scene {
       const site = respawnSettler(person);
       if (!site) continue;
       this.deathSites.push(site);
-      this.settlement.setAction(person, 'move');
+      this.settlement.setAction(person, person.action ?? 'move');
       if (person.lives === 0) {
         this.people.splice(this.people.indexOf(person), 1);
         continue;

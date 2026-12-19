@@ -453,7 +453,7 @@ export class Settlement {
   setAction(person: Settler, action: WorkAction) {
     if (isCarrier(person)) action = 'carry';
     if (action === 'hunt') action = 'move';
-    if (!this.allowsAction(action)) return;
+    if (action !== person.action && !this.allowsAction(action)) return;
     this.stableSystem.cancelEscort(person);
     leaveTower(person);
     this.groundTargets.delete(person.id);

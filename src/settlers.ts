@@ -345,7 +345,7 @@ export function respawnSettler(person: Settler): DeathSite | null {
     person.health = actorMaxHealth(person);
   }
   person.path = [];
-  person.action = 'move';
+  person.action = person.lives === 0 ? 'move' : 'auto';
   person.sheltered = undefined;
   person.study = undefined;
   person.workStatus = undefined;
