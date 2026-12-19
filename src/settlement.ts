@@ -175,6 +175,8 @@ export class Settlement {
         owner.captureStable(...args),
       fetchGround: (...args: Parameters<WorkerSystemHost['fetchGround']>) =>
         owner.fetchGround(...args),
+      fetchProductionOutput: (person: Settler) =>
+        owner.logisticsSystem.fetchProductionOutput(person),
       fetchForSite: (...args: Parameters<WorkerSystemHost['fetchForSite']>) =>
         owner.fetchForSite(...args),
     };

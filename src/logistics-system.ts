@@ -8,7 +8,7 @@ import {
 } from './settlement-helpers';
 
 import { compareDemand, compareEconomicDemand } from './economy';
-import { factoryInputs, isFactory } from './production';
+import { factoryInputs, isFactory, RECIPES } from './production';
 import {
   CARRY_CAPACITY,
   inventoryCount,
@@ -152,12 +152,39 @@ export class LogisticsSystem {
         if (this.fetchGround(person, 'wood')) return true;
       }
     }
-    if (!kind)
+    if (!kind) {
+      if (this.fetchProductionOutput(person)) return true;
       for (const product of Object.keys(this.host.reserveDemand).sort((a, b) =>
         compareDemand(a, b, {}, this.host.reserveDemand),
       ))
         if (this.fetchReserve(person, product)) return true;
+    }
     return false;
+  }
+  fetchProductionOutput(person: Settler) {
+    if (
+      !this.free(person) ||
+      person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind)) ||
+      !this.stores(person).some((s) => count(s.items) < s.capacity)
+    )
+      return false;
+    const factories = new Map(
+      this.host.buildings
+        .filter((building) => building.progress >= 1 && isFactory(building.kind))
+        .map((building) => [building.id, building.kind]),
+    );
+    if (!factories.size) return false;
+    const claimed = new Set(
+      [...this.host.jobs.values()].filter((job) => job.kind === 'loot').map((job) => job.target),
+    );
+    return this.fetchGround(person, undefined, undefined, (drop, index) => {
+      const factory = factories.get(drop.ownerId);
+      return (
+        !!factory &&
+        !claimed.has(String(index)) &&
+        drop.items.some((i) => i.quantity > 0 && RECIPES[i.kind]?.building === factory)
+      );
+    });
   }
   fetchReserve(person: Settler, kind: string) {
     if (
@@ -284,7 +311,12 @@ export class LogisticsSystem {
       this.host.buildings.some((b) => this.missing(b, kind) > 0)
     );
   }
-  fetchGround(person: Settler, kind?: string, goal?: Building) {
+  fetchGround(
+    person: Settler,
+    kind?: string,
+    goal?: Building,
+    eligible?: (drop: DeathSite, index: number) => boolean,
+  ) {
     const construction = this.host.constructionDemand,
       factory = this.host.factoryDemand,
       reserve = this.host.reserveDemand;
@@ -297,17 +329,19 @@ export class LogisticsSystem {
         .sort(compare)[0] ?? '';
     const candidates = this.host.drops
       .map((drop, index) => ({ drop, index }))
-      .filter(({ drop }) =>
-        drop.items.some(
-          (i) =>
-            i.quantity > 0 &&
-            (!kind || i.kind === kind) &&
-            (kind && isTool(kind)
-              ? true
-              : goal
-                ? !!kind && this.missing(goal, kind) > 0
-                : this.canDeliver(i.kind)),
-        ),
+      .filter(
+        ({ drop, index }) =>
+          (!eligible || eligible(drop, index)) &&
+          drop.items.some(
+            (i) =>
+              i.quantity > 0 &&
+              (!kind || i.kind === kind) &&
+              (kind && isTool(kind)
+                ? true
+                : goal
+                  ? !!kind && this.missing(goal, kind) > 0
+                  : this.canDeliver(i.kind)),
+          ),
       );
     candidates.sort(
       (a, b) =>

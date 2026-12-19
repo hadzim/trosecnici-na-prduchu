@@ -55,6 +55,7 @@ export interface WorkerSystemHost {
   missing(building: Building, kind: string): number;
   reserveDemand: Record<string, number>;
   fetchReserve(person: Settler, kind: string): boolean;
+  fetchProductionOutput(person: Settler): boolean;
   needsCargo(building: Building, person: Settler): boolean;
   stores(person: Settler): Storage[];
   jobs: Map<string, Job>;
@@ -119,6 +120,7 @@ export class WorkerSystem {
           if (effective !== 'move') break;
         }
         if (effective === 'move') {
+          if (this.host.fetchProductionOutput(person)) return;
           const reserve = this.host.reserveDemand;
           for (const kind of Object.keys(reserve).sort((a, b) =>
             compareDemand(a, b, {}, reserve),

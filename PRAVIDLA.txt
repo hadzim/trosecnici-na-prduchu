@@ -160,7 +160,10 @@ Zrušení čekající objednávky bez surovin žádné předměty nevytvoří.
 Hotový výrobek se minusem neruší.
 
 Vyrobené předměty se objeví jednotlivě na políčku před vchodem
-do výrobny. Nosiči je mohou odnést. Neobjeví se rovnou ve skladu.
+do výrobny. Postavy v režimu Automatika a Nosit předměty je
+odnášejí do skladu s volným místem. Pokud je výrobek potřeba
+jako vstup jiné výrobny, mohou ho odnést přímo tam. Rozvoz
+hotových výrobků má přednost před doplňováním běžné zásoby.
 Menu uvádí aktuální výrobu, čekání na suroviny a souhrn fronty,
 například „3× Sekera“.
 

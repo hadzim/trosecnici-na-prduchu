@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareEconomicDemand } from '../../src/economy';
 import { inventoryTotals } from '../../src/inventory';
-import { generateWorld } from '../../src/world';
-import { createSettlers } from '../../src/settlers';
+import { generateWorld, type World } from '../../src/world';
+import { advanceSettler, createSettlers, type DeathSite } from '../../src/settlers';
 import { Settlement } from '../../src/settlement';
 import type { Building } from '../../src/definitions';
-import type { DeathSite } from '../../src/settlers';
 import { GameSimulation } from '../../src/simulation';
 import { GameCalendar, days } from '../../src/game-time';
 import { WildlifeSimulation } from '../../src/wildlife';
@@ -82,6 +81,53 @@ test('waiting orders consume nothing, start after supply and leave product at en
   });
   assert.equal(f.building.production!.length, 0);
 });
+
+for (const action of ['auto', 'carry'] as const) {
+  test(`${action} collects a finished tool as soon as the warehouse has space`, () => {
+    const width = 16;
+    const tiles = Array.from({ length: width * width }, (_, index) => ({
+      x: index % width,
+      y: Math.floor(index / width),
+      terrain: 'grass' as const,
+      variant: 0,
+    }));
+    const world: World = {
+      seed: 1,
+      tiles,
+      objects: [{ id: 'wreck', kind: 'wreck', category: 'landmarks', x: 1, y: 1, variant: 0 }],
+      tileAt: (x, y) =>
+        x >= 0 && x < width && y >= 0 && y < width ? tiles[y * width + x] : undefined,
+    };
+    const [person] = createSettlers(world, new Set(['1,1']));
+    Object.assign(person, { x: 6, y: 8, inventory: [], action });
+    const drops: DeathSite[] = [];
+    const settlement = new Settlement(world, [person], new Set(['1,1']), drops);
+    const shop = settlement.place('toolshop', 5, 5)!;
+    shop.progress = 1;
+    settlement.update(0, false);
+    const store = settlement.storages.find((s) => !s.factory)!;
+    store.items = { stone: store.capacity };
+    const inputs = settlement.storages.find((s) => s.id === shop.id)!;
+    inputs.items = { wood: 1, steel: 1 };
+    assert.equal(settlement.queueProduction(shop.id, 'hammer'), true);
+    settlement.update(days(1), false);
+    assert.deepEqual(drops[0].items, [{ kind: 'hammer', quantity: 1 }]);
+    settlement.update(2, false);
+    assert.equal(settlement.jobs.has(person.id), false);
+
+    store.items.stone--;
+    for (let tick = 0; tick < 120 && !store.items.hammer; tick++) {
+      settlement.update(0.25, false);
+      advanceSettler(person, 0.25, world);
+    }
+    assert.equal(store.items.hammer, 1);
+    assert.deepEqual(
+      drops.flatMap((drop) => drop.items),
+      [],
+    );
+    assert.deepEqual(person.inventory, []);
+  });
+}
 
 test('cancelling waiting orders never refunds unconsumed ingredients', () => {
   const f = factory();
