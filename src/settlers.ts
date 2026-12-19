@@ -16,7 +16,7 @@ export interface DeathSite extends Cell {
   items: InventoryItem[];
 }
 export type WorkAction =
-  'move' | 'chop' | 'stone' | 'hunt' | 'catch' | 'mine' | 'build' | 'carry' | 'auto';
+  'move' | 'chop' | 'stone' | 'hunt' | 'catch' | 'gather' | 'mine' | 'build' | 'carry' | 'auto';
 export const CARRY_CAPACITY = 2;
 export const TOOL_KINDS = ['axe', 'pickaxe', 'hammer', 'rope'] as const;
 export const inventoryCount = (person: Pick<Settler, 'inventory'>) =>

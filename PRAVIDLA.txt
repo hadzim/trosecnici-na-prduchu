@@ -207,6 +207,11 @@ Vrak má kapacitu 10 kusů. Na začátku obsahuje:
 Dokončené skladiště má kapacitu 100 jednotlivých předmětů.
 Jednorázové vylepšení za 6 dřev a 4 kameny ji zvýší na 200.
 Kapacita se počítá po kusech, nikoli po druzích zboží.
+Spižírna je vyhrazená pro maso a bobule. Pojme 30 kusů jídla,
+po vylepšení za 4 dřeva a 3 kameny 60. Nosiči dávají při
+ukládání jídla přednost spižírně s volným místem.
+Bobule se sbírají akcí „Sbírat bobule“ nebo pravým kliknutím
+na keř. Sběr spotřebuje zralé bobule, keř však postupně doroste.
 
 Člověk unese v rukou nejvýše 2 kusy včetně nástrojů.
 Sekera a jedna kláda tedy vyčerpají obě místa.
@@ -231,11 +236,13 @@ se po dokončení spotřebují na budovu. Nošení nákladu je viditelné.
 Kliknutí na políčko s předměty zobrazí jejich obsah v levém panelu.
 
 Přehled Inventář je pod ikonou nad levým menu vedle stavění.
-Není v horní liště. Sčítá kusy v rukou a brašnách, na těle,
+Sčítá kusy v rukou a brašnách, na těle,
 ve skladech, na zemi a dodané k rozestavěným budovám.
 Zabudovaný materiál hotových staveb už nepočítá jako volné předměty.
 Tento celkový přehled je odlišný od cílové volné zásoby 20 + 20
 v běžných skladech.
+Horní lišta zobrazuje zásoby dřeva, kamene, uhlí, železa, zlata,
+oceli, lan, masa a bobulí ve skladech, ve vraku a ve spižírnách.
 
 
 8. STAVBY A MATERIÁL
@@ -244,6 +251,7 @@ v běžných skladech.
 Stavba             Půdorys                Dřevo  Kámen
 Dům                2 × 2                    2      1
 Skladiště          3 × 3                    3      2
+Spižírna           2 × 2                    3      2
 Strážní věž        1 × 1                    2      2
 Stáj               3 × 2 + ohrada 2 × 2      6      5
 Slévárna           3 × 3                    4      6
@@ -431,9 +439,12 @@ a opakovaně střílí, dokud šelma žije. Výstřel ubere 30 zdraví
 a po ulovení zůstanou na místě 3 kusy masa.
 
 Dokončený dům ukryje 2 lidi. Jednorázové vylepšení za 4 dřeva
-a 2 kameny zvýší kapacitu na 4 lidi. Vylepšení domu i skladiště
-se hradí z běžných skladů, včetně vraku, a platí ihned. Při demolici
-se jeho cena započítá do vrácených surovin.
+a 2 kameny zvýší kapacitu na 4 lidi. Vylepšení domu, skladiště
+i spižírny se zadává v detailu dokončené budovy. Postavy nejdřív
+donesou materiál a pak vylepšení dokončí postupně kladivem,
+stejně jako novostavbu. Vyšší kapacita platí až po dokončení práce.
+Při demolici se mezi skutečné náklady započítá i dodaný materiál
+z rozpracovaného nebo dokončeného vylepšení.
 Uvnitř domu si živý panáček za herní den
 obnoví 25 % svého maximálního zdraví. Léčení skončí po úplném zotavení
 nebo při odchodu z domu. Detail domu ukazuje zdraví a odhad doby zotavení.

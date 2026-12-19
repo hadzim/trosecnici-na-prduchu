@@ -10,11 +10,11 @@ import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryInputs, isFactory, RECIPES } from './production';
 import { ProductionSystem } from './production-system';
 import {
-  count,
   dist,
   isTool,
   matches,
   resourceProduct,
+  storageRoom,
   toolFor,
   toolName,
 } from './settlement-helpers';
@@ -55,9 +55,9 @@ import {
   ACTIONS,
   Building,
   buildingCapacity,
-  CAPACITY_UPGRADES,
+  constructionCost,
+  constructionWork,
   CORRAL_COST,
-  COSTS,
   demolitionRefund,
   footprint,
   FOOTPRINTS,
@@ -182,6 +182,7 @@ export class Settlement {
         owner.fetchGround(...args),
       fetchProductionOutput: (person: Settler) =>
         owner.logisticsSystem.fetchProductionOutput(person),
+      fetchFood: (person: Settler) => owner.logisticsSystem.fetchFood(person),
       fetchForSite: (...args: Parameters<WorkerSystemHost['fetchForSite']>) =>
         owner.fetchForSite(...args),
     };
@@ -209,7 +210,7 @@ export class Settlement {
   private demandFor(construction: boolean) {
     const result: Record<string, number> = {};
     for (const request of this.demandRequests())
-      if (request.building.progress < 1 === construction)
+      if (request.construction === construction)
         result[request.kind] = (result[request.kind] ?? 0) + request.quantity;
     return result;
   }
@@ -334,14 +335,14 @@ export class Settlement {
   }
   private demandRequests() {
     return this.buildings.flatMap((building) => {
-      const kinds =
-        building.progress < 1
-          ? ['wood', 'stone']
-          : isFactory(building.kind)
-            ? factoryInputs(building.kind)
-            : [];
+      const construction = !!constructionWork(building);
+      const kinds = construction
+        ? ['wood', 'stone']
+        : isFactory(building.kind)
+          ? factoryInputs(building.kind)
+          : [];
       return kinds
-        .map((kind) => ({ building, kind, quantity: this.missing(building, kind) }))
+        .map((kind) => ({ building, kind, construction, quantity: this.missing(building, kind) }))
         .filter((r) => r.quantity > 0);
     });
   }
@@ -352,12 +353,12 @@ export class Settlement {
       .filter(
         (r) =>
           (!kind || r.kind === kind) &&
-          (construction === undefined || r.building.progress < 1 === construction),
+          (construction === undefined || r.construction === construction),
       )
       .sort(
         (a, b) =>
-          Number(b.building.progress < 1) - Number(a.building.progress < 1) ||
-          compareDemand(a.kind, b.kind, a.building.progress < 1 ? buildingDemand : factoryDemand) ||
+          Number(b.construction) - Number(a.construction) ||
+          compareDemand(a.kind, b.kind, a.construction ? buildingDemand : factoryDemand) ||
           b.quantity - a.quantity ||
           dist(person, a.building) - dist(person, b.building),
       );
@@ -466,14 +467,14 @@ export class Settlement {
   }
   upgradeBuilding(id: string) {
     const building = this.buildings.find((b) => b.id === id);
-    if (!building || building.progress < 1 || building.upgraded || !isUpgradeable(building.kind))
+    if (
+      !building ||
+      constructionWork(building) ||
+      building.upgraded ||
+      !isUpgradeable(building.kind)
+    )
       return false;
-    const storage = this.storages.find((s) => s.id === id && !s.factory);
-    if (building.kind === 'warehouse' && !storage) return false;
-    if (!this.spendWarehouseStock(CAPACITY_UPGRADES[building.kind].cost)) return false;
-    building.upgraded = true;
-    if (storage && building.kind === 'warehouse')
-      storage.capacity = buildingCapacity('warehouse', building.upgraded);
+    building.upgrade = { progress: 0, materials: {} };
     return true;
   }
   demolish(id: string) {
@@ -799,6 +800,7 @@ export class Settlement {
   }
   private resourceAction(object: WorldObject, person: Settler): WorkAction {
     if (object.category === 'animals') return person.action === 'catch' ? 'catch' : 'hunt';
+    if (object.category === 'berries') return 'gather';
     return object.category === 'trees' ? 'chop' : object.category === 'rocks' ? 'stone' : 'mine';
   }
   private cancelJob(person: Settler) {
@@ -931,10 +933,11 @@ export class Settlement {
         this.jobs.delete(person.id);
         person.workStatus = 'Oblékl si brnění';
       } else if (job.kind === 'supply') {
+        const work = constructionWork(building!)!;
         for (const item of person.inventory) {
           const amount = Math.min(item.quantity, this.missing(building!, item.kind));
           if (amount) {
-            building!.materials[item.kind] = (building!.materials[item.kind] ?? 0) + amount;
+            work.materials[item.kind] = (work.materials[item.kind] ?? 0) + amount;
             item.quantity -= amount;
           }
         }
@@ -944,17 +947,8 @@ export class Settlement {
       } else if (job.kind === 'deposit') {
         for (const item of person.inventory) {
           if (item.kind === job.tool || (job.onlyTools && !isTool(item.kind))) continue;
-          const amount = Math.max(
-            0,
-            Math.min(
-              item.quantity,
-              storage!.factory
-                ? factoryInputs(storage!.factory).includes(item.kind)
-                  ? 5 - (storage!.items[item.kind] ?? 0)
-                  : 0
-                : storage!.capacity - count(storage!.items),
-            ),
-          );
+          const amount = Math.min(item.quantity, storageRoom(storage!, item.kind));
+          if (amount <= 0) continue;
           storage!.items[item.kind] = (storage!.items[item.kind] ?? 0) + amount;
           item.quantity -= amount;
         }
@@ -1018,13 +1012,14 @@ export class Settlement {
         }
         this.jobs.delete(person.id);
       } else if (job.kind === 'build') {
-        if (!this.has(person, 'hammer') || building!.progress >= 1) {
+        const work = building && constructionWork(building);
+        if (!this.has(person, 'hammer') || !work) {
           this.jobs.delete(person.id);
           continue;
         }
         if (
-          !Object.entries(COSTS[building!.kind]).every(
-            ([kind, n]) => (building!.materials[kind] ?? 0) >= n,
+          !Object.entries(constructionCost(building!)).every(
+            ([kind, n]) => (work.materials[kind] ?? 0) >= n,
           )
         ) {
           this.jobs.delete(person.id);
@@ -1032,19 +1027,26 @@ export class Settlement {
           person.workStatus = 'Čeká na stavební materiál';
           continue;
         }
-        building!.progress = Math.min(1, building!.progress + dt / days(3));
+        work.progress = Math.min(1, work.progress + dt / days(3));
         job.working = true;
-        person.workStatus = `Staví · ${Math.round(building!.progress * 100)} %`;
-        if (building!.progress >= 1) {
+        person.workStatus = `${building!.upgrade ? 'Vylepšuje' : 'Staví'} · ${Math.round(work.progress * 100)} %`;
+        if (work.progress >= 1) {
           this.jobs.delete(person.id);
-          if (building!.kind === 'warehouse')
+          const kind = building!.kind;
+          if (building!.upgrade) {
+            delete building!.upgrade;
+            building!.upgraded = true;
+            if (storage && (kind === 'warehouse' || kind === 'pantry'))
+              storage.capacity = buildingCapacity(kind, true);
+          } else if (kind === 'warehouse' || kind === 'pantry')
             this.storages.push({
               id: building!.id,
               x: building!.x,
               y: building!.y,
-              capacity: buildingCapacity('warehouse'),
+              capacity: buildingCapacity(kind),
               items: {},
-              size: FOOTPRINTS.warehouse,
+              size: FOOTPRINTS[kind],
+              ...(kind === 'pantry' ? { pantry: true } : {}),
             });
         }
       } else {
@@ -1060,9 +1062,20 @@ export class Settlement {
           continue;
         }
         job.working = true;
-        job.progress += dt / (object!.category === 'minerals' ? MINERAL_MINING_SECONDS : days(1));
+        job.progress +=
+          dt /
+          (object!.category === 'minerals'
+            ? MINERAL_MINING_SECONDS
+            : days(action === 'gather' ? 0.25 : 1));
         person.workStatus = `${ACTIONS[action]} · ${Math.min(100, Math.round(job.progress * 100))} %`;
         if (job.progress >= 1) {
+          if (action === 'gather') {
+            const berries = object!.berries ?? 0;
+            object!.berries = berries - this.add(person, 'berries', Math.floor(berries));
+            this.jobs.delete(person.id);
+            this.choose(person);
+            continue;
+          }
           if (action === 'catch') {
             const captured = this.capture(person, object!);
             this.jobs.delete(person.id);

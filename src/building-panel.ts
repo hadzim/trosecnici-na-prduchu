@@ -43,7 +43,7 @@ export function createBuildingPanel(context: {
     if (!storage) return;
     const used = Object.values(storage.items).reduce((a, b) => a + b, 0);
     $('#context-content').innerHTML =
-      `<section id="storage-detail"><h2 class="building-heading">${building ? buildingIcon(building.kind) : ''}${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p>${upgrade}<h3>Obsah skladiště</h3><div class="storage-items">${
+      `<section id="storage-detail"><h2 class="building-heading">${building ? buildingIcon(building.kind) : ''}${title}</h2><p class="capacity">Obsazeno ${used} / ${storage.capacity}</p>${upgrade}<h3>${storage.pantry ? 'Maso a bobule' : 'Obsah skladiště'}</h3><div class="storage-items">${
         Object.entries(storage.items)
           .filter(([, n]) => n > 0)
           .map(
@@ -70,27 +70,30 @@ export function createBuildingPanel(context: {
           : '<p>Nejprve dej postavě do ruky luk. Pak ji pošli sem tlačítkem nebo pravým kliknutím na věž.</p>')
       }${demolitionControls(building)}</section>`;
   }
-  function renderUpgrade(building: Building, stock: Record<string, number>) {
+  function renderUpgrade(building: Building) {
     if (building.progress < 1 || building.upgraded || !isUpgradeable(building.kind)) return '';
     const { cost, base, upgraded } = CAPACITY_UPGRADES[building.kind];
-    const enough = (stock.wood ?? 0) >= cost.wood && (stock.stone ?? 0) >= cost.stone;
-    const label = building.kind === 'house' ? 'Vylepšit dům' : 'Vylepšit skladiště';
+    const work = building.upgrade;
+    const label =
+      building.kind === 'house'
+        ? 'Vylepšit dům'
+        : building.kind === 'pantry'
+          ? 'Vylepšit spižírnu'
+          : 'Vylepšit skladiště';
     const units = building.kind === 'house' ? 'osoby' : 'předmětů';
-    return `<div class="building-upgrade"><button class="person-stop" data-upgrade-building="${building.id}" ${enough ? '' : 'disabled'}>${label}</button><p class="section-hint">Kapacita ${base} → ${upgraded} ${units}</p><p class="section-hint">Ve skladech / potřeba</p><div class="build-cost">${Object.entries(
+    return `<div class="building-upgrade">${work ? `<p class="upgrade-progress">Vylepšení · ${Math.round(work.progress * 100)} %</p>` : `<button class="person-stop" data-upgrade-building="${building.id}">${label}</button>`}<p class="section-hint">Kapacita ${base} → ${upgraded} ${units}</p><p class="section-hint">${work ? 'Dodáno / potřeba' : 'Cena vylepšení'}</p><div class="build-cost">${Object.entries(
       cost,
     )
       .map(
         ([kind, needed]) =>
-          `<span>${itemIcon(kind)}${ITEMS[kind]} ${stock[kind] ?? 0} / ${needed}</span>`,
+          `<span>${itemIcon(kind)}${ITEMS[kind]} ${work ? `${work.materials[kind] ?? 0} / ` : ''}${needed}</span>`,
       )
-      .join('')}</div></div>`;
+      .join(
+        '',
+      )}</div>${work ? '<p class="section-hint">Suroviny musí donést postavy. Vylepšení dokončí trosečník s akcí Stavět.</p>' : ''}</div>`;
   }
   function renderBuilding(building: Building) {
     const occupants = context.scene.people.filter((p) => p.sheltered === building.id);
-    const upgradeStock =
-      building.progress >= 1 && !building.upgraded && isUpgradeable(building.kind)
-        ? context.scene.settlement.warehouseStock
-        : undefined;
     const structural =
       building.kind === 'stable'
         ? {
@@ -108,7 +111,6 @@ export function createBuildingPanel(context: {
       structural,
       occupants.map((p) => p.id),
       context.scene.settlement.storages.find((s) => s.id === building.id),
-      upgradeStock && [upgradeStock.wood ?? 0, upgradeStock.stone ?? 0],
     ]);
     const previous = document.querySelector<HTMLElement>('#building-detail, #storage-detail');
     if (
@@ -129,8 +131,8 @@ export function createBuildingPanel(context: {
       renderTower(building);
       return;
     }
-    const upgrade = upgradeStock ? renderUpgrade(building, upgradeStock) : '';
-    if (building.progress >= 1 && building.kind === 'warehouse')
+    const upgrade = renderUpgrade(building);
+    if (building.progress >= 1 && (building.kind === 'warehouse' || building.kind === 'pantry'))
       renderStorage(context.scene.settlement, building.id, title, building, upgrade);
     else
       $('#context-content').innerHTML =
@@ -203,11 +205,13 @@ export function createBuildingPanel(context: {
               ? `Úkryt pro ${buildingCapacity('house')} trosečníky`
               : kind === 'warehouse'
                 ? `Kapacita ${buildingCapacity('warehouse')} předmětů`
-                : kind === 'tower'
-                  ? 'Strážní ochoz se žlutou vlajkou'
-                  : isFactory(kind)
-                    ? 'Výroba · 5 míst pro každou vstupní surovinu'
-                    : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
+                : kind === 'pantry'
+                  ? `Místo pro ${buildingCapacity('pantry')} kusů jídla`
+                  : kind === 'tower'
+                    ? 'Strážní ochoz se žlutou vlajkou'
+                    : isFactory(kind)
+                      ? 'Výroba · 5 míst pro každou vstupní surovinu'
+                      : 'Ohrada 2 × 2 pro 1 zvíře s napajedlem (lze rozšířit)';
           return `<button class="build-choice" title="${blurb}" data-build-kind="${kind}" aria-pressed="${context.scene.placementKind === kind}"><strong>${buildingIcon(kind)}<span class="build-name">${BUILDING_NAMES[kind]}</span></strong><span class="build-size">${size}</span><span class="build-cost" aria-label="${COSTS[kind].wood} dřeva, ${COSTS[kind].stone} ${stone}"><span>${itemIcon('wood')}${COSTS[kind].wood}</span><span>${itemIcon('stone')}${COSTS[kind].stone}</span></span><small>${blurb} · postaveno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress >= 1).length} / rozestavěno ${context.scene.settlement.buildings.filter((b) => b.kind === kind && b.progress < 1).length}</small></button>`;
         })
         .join(

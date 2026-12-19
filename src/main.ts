@@ -513,7 +513,8 @@ document.addEventListener('click', (event) => {
   const upgrade = target.closest<HTMLElement>('[data-upgrade-building]');
   if (upgrade) {
     const id = upgrade.dataset.upgradeBuilding!;
-    if (scene.settlement.upgradeBuilding(id)) toast('Kapacita budovy se zvýšila.');
+    if (scene.settlement.upgradeBuilding(id))
+      toast('Vylepšení je připravené. Postavy mohou začít nosit suroviny.');
     const building = scene.settlement.buildings.find((b) => b.id === id);
     if (building) renderBuilding(building);
   }

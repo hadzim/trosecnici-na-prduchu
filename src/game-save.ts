@@ -98,7 +98,19 @@ const building = (value: unknown) =>
     (upgraded) =>
       upgraded === true &&
       value.progress === 1 &&
-      (value.kind === 'house' || value.kind === 'warehouse'),
+      (value.kind === 'house' || value.kind === 'warehouse' || value.kind === 'pantry'),
+  ) &&
+  optional(
+    value.upgrade,
+    (upgrade) =>
+      value.progress === 1 &&
+      !value.upgraded &&
+      (value.kind === 'house' || value.kind === 'warehouse' || value.kind === 'pantry') &&
+      record(upgrade) &&
+      number(upgrade.progress) &&
+      upgrade.progress >= 0 &&
+      upgrade.progress < 1 &&
+      items(upgrade.materials),
   ) &&
   optional(value.animals, (value) => list(value, animal)) &&
   optional(value.corral, (value) => list(value, cell)) &&
@@ -162,6 +174,7 @@ function settlement(value: unknown) {
         cell(store) &&
         id(store.id) &&
         natural(store.capacity) &&
+        optional(store.pantry, (flag) => flag === true) &&
         items(store.items),
     ) &&
     pairs(

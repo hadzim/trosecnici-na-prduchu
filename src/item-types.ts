@@ -2,6 +2,7 @@ export const ITEM_IDS = [
   'wood',
   'stone',
   'meat',
+  'berries',
   'iron',
   'coal',
   'gold',
@@ -17,3 +18,4 @@ export const ITEM_IDS = [
 ] as const;
 export type ItemKind = (typeof ITEM_IDS)[number];
 export type ItemAmounts = Partial<Record<ItemKind, number>>;
+export const isFood = (kind: string) => kind === 'meat' || kind === 'berries';

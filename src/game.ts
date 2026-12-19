@@ -13,6 +13,7 @@ import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
 import { Campaign } from './campaign';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
+import { constructionWork } from './definitions';
 import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import type { GameOptions } from './game-options';
@@ -26,6 +27,7 @@ import {
 } from './game-time';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import { mineralRemaining } from './minerals';
+import { drawPantry, pantryArtHeight } from './pantry-art';
 import {
   advancePersonVisual,
   humanTexture,
@@ -738,11 +740,13 @@ export class IslandScene extends Phaser.Scene {
             p.y -
               (b.kind === 'warehouse'
                 ? warehouseArtHeight(b.progress)
-                : isFactory(b.kind)
-                  ? factoryArtHeight(b.kind, b.progress)
-                  : b.kind === 'tower'
-                    ? 245
-                    : houseArtHeight(b.progress)) &&
+                : b.kind === 'pantry'
+                  ? pantryArtHeight(b.progress)
+                  : isFactory(b.kind)
+                    ? factoryArtHeight(b.kind, b.progress)
+                    : b.kind === 'tower'
+                      ? 245
+                      : houseArtHeight(b.progress)) &&
           point.y < p.y + 24 * size
         );
       });
@@ -1307,7 +1311,7 @@ export class IslandScene extends Phaser.Scene {
   private syncGroundItems() {
     const signature = JSON.stringify([
       this.deathSites,
-      this.settlement.buildings.map((b) => [b.id, b.progress >= 1, b.materials]),
+      this.settlement.buildings.map((b) => [b.id, b.upgraded, constructionWork(b)?.materials]),
     ]);
     if (signature === this.groundSignature) return;
     this.groundSignature = signature;
@@ -1330,11 +1334,12 @@ export class IslandScene extends Phaser.Scene {
           });
       groups.set(key, pieces);
     });
-    for (const building of this.settlement.buildings)
-      if (building.progress < 1) {
+    for (const building of this.settlement.buildings) {
+      const work = constructionWork(building);
+      if (work) {
         const size = FOOTPRINTS[building.kind],
           pieces: { key: string; kind: string; x: number; y: number }[] = [];
-        for (const [kind, quantity] of Object.entries(building.materials))
+        for (const [kind, quantity] of Object.entries(work.materials))
           for (let n = 0; n < quantity; n++)
             pieces.push({
               key: `site-${building.id}-${kind}-${n}`,
@@ -1344,6 +1349,7 @@ export class IslandScene extends Phaser.Scene {
             });
         groups.set(`site-${building.id}`, pieces);
       }
+    }
     for (const [group, pieces] of groups)
       pieces.forEach((piece, index) => {
         const p = toWorld(piece.x, piece.y),
@@ -2041,9 +2047,11 @@ export class IslandScene extends Phaser.Scene {
           p.y -
             (b.kind === 'warehouse'
               ? warehouseArtHeight(b.progress)
-              : isFactory(b.kind)
-                ? factoryArtHeight(b.kind, b.progress)
-                : top) -
+              : b.kind === 'pantry'
+                ? pantryArtHeight(b.progress)
+                : isFactory(b.kind)
+                  ? factoryArtHeight(b.kind, b.progress)
+                  : top) -
             12,
         );
       g.clear();
@@ -2058,6 +2066,10 @@ export class IslandScene extends Phaser.Scene {
       }
       if (b.kind === 'warehouse') {
         drawWarehouse(g, b.progress);
+        continue;
+      }
+      if (b.kind === 'pantry') {
+        drawPantry(g, b.progress);
         continue;
       }
       if (b.kind === 'house') {

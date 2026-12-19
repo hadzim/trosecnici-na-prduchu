@@ -1,4 +1,4 @@
-import type { Building, Storage } from './settlement';
+import { constructionWork, type Building, type Storage } from './definitions';
 import type { DeathSite, Settler } from './settlers';
 
 export interface ItemTotals {
@@ -20,7 +20,7 @@ export function inventoryTotals(
   people: Pick<Settler, 'inventory' | 'equipment'>[],
   storages: Pick<Storage, 'items'>[],
   piles: Pick<DeathSite, 'items'>[],
-  buildings: Pick<Building, 'progress' | 'materials'>[],
+  buildings: Pick<Building, 'progress' | 'materials' | 'upgrade'>[],
 ) {
   const totals: Record<string, ItemTotals> = {};
   const add = (kind: string, quantity: number, location: Exclude<keyof ItemTotals, 'total'>) => {
@@ -36,9 +36,10 @@ export function inventoryTotals(
   for (const store of storages)
     for (const [kind, quantity] of Object.entries(store.items)) add(kind, quantity, 'storage');
   for (const pile of piles) for (const item of pile.items) add(item.kind, item.quantity, 'ground');
-  for (const building of buildings)
-    if (building.progress < 1)
-      for (const [kind, quantity] of Object.entries(building.materials))
-        add(kind, quantity, 'ground');
+  for (const building of buildings) {
+    const work = constructionWork(building);
+    if (work)
+      for (const [kind, quantity] of Object.entries(work.materials)) add(kind, quantity, 'ground');
+  }
   return totals;
 }

@@ -171,7 +171,7 @@ test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na
 
 test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady', async ({ page }) => {
   await page.locator('#build-menu-button').click();
-  for (const kind of ['foundry', 'toolshop', 'smithy'])
+  for (const kind of ['foundry', 'toolshop', 'smithy', 'pantry'])
     await expect(page.locator(`[data-build-kind=${kind}]`)).toBeVisible();
   await page.evaluate(() => {
     const s = (window as any).prduch,

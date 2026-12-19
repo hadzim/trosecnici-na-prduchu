@@ -21,7 +21,7 @@ import {
 } from './settlers';
 import type { World } from './world';
 
-import { Building, COSTS, Job, Storage } from './definitions';
+import { Building, constructionCost, constructionWork, Job, Storage } from './definitions';
 
 export interface WorkerSystemHost {
   deliverDemandCargo(person: Settler): boolean;
@@ -56,6 +56,7 @@ export interface WorkerSystemHost {
   reserveDemand: Record<string, number>;
   fetchReserve(person: Settler, kind: string): boolean;
   fetchProductionOutput(person: Settler): boolean;
+  fetchFood(person: Settler): boolean;
   needsCargo(building: Building, person: Settler): boolean;
   stores(person: Settler): Storage[];
   jobs: Map<string, Job>;
@@ -78,6 +79,7 @@ export class WorkerSystem {
     if (action === 'move' && person.inventory.every((i) => isEquipment(i.kind))) return;
     let effective: WorkAction = action,
       product: string | undefined;
+    if (action === 'gather' && this.host.deliverDemandCargo(person)) return;
     if (action === 'auto' || action === 'carry') {
       if (this.host.deliverDemandCargo(person)) return;
       if (action === 'carry') {
@@ -120,7 +122,7 @@ export class WorkerSystem {
           if (effective !== 'move') break;
         }
         if (effective === 'move') {
-          if (this.host.fetchProductionOutput(person)) return;
+          if (this.host.fetchFood(person) || this.host.fetchProductionOutput(person)) return;
           const reserve = this.host.reserveDemand;
           for (const kind of Object.keys(reserve).sort((a, b) =>
             compareDemand(a, b, {}, reserve),
@@ -169,6 +171,10 @@ export class WorkerSystem {
       person.workStatus = 'Čeká na volnou ohradu ve stáji';
       return;
     }
+    if (effective === 'gather' && !this.host.canDeliver('berries')) {
+      person.workStatus = 'Čeká na místo pro bobule';
+      return;
+    }
     if (required && !this.host.has(person, required)) {
       for (const store of this.host.stores(person))
         if ((store.items[required] ?? 0) > 0 && this.host.assign(person, 'tool', store.id, store)) {
@@ -194,7 +200,9 @@ export class WorkerSystem {
         preferred = sites.find((b) => b.id === this.host.buildingTargets.get(person.id));
       for (const site of preferred ? [preferred] : sites)
         if (
-          Object.entries(COSTS[site.kind]).every(([k, n]) => (site.materials[k] ?? 0) >= n) &&
+          Object.entries(constructionCost(site)).every(
+            ([k, n]) => (constructionWork(site)!.materials[k] ?? 0) >= n,
+          ) &&
           this.host.assign(person, 'build', site.id, site)
         )
           return;

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILDING_NAMES, COSTS, type Building } from './settlement';
+import { BUILDING_NAMES, constructionCost, constructionWork, type Building } from './definitions';
 
 /** A map label anchored above the building, with one line per material. */
 export class BuildingLabel extends Phaser.GameObjects.Container {
@@ -35,14 +35,14 @@ export class BuildingLabel extends Phaser.GameObjects.Container {
 
   updateBuilding(building: Building, x: number, y: number) {
     this.setPosition(x, y);
-    const waiting = building.progress <= 0,
-      buildingNow = building.progress > 0 && building.progress < 1;
-    this.title.setText(BUILDING_NAMES[building.kind]);
-    this.progress.setText(`${Math.round(building.progress * 100)} %`).setVisible(buildingNow);
+    const work = constructionWork(building);
+    const waiting = work?.progress === 0;
+    const buildingNow = !!work && work.progress > 0;
+    const costs = constructionCost(building);
+    this.title.setText(BUILDING_NAMES[building.kind] + (building.upgrade ? ' · Vylepšení' : ''));
+    this.progress.setText(`${Math.round((work?.progress ?? 1) * 100)} %`).setVisible(buildingNow);
     for (const row of this.materials) {
-      row.count
-        .setText(`${building.materials[row.kind] ?? 0}/${COSTS[building.kind][row.kind]}`)
-        .setVisible(waiting);
+      row.count.setText(`${work?.materials[row.kind] ?? 0}/${costs[row.kind]}`).setVisible(waiting);
       row.icon.setVisible(waiting);
     }
     const height = waiting ? 88 : buildingNow ? 59 : 34;

@@ -10,6 +10,7 @@ export const ACTIONS: Partial<Record<WorkAction, string>> = {
   chop: 'Pokácat strom',
   stone: 'Vytěžit kámen',
   catch: 'Chytit zvíře',
+  gather: 'Sbírat bobule',
   mine: 'Vytěžit nerost',
   build: 'Stavět',
   carry: 'Nosit předměty',
@@ -19,6 +20,7 @@ export const ITEMS: Record<string, string> = {
   wood: 'Dřevo',
   stone: 'Kámen',
   meat: 'Maso',
+  berries: 'Bobule',
   iron: 'Železo',
   coal: 'Uhlí',
   gold: 'Zlato',
@@ -32,10 +34,11 @@ export const ITEMS: Record<string, string> = {
   bow: 'Luk',
   armor: 'Brnění',
 } satisfies Record<ItemKind, string>;
-export type BuildingKind = 'house' | 'warehouse' | 'tower' | 'stable' | FactoryKind;
+export type BuildingKind = 'house' | 'warehouse' | 'pantry' | 'tower' | 'stable' | FactoryKind;
 export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   house: { wood: 2, stone: 1 },
   warehouse: { wood: 3, stone: 2 },
+  pantry: { wood: 3, stone: 2 },
   tower: { wood: 2, stone: 2 },
   stable: { wood: 6, stone: 5 },
   foundry: { wood: 4, stone: 6 },
@@ -45,6 +48,7 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'Dům',
   warehouse: 'Skladiště',
+  pantry: 'Spižírna',
   tower: 'Strážní věž',
   stable: 'Stáj',
   ...FACTORIES,
@@ -52,6 +56,7 @@ export const BUILDING_NAMES: Record<BuildingKind, string> = {
 export const FOOTPRINTS: Record<BuildingKind, number> = {
   house: 2,
   warehouse: 3,
+  pantry: 2,
   tower: 1,
   stable: 3,
   foundry: 3,
@@ -62,9 +67,10 @@ export const CORRAL_COST = 3;
 export const CAPACITY_UPGRADES = {
   house: { base: 2, upgraded: 4, cost: { wood: 4, stone: 2 } },
   warehouse: { base: 100, upgraded: 200, cost: { wood: 6, stone: 4 } },
+  pantry: { base: 30, upgraded: 60, cost: { wood: 4, stone: 3 } },
 } as const;
 export function isUpgradeable(kind: BuildingKind): kind is keyof typeof CAPACITY_UPGRADES {
-  return kind === 'house' || kind === 'warehouse';
+  return kind === 'house' || kind === 'warehouse' || kind === 'pantry';
 }
 export function buildingCapacity(kind: keyof typeof CAPACITY_UPGRADES, upgraded = false) {
   const capacity = CAPACITY_UPGRADES[kind];
@@ -109,13 +115,16 @@ export function targetSize(target: Cell) {
   const shaped = target as Cell & { kind?: Building['kind']; size?: number };
   return shaped.size ?? (shaped.kind ? FOOTPRINTS[shaped.kind] : undefined) ?? 1;
 }
-export interface Building extends Cell {
+export interface ConstructionWork {
+  progress: number;
+  materials: Record<string, number>;
+}
+export interface Building extends Cell, ConstructionWork {
   incomingAnimals?: number;
   id: string;
   kind: BuildingKind;
-  progress: number;
   upgraded?: true;
-  materials: Record<string, number>;
+  upgrade?: ConstructionWork;
   production?: { item: string; remaining: number; waiting?: boolean }[];
   corral?: Cell[];
   animals?: Livestock[];
@@ -126,7 +135,16 @@ export interface Storage extends Cell {
   capacity: number;
   items: Record<string, number>;
   factory?: FactoryKind;
+  pantry?: true;
   size?: number;
+}
+export function constructionWork(building: Pick<Building, 'progress' | 'materials' | 'upgrade'>) {
+  return building.progress < 1 ? building : building.upgrade;
+}
+export function constructionCost(building: Building) {
+  return building.upgrade && isUpgradeable(building.kind)
+    ? CAPACITY_UPGRADES[building.kind].cost
+    : COSTS[building.kind];
 }
 export function demolitionRefund(building: Building): InventoryItem[] {
   let materials: Record<string, number>;
@@ -138,6 +156,10 @@ export function demolitionRefund(building: Building): InventoryItem[] {
       const { wood, stone } = CAPACITY_UPGRADES[building.kind].cost;
       materials.wood += wood;
       materials.stone += stone;
+    }
+    if (building.upgrade) {
+      materials.wood += building.upgrade.materials.wood ?? 0;
+      materials.stone += building.upgrade.materials.stone ?? 0;
     }
   } else materials = building.materials;
   return Object.entries(materials)

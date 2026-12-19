@@ -58,7 +58,7 @@ test('completed houses heal living residents proportionally and only while they 
   assert.equal(armored.health, 300);
 });
 
-test('upgrading a house pays from ordinary stores and doubles actual occupancy', () => {
+test('upgrading a house needs deliveries and hammer work before it doubles occupancy', () => {
   const { world, people, blocked, settlement, drops } = fixture();
   const tile = world.tiles.find((t) => {
     const door = world.tileAt(t.x - 1, t.y);
@@ -77,18 +77,31 @@ test('upgrading a house pays from ordinary stores and doubles actual occupancy',
   );
   assert.equal(settlement.upgradeBuilding(house.id), false);
   house.progress = 1;
-  assert.equal(settlement.upgradeBuilding(house.id), false);
+  assert.equal(settlement.upgradeBuilding(house.id), true);
   assert.deepEqual(wreck.items, { wood: 1, stone: 2 });
+  assert.deepEqual(settlement.constructionDemand, { wood: 4, stone: 2 });
   for (const person of people.slice(0, 5)) Object.assign(person, { x: tile.x - 1, y: tile.y });
   assert.equal(settlement.enter(people[0], house), true);
   assert.equal(settlement.enter(people[1], house), true);
   assert.equal(settlement.enter(people[2], house), false);
-  wreck.items.wood++;
-  assert.equal(settlement.upgradeBuilding(house.id), true);
   assert.equal(settlement.upgradeBuilding(house.id), false);
-  assert.deepEqual(wreck.items, { wood: 0, stone: 0 });
-  assert.equal(settlement.storages[1].items.wood, 0);
-  assert.equal(settlement.storages[2].items.wood, 5);
+  const builder = people[4];
+  for (const kind of ['wood', 'wood', 'stone']) {
+    builder.inventory = [{ kind, quantity: 2 }];
+    assert.equal(settlement.assign(builder, 'supply', house.id, house), true);
+    settlement.update(0, false);
+  }
+  assert.deepEqual(house.upgrade?.materials, { wood: 4, stone: 2 });
+  assert.deepEqual(settlement.constructionDemand, {});
+  assert.equal(settlement.enter(people[2], house), false);
+  builder.inventory = [{ kind: 'hammer', quantity: 1 }];
+  settlement.setAction(builder, 'build');
+  settlement.targetBuilding(builder, house);
+  settlement.update(days(1), false);
+  assert.equal(house.upgrade?.progress, 1 / 3);
+  assert.equal(settlement.enter(people[2], house), false);
+  settlement.update(days(2), false);
+  assert.equal(house.upgraded, true);
   assert.equal(settlement.enter(people[2], house), true);
   assert.equal(settlement.enter(people[3], house), true);
   assert.equal(settlement.enter(people[4], house), false);
@@ -105,6 +118,79 @@ test('construction outranks a much larger factory or reserve request', () => {
   assert.ok(compareEconomicDemand('wood', 'coal', { wood: 1 }, { coal: 50 }, { coal: 100 }) < 0);
   assert.ok(compareEconomicDemand('coal', 'stone', {}, { coal: 1 }, { stone: 20 }) < 0);
   assert.ok(compareEconomicDemand('wood', 'stone', { wood: 2, stone: 2 }, {}) < 0);
+});
+
+test('a pantry accepts only food, takes harvested berries and can be upgraded without losing stock', () => {
+  const { world, people, blocked, settlement, drops } = fixture();
+  const tile = world.tiles.find((tile) => {
+    const door = world.tileAt(tile.x - 1, tile.y);
+    return (
+      door?.terrain === 'grass' &&
+      !blocked.has(`${door.x},${door.y}`) &&
+      settlement.canPlace(tile.x, tile.y, 'pantry')
+    );
+  })!;
+  const pantry = settlement.place('pantry', tile.x, tile.y)!;
+  const person = people[0];
+  const position = { x: tile.x - 1, y: tile.y };
+  Object.assign(person, position, { inventory: [{ kind: 'hammer', quantity: 1 }] });
+  pantry.materials = { wood: 3, stone: 2 };
+  assert.equal(settlement.assign(person, 'build', pantry.id, pantry), true);
+  settlement.update(days(3), false);
+  const store = settlement.storages.find((s) => s.id === pantry.id)!;
+  assert.equal(store.capacity, 30);
+  assert.equal(store.pantry, true);
+  person.inventory = [
+    { kind: 'wood', quantity: 1 },
+    { kind: 'meat', quantity: 1 },
+  ];
+  assert.equal(settlement.assign(person, 'deposit', pantry.id, pantry), true);
+  settlement.update(0, false);
+  assert.deepEqual(store.items, { meat: 1 });
+  assert.deepEqual(person.inventory, [{ kind: 'wood', quantity: 1 }]);
+
+  const bush = {
+    ...position,
+    id: 'berry-bush',
+    kind: 'berries',
+    category: 'berries',
+    variant: 0,
+    berries: 2,
+  } as const;
+  const berryBush = { ...bush, berries: 2 };
+  world.objects.push(berryBush);
+  person.inventory = [];
+  settlement.setAction(person, 'gather');
+  assert.equal(settlement.target(person, berryBush), true);
+  settlement.update(days(0.25), false);
+  assert.equal(berryBush.berries, 0);
+  settlement.update(0, false);
+  assert.deepEqual(store.items, { meat: 1, berries: 2 });
+  assert.equal(world.objects.includes(berryBush), true);
+
+  assert.equal(settlement.upgradeBuilding(pantry.id), true);
+  for (const [kind, quantity] of [
+    ['wood', 2],
+    ['wood', 2],
+    ['stone', 2],
+    ['stone', 1],
+  ] as const) {
+    settlement.setAction(person, 'move');
+    person.inventory = [{ kind, quantity }];
+    assert.equal(settlement.assign(person, 'supply', pantry.id, pantry), true);
+    settlement.update(0, false);
+  }
+  assert.equal(store.capacity, 30);
+  person.inventory = [{ kind: 'hammer', quantity: 1 }];
+  assert.equal(settlement.assign(person, 'build', pantry.id, pantry), true);
+  settlement.update(days(3), false);
+  assert.equal(store.capacity, 60);
+  assert.deepEqual(store.items, { meat: 1, berries: 2 });
+  assert.equal(settlement.demolish(pantry.id), true);
+  assert.deepEqual(drops.find((drop) => drop.ownerId === `${pantry.id}-storage`)?.items, [
+    { kind: 'meat', quantity: 1 },
+    { kind: 'berries', quantity: 2 },
+  ]);
 });
 
 test('waiting orders consume nothing, start after supply and leave product at entrance', () => {

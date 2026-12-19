@@ -150,7 +150,7 @@ test('parcely, práce, sklad, automatika a dvoumístný úkryt fungují společn
   });
   expect(errors).toEqual([]);
   await selectOnMap(page);
-  await expect(page.locator('[data-action]')).toHaveCount(8);
+  await expect(page.locator('[data-action]')).toHaveCount(9);
   await expect(page.locator('[data-action=hunt]')).toHaveCount(0);
   await page.locator('[data-action=build]').click();
   await page.locator('#build-menu-button').click();

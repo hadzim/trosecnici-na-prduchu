@@ -4,6 +4,7 @@ import {
   isTool,
   productionAction,
   resourceProduct,
+  storageRoom,
   toolFor,
 } from './settlement-helpers';
 
@@ -19,7 +20,7 @@ import {
 } from './settlers';
 import type { World } from './world';
 
-import { Building, COSTS, Job, Storage } from './definitions';
+import { Building, constructionCost, constructionWork, Job, Storage } from './definitions';
 
 export interface LogisticsSystemHost {
   sortedRequests(
@@ -77,7 +78,25 @@ export class LogisticsSystem {
       )
         return true;
     }
-    return this.deliverStockCargo(person, this.host.reserveDemand);
+    return this.depositFood(person) || this.deliverStockCargo(person, this.host.reserveDemand);
+  }
+  private depositFood(person: Settler) {
+    for (const pantry of this.stores(person, true))
+      if (person.inventory.some((item) => item.quantity > 0 && storageRoom(pantry, item.kind) > 0))
+        if (this.host.assign(person, 'deposit', pantry.id, pantry)) {
+          person.workStatus = 'Nese jídlo do spižírny';
+          return true;
+        }
+    return false;
+  }
+  fetchFood(person: Settler) {
+    if (
+      !this.free(person) ||
+      person.inventory.some((item) => item.quantity > 0 && !isTool(item.kind))
+    )
+      return false;
+    if (!this.stores(person, true).some((pantry) => storageRoom(pantry, 'meat') > 0)) return false;
+    return this.fetchGround(person, 'meat') || this.fetchGround(person, 'berries');
   }
   deliverStockCargo(person: Settler, requests: Record<string, number>) {
     for (const kind of Object.keys(requests).sort((a, b) => compareDemand(a, b, requests)))
@@ -153,7 +172,7 @@ export class LogisticsSystem {
       }
     }
     if (!kind) {
-      if (this.fetchProductionOutput(person)) return true;
+      if (this.fetchFood(person) || this.fetchProductionOutput(person)) return true;
       for (const product of Object.keys(this.host.reserveDemand).sort((a, b) =>
         compareDemand(a, b, {}, this.host.reserveDemand),
       ))
@@ -228,7 +247,7 @@ export class LogisticsSystem {
   }
   needsCargo(building: Building, person: Settler) {
     return (
-      building.progress < 1 &&
+      !!constructionWork(building) &&
       person.inventory.some(
         (item) =>
           item.quantity > 0 &&
@@ -247,8 +266,9 @@ export class LogisticsSystem {
         0,
         5 - (this.host.storages.find((s) => s.id === building.id)?.items[kind] ?? 0),
       );
-    return building.progress < 1 && (kind === 'wood' || kind === 'stone')
-      ? Math.max(0, COSTS[building.kind][kind] - (building.materials[kind] ?? 0))
+    const work = constructionWork(building);
+    return work && (kind === 'wood' || kind === 'stone')
+      ? Math.max(0, constructionCost(building)[kind] - (work.materials[kind] ?? 0))
       : 0;
   }
   has(person: Settler, kind: string) {
@@ -293,21 +313,21 @@ export class LogisticsSystem {
   sites(person: Settler) {
     const preferred = this.host.buildingTargets.get(person.id);
     return this.host.buildings
-      .filter((b) => b.progress < 1)
+      .filter((b) => !!constructionWork(b))
       .sort(
         (a, b) =>
           Number(b.id === preferred) - Number(a.id === preferred) ||
           dist(person, a) - dist(person, b),
       );
   }
-  stores(person: Settler) {
+  stores(person: Settler, pantry = false) {
     return this.host.storages
-      .filter((s) => !s.factory)
+      .filter((s) => !s.factory && Boolean(s.pantry) === pantry)
       .sort((a, b) => dist(person, a) - dist(person, b));
   }
   canDeliver(kind: string) {
     return (
-      this.host.storages.some((s) => !s.factory && count(s.items) < s.capacity) ||
+      this.host.storages.some((s) => !s.factory && storageRoom(s, kind) > 0) ||
       this.host.buildings.some((b) => this.missing(b, kind) > 0)
     );
   }

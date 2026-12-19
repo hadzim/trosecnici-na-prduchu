@@ -10,6 +10,7 @@ export const ITEM_KINDS = [
     'coal',
     'gold',
     'meat',
+    'berries',
     'steel',
     'sword',
     'shield',
@@ -76,6 +77,23 @@ function smallItem(g: G, kind: string) {
       poly(g, [4, 15, 13, 6, 30, 3, 42, 10, 47, 20, 31, 11, 16, 12], 0x8eabb0);
       poly(g, [4, 15, 13, 4, 30, 1, 43, 9, 47, 20, 40, 11, 29, 6, 15, 9], 0xc7dcd9);
     } else brick(g, 30, 8, 27, 14, 11, 0xd4e0de, 0x899fa6, 0x597781);
+  } else if (kind === 'berries') {
+    g.fillStyle(0x6f9559);
+    g.fillEllipse(24, 10, 18, 7);
+    g.fillStyle(0xa34b6c);
+    for (const [x, y] of [
+      [17, 19],
+      [29, 18],
+      [23, 28],
+    ])
+      g.fillCircle(x, y, 7);
+    g.fillStyle(0xf39cae);
+    for (const [x, y] of [
+      [15, 17],
+      [27, 16],
+      [21, 26],
+    ])
+      g.fillCircle(x, y, 2);
   } else if (kind === 'meat') {
     g.lineStyle(5, 0xeee3bb);
     g.lineBetween(10, 31, 37, 7);

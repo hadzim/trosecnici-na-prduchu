@@ -31,6 +31,7 @@ test('a saved island resumes from the browser and from an exported file', async 
       items: { wood: 6, stone: 3, steel: 2 },
     });
     scene.inspectBuilding(warehouse);
+    scene.hooks.settlement(scene.settlement);
     scene.wildlife.agents[0].hunger = 23;
     scene.deathSites.push({
       x: person.x,
@@ -46,16 +47,21 @@ test('a saved island resumes from the browser and from an exported file', async 
     };
   });
   const upgrade = page.getByRole('button', { name: 'Vylepšit skladiště' });
-  await expect(upgrade).toBeDisabled();
+  await expect(upgrade).toBeEnabled();
+  await expect(page.locator('[data-stock-count=wood]')).toHaveText('6');
+  await upgrade.click();
+  await expect(page.locator('#storage-detail .capacity')).toHaveText('Obsazeno 11 / 100');
+  await expect(upgrade).toHaveCount(0);
   await page.evaluate(() => {
     const scene = (window as any).prduch;
-    scene.settlement.storages.find((store: any) => store.id === 'wreck-store').items = { stone: 1 };
+    const building = scene.settlement.buildings.find((b: any) => b.kind === 'warehouse');
+    building.upgrade.materials = { wood: 6, stone: 4 };
+    building.upgrade.progress = 0.5;
+    scene.settlement.storages.find((store: any) => store.id === building.id).items = { steel: 2 };
     scene.hooks.settlement(scene.settlement);
   });
-  await expect(upgrade).toBeEnabled();
-  await upgrade.click();
-  await expect(page.locator('#storage-detail .capacity')).toHaveText('Obsazeno 2 / 200');
-  await expect(upgrade).toHaveCount(0);
+  await expect(page.locator('#storage-detail .upgrade-progress')).toHaveText('Vylepšení · 50 %');
+  await expect(page.locator('[data-stock-count=wood]')).toHaveText('0');
   await page.locator('#map-info-button').click();
   await page.getByRole('button', { name: 'Uložit hru', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Hra uložena');
@@ -77,8 +83,7 @@ test('a saved island resumes from the browser and from an exported file', async 
         elapsed: Math.floor(saved.elapsed),
         lives: scene.people.find((p: { id: string }) => p.id === person).lives,
         wood: scene.settlement.buildings.find((b: { id: string }) => b.id === house).materials.wood,
-        upgraded: saved.settlement.buildings.find((b: { id: string }) => b.id === warehouse)
-          .upgraded,
+        upgrade: saved.settlement.buildings.find((b: { id: string }) => b.id === warehouse).upgrade,
         storage: saved.settlement.storages.find((s: { id: string }) => s.id === warehouse).capacity,
         hunger: Math.floor(
           scene.wildlife.agents.find((a: { object: { id: string } }) => a.object.id === animal)
@@ -97,8 +102,8 @@ test('a saved island resumes from the browser and from an exported file', async 
     elapsed: 240,
     lives: 2,
     wood: 1,
-    upgraded: true,
-    storage: 200,
+    upgrade: { materials: { wood: 6, stone: 4 }, progress: 0.5 },
+    storage: 100,
     hunger: 23,
     carried: [{ kind: 'wood', quantity: 1 }],
     adinka: 'unicorn-mask',

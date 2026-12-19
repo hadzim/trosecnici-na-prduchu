@@ -1,5 +1,6 @@
 import { canTame } from './animal-rules';
 import { bodySize } from './body-size';
+import { constructionWork } from './definitions';
 import { BUILDING_NAMES, Settlement, type Building } from './settlement';
 import type { WorkAction } from './settlers';
 import { isCarrier, walkable, type Cell, type DeathSite, type Settler } from './settlers';
@@ -94,7 +95,7 @@ export class ContextCommands {
       building = this.host.pickBuilding(x, y);
     const tile = this.host.screenToTile(x, y);
     if (isCarrier(person)) {
-      if (building && building.progress < 1)
+      if (building && constructionWork(building))
         return {
           kind: 'supply',
           building,
@@ -140,6 +141,20 @@ export class ContextCommands {
           object,
           hint: this.toolHint('Vytěžit nerost', 'mine', 'pickaxe', 'krumpáč', objectName(object)),
         };
+      if (object?.category === 'berries')
+        return (object.berries ?? 0) >= 1
+          ? {
+              kind: 'resource',
+              action: 'gather',
+              object,
+              hint: {
+                label: 'Sbírat bobule',
+                icon: 'gather',
+                available: true,
+                detail: objectName(object),
+              },
+            }
+          : blocked('Sbírat bobule', 'Na keři právě nejsou zralé bobule.', 'gather');
       if (object?.category === 'animals')
         return blocked(
           'Lov zvířat je vypnutý',
@@ -159,12 +174,16 @@ export class ContextCommands {
               },
             }
           : blocked('Ulovit šelmu', 'Trosečník musí mít v ruce luk.', 'hunt');
-      if (building && building.progress < 1)
+      if (
+        building &&
+        constructionWork(building) &&
+        (building.progress < 1 || building.kind !== 'house' || person.action === 'build')
+      )
         return {
           kind: 'build',
           building,
           hint: this.toolHint(
-            'Stavět',
+            building.upgrade ? 'Vylepšovat budovu' : 'Stavět',
             'build',
             'hammer',
             'kladivo',

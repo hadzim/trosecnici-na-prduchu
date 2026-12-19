@@ -2,6 +2,7 @@ import type { ItemKind } from './item-types';
 /** Lower numbers win when the number of requested pieces is equal. */
 export const ITEM_PRIORITY: Record<string, number> = {
   meat: 6,
+  berries: 6,
   wood: 1,
   stone: 2,
   axe: 3,
