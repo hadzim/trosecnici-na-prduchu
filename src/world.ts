@@ -221,7 +221,7 @@ export const SPECIES: Record<
     name: 'Ztroskotaná loď',
     icon: '⛵',
     description:
-      'Moře vyplavilo loď na písečný břeh. Tady začíná příběh devíti trosečníků a jejich nové osady.',
+      'Moře vyplavilo loď na písečný břeh. Tady začíná příběh deseti trosečníků a jejich nové osady.',
     resource: 'Místo příběhu · první přistání',
   },
 };

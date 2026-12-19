@@ -1679,12 +1679,17 @@ dialog dl {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-height: 700px) {
+@media (max-height: 900px) {
   .people-list {
     gap: 2px;
   }
   .people-choice {
-    padding: 4px 9px;
+    padding: 5px 9px;
+  }
+}
+@media (max-height: 700px) {
+  .people-choice {
+    padding-block: 2px;
   }
 }
 

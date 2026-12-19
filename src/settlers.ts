@@ -30,6 +30,7 @@ export const APPEARANCES = [
   'red-dress',
   'pink-dress',
   'unicorn-mask',
+  'feather-headband',
   'donkey',
 ] as const;
 export type Appearance = (typeof APPEARANCES)[number];
@@ -120,6 +121,13 @@ const SETTLER_PROFILES = [
     color: 0x55bea6,
     description:
       'Z lodi si zachránila masku jednorožce. Když po dešti vyjde duha, vydává se Adinka hledat, kde se dotýká ostrova.',
+  },
+  {
+    name: 'Hynek',
+    appearance: 'feather-headband',
+    color: 0xc89255,
+    description:
+      'Hynek si schovává barevná peříčka a nejhezčí nosí v čelence. Po bouřce rád vyráží k moři zkoušet, která z jeho dřevěných lodiček dopluje nejdál.',
   },
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;

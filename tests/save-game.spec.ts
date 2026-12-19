@@ -53,6 +53,7 @@ test('a saved island resumes from the browser and from an exported file', async 
         ),
         carried: scene.people[0].inventory,
         adinka: scene.people.find((p: { id: string }) => p.id === 'settler-8').appearance,
+        hynek: scene.people.find((p: { id: string }) => p.id === 'settler-9').appearance,
         ground: scene.deathSites.at(-1).items,
       };
     }, expected);
@@ -66,6 +67,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     hunger: 23,
     carried: [{ kind: 'wood', quantity: 1 }],
     adinka: 'unicorn-mask',
+    hynek: 'feather-headband',
     ground: [{ kind: 'stone', quantity: 1 }],
   };
   await page.getByRole('link', { name: 'Zpět do úvodního menu' }).click();

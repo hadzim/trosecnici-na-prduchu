@@ -367,7 +367,7 @@ test('cesty obcházejí překážky a změna rozkazu uprostřed kroku neřeže r
           .map((o: any) => `${o.x},${o.y}`),
       );
       const people = createSettlers(world, blocked);
-      if (people.length !== 9 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 9)
+      if (people.length !== 10 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 10)
         errors.push('spawn');
       for (const person of people) {
         const goal = world.tiles.find(

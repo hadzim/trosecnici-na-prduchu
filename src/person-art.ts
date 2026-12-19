@@ -107,14 +107,15 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
     color = person.color;
   const ninja = person.appearance === 'ninja',
     shorts = person.appearance === 'brown-shorts',
-    unicorn = person.appearance === 'unicorn-mask';
+    unicorn = person.appearance === 'unicorn-mask',
+    featherHeadband = person.appearance === 'feather-headband';
   const dress = ['blue-dress', 'red-dress', 'pink-dress'].includes(person.appearance),
     longDress = dress && person.appearance !== 'red-dress';
   const longHair = shorts || longDress,
     brownHair = shorts || person.appearance === 'red-dress';
   const bobHair = person.appearance === 'red-dress';
-  const hair = brownHair ? 0x805436 : 0xe9c579,
-    hairLight = brownHair ? 0xa4764b : 0xffe1a0;
+  const hair = featherHeadband ? 0x3c2c2a : brownHair ? 0x805436 : 0xe9c579,
+    hairLight = featherHeadband ? 0x685049 : brownHair ? 0xa4764b : 0xffe1a0;
   const skin = 0xf5cc48,
     skinLight = 0xffdb64,
     pants = ninja ? 0x343b40 : shorts ? 0x537a92 : 0x425f74;
@@ -181,6 +182,15 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
       0x62503e,
     );
     B([11, 0, 34], [2, 6, 4], 0xd6b85d, 0.2);
+  }
+  if (featherHeadband && !armor) {
+    B([0, 0, 30], [21, 28, 8], color, 0.35);
+    B([0, 0, 34], [22, 29, 4], 0x754a39);
+    for (const y of [-10, -5, 0, 5, 10]) {
+      B([10.5, y, 26], [3, 2.5, 7], 0xe6b77c);
+      B([-10.5, y, 26], [3, 2.5, 7], 0xe6b77c);
+    }
+    B([10.4, 0, 53], [2, 15, 4], 0x488b86);
   }
   const handPoints: V[] = [];
   for (const side of [-1, 1]) {
@@ -264,6 +274,23 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
     E([11, 0, 73], [4, 4, 5], skin);
     B([11.8, 0, 69], [1.3, 5, 1.2], 0x9e7447, 0.2);
     E([7, -2, 83], [9, 17, 8], hairLight);
+    if (featherHeadband) {
+      const band = 0x397e78,
+        bead = 0xffdc9d;
+      for (const side of [-1, 1]) {
+        B([0, side * 12.5, 81], [23, 3, 4], band);
+        for (const z of [65, 69, 73]) {
+          E([1, side * 11.5, z], [7, 6, 8], hair);
+          E([3, side * 13, z + 1], [4, 3, 3], hairLight);
+        }
+        B([1, side * 11.5, 63], [6.8, 6, 3], band);
+      }
+      B([11.5, 0, 81], [3, 22, 5], band);
+      B([-11.5, 0, 81], [3, 22, 4], band);
+      for (const y of [-7, 0, 7]) E([13, y, 81], [2.4, 3.4, 3.4], bead);
+      B([-9, 10, 95], [6, 4.5, 23], 0xffe4b7, 0.45, -0.37, 0.55);
+      B([-12, 10, 103], [5.4, 4.2, 8], 0x9f5139, 0.35, -0.37, 0.53);
+    }
   }
   return {
     m,
