@@ -119,10 +119,41 @@ test('a harbor needs coastal water and a ship leaves only after workers load the
   settlement.update(0, false);
   settlement.update(days(8), false);
   assert.equal(harbor.ship!.progress, 1);
-  assert.deepEqual(settlement.constructionDemand, { goldBrick: 50, berries: 20, wood: 10 });
-  harbor.shipCargo = { goldBrick: 49, berries: 19, wood: 10 };
+  const supplies = {
+    goldBrick: 50,
+    berries: 20,
+    wood: 10,
+    axe: 5,
+    bow: 5,
+    pickaxe: 5,
+    hammer: 5,
+    rope: 5,
+    stone: 10,
+  };
+  assert.deepEqual(settlement.constructionDemand, supplies);
+  harbor.shipCargo = {
+    ...supplies,
+    goldBrick: 49,
+    berries: 19,
+    axe: 3,
+    bow: 4,
+    pickaxe: 4,
+    hammer: 4,
+    rope: 4,
+    stone: 8,
+  };
   assert.equal(settlement.depart(harbor.id), false);
   settlement.storages[0].items = { goldBrick: 1 };
+  const warehouse = settlement.place('warehouse', 5, 9)!;
+  warehouse.progress = 1;
+  const tools = {
+    id: warehouse.id,
+    x: warehouse.x,
+    y: warehouse.y,
+    capacity: 100,
+    items: { axe: 2, bow: 1, pickaxe: 1, rope: 1, stone: 2 },
+  };
+  settlement.storages.push(tools);
   const pantry = settlement.place('pantry', 5, 5)!;
   pantry.progress = 1;
   settlement.storages.push({
@@ -138,7 +169,14 @@ test('a harbor needs coastal water and a ship leaves only after workers load the
     settlement.update(0.1, false);
     advanceSettler(person, 0.1, world);
   }
-  assert.deepEqual(harbor.shipCargo, { goldBrick: 50, berries: 20, wood: 10 });
+  assert.deepEqual(harbor.shipCargo, supplies);
+  assert.deepEqual(tools.items, { axe: 0, bow: 0, pickaxe: 0, rope: 0, stone: 0 });
+  const loaded: Record<string, number> = harbor.shipCargo;
+  for (const [kind, quantity] of Object.entries(supplies)) {
+    loaded[kind]--;
+    assert.equal(settlement.canDepart(harbor), false, kind);
+    loaded[kind] = quantity;
+  }
   assert.equal(settlement.warehouseStock.goldBrick, 0);
   assert.equal(settlement.warehouseStock.berries, 0);
   assert.equal(

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { VOYAGE_SUPPLIES } from '../src/harbor';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/?mapa=2406&selmy=ne');
@@ -32,7 +33,7 @@ test('a respawned settler returns at the wreck in automatic mode', async ({ page
   await expect(page.locator('[data-action=auto]')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('harbor can be built on the coast and permits departure only with all fifty gold bricks', async ({
+test('harbor can be built on the coast and permits departure only with all required cargo', async ({
   page,
 }) => {
   await page.locator('#build-menu-button').click();
@@ -61,16 +62,33 @@ test('harbor can be built on the coast and permits departure only with all fifty
   const depart = page.getByRole('button', { name: 'Opustit ostrov' });
   await expect(depart).toBeDisabled();
   await expect(page.locator('[data-harbor-item=goldBrick] strong')).toHaveText('49 / 50');
+  for (const [kind, quantity] of Object.entries({
+    axe: 5,
+    bow: 5,
+    pickaxe: 5,
+    hammer: 5,
+    rope: 5,
+    stone: 10,
+  })) {
+    await expect(page.locator(`[data-harbor-item=${kind}] strong`)).toHaveText(`0 / ${quantity}`);
+  }
+  await page.evaluate((supplies) => {
+    const scene = (window as any).prduch;
+    const harbor = scene.settlement.buildings.at(-1);
+    harbor.shipCargo = { ...supplies, stone: 9 };
+    scene.hooks.settlement(scene.settlement);
+  }, VOYAGE_SUPPLIES);
+  await expect(depart).toBeDisabled();
   const cargo = await page.evaluate(async () => {
     const { parseSave } = await import('/src/game-save.ts' as string);
     const scene = (window as any).prduch;
     const harbor = scene.settlement.buildings.at(-1);
-    harbor.shipCargo.goldBrick++;
+    harbor.shipCargo.stone++;
     scene.hooks.settlement(scene.settlement);
     const saved = parseSave(JSON.stringify(scene.snapshot()));
     return saved.settlement.buildings.at(-1).shipCargo;
   });
-  expect(cargo).toEqual({ goldBrick: 50, berries: 20, wood: 10 });
+  expect(cargo).toEqual(VOYAGE_SUPPLIES);
   await depart.click();
   await expect(page.getByRole('dialog', { name: 'Trosečníci vypluli!' })).toBeVisible();
 });

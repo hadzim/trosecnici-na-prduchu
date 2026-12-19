@@ -7,6 +7,12 @@ export const VOYAGE_SUPPLIES: Readonly<Record<string, number>> = {
   goldBrick: 50,
   berries: 20,
   wood: 10,
+  axe: 5,
+  bow: 5,
+  pickaxe: 5,
+  hammer: 5,
+  rope: 5,
+  stone: 10,
 };
 
 function perimeter({ x, y }: Cell) {

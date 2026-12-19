@@ -288,9 +288,10 @@ Náhled ukazuje zabraná políčka a červeně označuje překážky.
 V hotovém přístavišti lze založit stavbu velké lodi. Postavy donesou
 20 dřev, 6 lan a 4 oceli. Stavitel s kladivem ji dokončí za osm dní
 při základní dovednosti.
-Na hotovou loď nosí postavy 50 zlatých cihel, 20 bobulí a 10 dřev.
+Na hotovou loď nosí postavy 50 zlatých cihel, 20 bobulí, 10 dřev,
+5 seker, 5 luků, 5 krumpáčů, 5 kladiv, 5 lan a 10 kamenů.
 Naložené zásoby se počítají odděleně od volných skladových zásob.
-Po naplnění všech tří položek může hráč zvolit Opustit ostrov.
+Po naplnění všech položek může hráč zvolit Opustit ostrov.
 Odplutí ukončí rozehranou hru. Stav přístaviště, lodi a zásob se
 ukládá s hrou.
 Nová mapa má alespoň pět zlatých ložisek, aby šlo požadované
