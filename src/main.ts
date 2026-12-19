@@ -1,7 +1,9 @@
 import { createGame, type MapHooks } from './game';
+import './disaster-effects.css';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, SAVE_KEY } from './game-save';
 import { actionIcon, buildingIcon, itemIcon } from './icons';
+import { disasterSummary } from './island-disasters';
 import { RESOURCE_KINDS } from './item-types';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
 import {
@@ -213,6 +215,7 @@ const groundPanel = createGroundPanel(panelContext);
 const objectPanel = createObjectPanel(panelContext);
 const hooks: MapHooks = {
   ready: (loaded) => {
+    $('#map-area').querySelector('.disaster-effect')?.remove();
     world = loaded;
     highlands = !!loaded.highlands;
     $('.map-heading h2').textContent = highlands ? 'Hornatý ostrov' : 'Vítej na Prduchu.';
@@ -255,6 +258,21 @@ const hooks: MapHooks = {
       button.setAttribute('aria-pressed', String(button.dataset.buildKind === kind));
   },
   message: (message) => toast(message),
+  disaster: (report) => {
+    toast(disasterSummary(report));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const map = $('#map-area');
+    map.querySelector('.disaster-effect')?.remove();
+    const effect = document.createElement('div');
+    effect.className = 'disaster-effect';
+    effect.dataset.kind = report.kind;
+    effect.setAttribute('aria-hidden', 'true');
+    effect.append(document.createElement('span'));
+    effect.addEventListener('animationend', (event) => {
+      if (event.target === effect) effect.remove();
+    });
+    map.append(effect);
+  },
   population: () => renderLayers(),
   activity: (status) => {
     if (view.kind === 'object') {

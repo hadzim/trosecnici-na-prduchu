@@ -27,7 +27,7 @@ import {
   animalJuvenileAge as juvenileAge,
 } from './game-time';
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
-import { disasterSummary } from './island-disasters';
+import type { DisasterReport } from './island-disasters';
 import { mineralRemaining } from './minerals';
 import { drawPantry, pantryArtHeight } from './pantry-art';
 import { drawMarket, marketArtHeight } from './market-art';
@@ -100,6 +100,7 @@ export interface MapHooks {
   people: (people: Settler[], selected: string | null) => void;
   personSelected: () => void;
   message: (message: string) => void;
+  disaster: (report: DisasterReport) => void;
   population: () => void;
   activity: (status: AnimalStatus | null) => void;
   site: (x: number, y: number) => void;
@@ -1696,7 +1697,12 @@ export class IslandScene extends Phaser.Scene {
             this.hooks.population();
           },
           (report) => {
-            this.hooks.message(disasterSummary(report));
+            if (
+              report.kind === 'earthquake' &&
+              !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            )
+              this.cameras.main.shake(700, 0.003);
+            this.hooks.disaster(report);
             this.hooks.population();
           },
         ),

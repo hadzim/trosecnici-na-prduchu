@@ -307,6 +307,8 @@ Na hornatém ostrově přichází náhodná pohroma v průměru jednou za
 pohromě. Tornádo, požár, zemětřesení a povodeň zničí část zásob
 a staveb. UFO odnese jednoho náhodného trosečníka. Sklady a stavby
 při tom zůstanou v bezpečí. Poslední událost je v informacích o mapě.
+Příchod pohromy ukáže krátká animace přímo na mapě a hláška se škodami.
+Při omezení pohybu v prohlížeči se zobrazí hláška bez animace.
 Plán příští události se ukládá s hrou.
 Nová mapa má alespoň pět zlatých ložisek, aby šlo požadované
 cihly vyrobit z vytěžené rudy. Zlato i cihly lze také směnit

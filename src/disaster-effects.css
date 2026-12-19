@@ -1,0 +1,256 @@
+.disaster-effect {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  animation: disaster-show 3.2s ease both;
+}
+.disaster-effect > span,
+.disaster-effect > span::before,
+.disaster-effect > span::after {
+  position: absolute;
+  display: block;
+}
+.disaster-effect > span::before,
+.disaster-effect > span::after {
+  content: '';
+}
+@keyframes disaster-show {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  16%,
+  70% {
+    opacity: 1;
+  }
+}
+
+.disaster-effect[data-kind='tornado'] > span {
+  top: 16%;
+  left: 36%;
+  width: clamp(110px, 23vw, 260px);
+  height: 55%;
+  animation: tornado-sweep 3.2s ease-out both;
+}
+.disaster-effect[data-kind='tornado'] > span::before {
+  inset: 0;
+  clip-path: polygon(
+    0 4%,
+    98% 0,
+    88% 20%,
+    72% 45%,
+    52% 70%,
+    42% 100%,
+    28% 100%,
+    25% 80%,
+    22% 62%,
+    27% 38%,
+    14% 20%
+  );
+  background:
+    repeating-linear-gradient(169deg, transparent 0 15px, #eee8d282 16px 21px, #424a445e 22px 29px),
+    linear-gradient(90deg, #6e6c5e, #c8c0a5 58%, #6e766c);
+  animation: tornado-spin 0.72s linear infinite;
+}
+.disaster-effect[data-kind='tornado'] > span::after {
+  inset: 82% 10% -12% -24%;
+  background: radial-gradient(ellipse, #c8a572d9, transparent 69%);
+}
+@keyframes tornado-sweep {
+  from {
+    transform: translateX(-58%) rotate(-12deg);
+  }
+  to {
+    transform: translateX(91%) rotate(9deg);
+  }
+}
+@keyframes tornado-spin {
+  to {
+    background-position:
+      0 30px,
+      0 0;
+  }
+}
+
+.disaster-effect[data-kind='fire'] > span {
+  inset: 29% 21% 20%;
+  background: radial-gradient(ellipse at 50% 91%, #f9943a79, transparent 68%);
+}
+.disaster-effect[data-kind='fire'] > span::before {
+  inset: 8% 2% 5%;
+  background:
+    radial-gradient(ellipse at 44% 64%, #504840a1, transparent 38%),
+    radial-gradient(ellipse at 59% 39%, #54454bac, transparent 35%);
+  animation: fire-smoke 3.2s ease-out both;
+}
+.disaster-effect[data-kind='fire'] > span::after {
+  inset: 26% 26% 6%;
+  clip-path: polygon(
+    0 100%,
+    6% 79%,
+    14% 66%,
+    18% 44%,
+    25% 66%,
+    28% 75%,
+    37% 55%,
+    39% 29%,
+    48% 7%,
+    53% 37%,
+    60% 51%,
+    66% 70%,
+    74% 58%,
+    77% 37%,
+    83% 57%,
+    85% 72%,
+    92% 78%,
+    100% 100%
+  );
+  background: radial-gradient(
+    ellipse at 50% 108%,
+    #fff8ac 9%,
+    #ffbf5b 31%,
+    #f3763c 59%,
+    #a6382b 82%
+  );
+  animation: fire-flicker 0.38s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+@keyframes fire-smoke {
+  from {
+    transform: translateY(28%) scale(0.8);
+  }
+  to {
+    transform: translate(10%, -30%) scale(1.25);
+  }
+}
+@keyframes fire-flicker {
+  from {
+    transform: skewX(-5deg) scaleY(0.88);
+  }
+  to {
+    transform: skewX(5deg) scaleY(1.06);
+  }
+}
+
+.disaster-effect[data-kind='earthquake'] > span {
+  inset: 25% 7% 18%;
+  filter: drop-shadow(0 3px 4px #ad8057);
+}
+.disaster-effect[data-kind='earthquake'] > span::before {
+  inset: 0;
+  background: #422f29eb;
+  clip-path: polygon(
+    0 39%,
+    20% 46%,
+    34% 39%,
+    51% 59%,
+    66% 51%,
+    84% 71%,
+    100% 68%,
+    86% 76%,
+    67% 57%,
+    55% 65%,
+    60% 88%,
+    50% 67%,
+    48% 65%,
+    34% 44%,
+    21% 49%
+  );
+  transform-origin: left center;
+  animation: earthquake-crack 0.78s ease-out both;
+}
+.disaster-effect[data-kind='earthquake'] > span::after {
+  inset: 28% 2% 0;
+  background: radial-gradient(ellipse, #c0a07c69, transparent 67%);
+  animation: fire-smoke 2.8s ease-out both;
+}
+@keyframes earthquake-crack {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.disaster-effect[data-kind='flood'] > span {
+  inset: 40% -16% -16%;
+  background: linear-gradient(0deg, #146e93d6, #38a0b7ad 65%, #64cbd596);
+  border-top: 6px solid #d5faffce;
+  border-radius: 48% 32% 0 0 / 13% 14% 0 0;
+  animation: flood-rise 3.2s ease-in-out both;
+}
+.disaster-effect[data-kind='flood'] > span::before,
+.disaster-effect[data-kind='flood'] > span::after {
+  inset: 21% 2% 0;
+  border-top: 4px solid #d5faff80;
+  border-radius: 46% 32% 0 0 / 15% 23% 0 0;
+  transform: rotate(-4deg);
+}
+.disaster-effect[data-kind='flood'] > span::after {
+  inset: 49% 1% 0;
+  transform: rotate(4deg);
+}
+@keyframes flood-rise {
+  0% {
+    transform: translateY(95%) rotate(-8deg);
+  }
+  48% {
+    transform: translateY(-17%) rotate(4deg);
+  }
+  100% {
+    transform: translateY(57%) rotate(-4deg);
+  }
+}
+
+.disaster-effect[data-kind='ufo'] > span {
+  top: 27%;
+  left: 50%;
+  width: clamp(125px, 21vw, 240px);
+  height: 48%;
+  background: radial-gradient(ellipse at 50% 99%, #d2ffab9c, transparent 28%);
+  animation: ufo-flight 3.2s ease-in-out both;
+}
+.disaster-effect[data-kind='ufo'] > span::before {
+  inset: 8% 5% 0;
+  background: linear-gradient(#defbbccc, #9aff9f44 85%, transparent);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  animation: ufo-beam 3.2s ease both;
+}
+.disaster-effect[data-kind='ufo'] > span::after {
+  inset: -10px 0 auto;
+  height: clamp(31px, 6vw, 55px);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 0%, #c7ffff 13%, #68b7c3 27%, transparent 28%),
+    radial-gradient(circle at 23% 59%, #f4ffa2 3%, transparent 4%),
+    radial-gradient(circle at 77% 59%, #f4ffa2 3%, transparent 4%),
+    linear-gradient(#cfdfd8 10%, #687f8c 63%, #213d51 79%, #6ebc9d);
+  box-shadow: 0 4px 8px #112c4580;
+}
+@keyframes ufo-flight {
+  0% {
+    transform: translate(-135%, -32%) rotate(-12deg);
+  }
+  25%,
+  65% {
+    transform: translate(-50%, 0);
+  }
+  100% {
+    transform: translate(44%, -44%) rotate(11deg);
+  }
+}
+@keyframes ufo-beam {
+  0%,
+  20%,
+  79%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  65% {
+    opacity: 1;
+  }
+}
