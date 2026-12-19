@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('lov je skryty a nelze jej zadat ani automatikou', async ({ page }) => {
+test('automatika s lukem sama nezačne lovit', async ({ page }) => {
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
   await page.evaluate(() => {
@@ -15,6 +15,7 @@ test('lov je skryty a nelze jej zadat ani automatikou', async ({ page }) => {
   const result = await page.evaluate(() => {
     const s = (window as any).prduch,
       p = s.people[0];
+    p.inventory = [{ kind: 'bow', quantity: 1 }];
     s.setAction('hunt');
     const rejected = p.action;
     const animal = s.world.objects.find((o: any) => o.category === 'animals'),

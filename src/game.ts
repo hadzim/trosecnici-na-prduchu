@@ -836,9 +836,9 @@ export class IslandScene extends Phaser.Scene {
     this.notifyPeople();
     this.refreshCursorHint();
   }
-  private showBowShot(person: Settler, predator: WorldObject) {
+  private showBowShot(person: Settler, animal: WorldObject) {
     const from = toWorld(person.x, person.y),
-      to = toWorld(predator.x, predator.y),
+      to = toWorld(animal.x, animal.y),
       startY = from.y - 42,
       endY = to.y - 32;
     const arrow = this.add
@@ -849,10 +849,10 @@ export class IslandScene extends Phaser.Scene {
       targets: arrow,
       x: to.x,
       y: endY,
-      duration: 100 + Math.hypot(person.x - predator.x, person.y - predator.y) * 35,
+      duration: 100 + Math.hypot(person.x - animal.x, person.y - animal.y) * 35,
       onComplete: () => arrow.destroy(),
     });
-    if (predator.health === 0)
+    if (animal.health === 0)
       this.hooks.message(`${person.name} dokončil lov. Maso zůstalo na zemi.`);
   }
   private pointerDistance() {
@@ -1595,7 +1595,7 @@ export class IslandScene extends Phaser.Scene {
       const date = this.simulation.advanceSettlement(
           dt,
           this.motionPaused,
-          (person, predator) => this.showBowShot(person, predator),
+          (person, animal) => this.showBowShot(person, animal),
           (person) => {
             this.hooks.message(`Na ostrov dorazila nová posila · ${person.name}.`);
             this.hooks.population();

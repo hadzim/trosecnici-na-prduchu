@@ -49,6 +49,16 @@ export const dist = (a: Cell, b: Cell) => {
     a.y - Math.max(b.y, Math.min(a.y, b.y + size - 1)),
   );
 };
+export function isHuntTarget(
+  object: WorldObject | null | undefined,
+): object is WorldObject & { category: 'animals' | 'predators' } {
+  return (
+    !!object &&
+    (object.category === 'animals' || object.category === 'predators') &&
+    !object.ledBy &&
+    (object.health ?? 1) > 0
+  );
+}
 export const matches = (action: WorkAction, object: WorldObject) =>
   object.ledBy
     ? false

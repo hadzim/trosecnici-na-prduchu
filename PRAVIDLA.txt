@@ -122,7 +122,7 @@ zůstane obyčejná skála.
 
 Pracovník si pro kácení obstará sekeru, pro kámen a nerosty krumpáč
 a pro stavění kladivo. Nástroj je při práci vidět a má pracovní animaci.
-Akce „Zabít zvíře“ se nyní nenabízí.
+Lov lukem se zadává pravým kliknutím na konkrétní zvíře.
 
 
 5. OBJEDNÁVÁNÍ VÝROBY: [−] POČET [+]
@@ -492,10 +492,11 @@ březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje
 základní odstup 20 dní před další březostí, ovlivněný podmínkami
 populace. Platí také požadavky na zdraví, potravu, vodu a kapacitu.
 Šelma po ulovení a sežrání kořisti odpočívá; spánek je označen Zzz.
-Trosečník s lukem v ruce může pravým kliknutím dostat příkaz
-„Ulovit šelmu“. Přiblíží se na dostřel nejvýše 5 políček, zamíří
-a opakovaně střílí, dokud šelma žije. Výstřel ubere 30 zdraví
-a po ulovení zůstanou na místě 3 kusy masa.
+Trosečník s lukem v ruce může pravým kliknutím ulovit šelmu nebo
+jiné volně žijící zvíře. Přiblíží se na dostřel nejvýše 5 políček,
+zamíří a opakovaně střílí. Výstřel ubere 30 zdraví a po ulovení
+zůstanou na místě 3 kusy masa. Lov zadává hráč. V režimu Chytit
+zvíře slouží pravý klik na běžné zvíře k ochočení.
 
 Dokončený dům ukryje 2 lidi. Jednorázové vylepšení za 4 dřeva
 a 2 kameny zvýší kapacitu na 4 lidi. Vylepšení domu, skladiště

@@ -819,6 +819,7 @@ test('a bow hunter follows a moving predator into range and stops when the bow i
   const health = predator.health;
   assert.equal(settlement.hunt(person, predator), false);
   person.inventory = [{ kind: 'bow', quantity: 1 }];
+  herbivore.ledBy = people[1].id;
   assert.equal(settlement.hunt(person, herbivore), false);
   assert.equal(settlement.hunt(person, predator), true);
   sim.advanceSettlement(1, true);

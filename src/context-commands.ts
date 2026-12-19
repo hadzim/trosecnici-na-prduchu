@@ -2,6 +2,7 @@ import { canTame } from './animal-rules';
 import { bodySize } from './body-size';
 import { constructionWork } from './definitions';
 import { BUILDING_NAMES, Settlement, type Building } from './settlement';
+import { isHuntTarget } from './settlement-helpers';
 import type { WorkAction } from './settlers';
 import { isCarrier, walkable, type Cell, type DeathSite, type Settler } from './settlers';
 import { hasBow } from './tower-defense';
@@ -186,25 +187,21 @@ export class ContextCommands {
               },
             }
           : blocked('Sbírat bobule', 'Na keři právě nejsou zralé bobule.', 'gather');
-      if (object?.category === 'animals')
-        return blocked(
-          'Lov zvířat je vypnutý',
-          'Pro ochočení ovce, koně nebo oslíka zvol akci Chytit zvíře.',
-          'catch',
-        );
-      if (object?.category === 'predators')
+      if (isHuntTarget(object)) {
+        const label = object.category === 'predators' ? 'Ulovit šelmu' : 'Ulovit zvíře';
         return hasBow(person)
           ? {
               kind: 'hunt',
               object,
               hint: {
-                label: 'Ulovit šelmu',
+                label,
                 icon: 'hunt',
                 available: true,
                 detail: objectName(object),
               },
             }
-          : blocked('Ulovit šelmu', 'Trosečník musí mít v ruce luk.', 'hunt');
+          : blocked(label, 'Trosečník musí mít v ruce luk.', 'hunt');
+      }
       if (
         building &&
         constructionWork(building) &&
