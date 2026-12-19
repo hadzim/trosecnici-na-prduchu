@@ -5,6 +5,7 @@ import { ITEM_IDS } from './item-types';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
 import { APPEARANCES, type DeathSite, type Settler } from './settlers';
+import { MAX_PRACTICE, SKILLS } from './skills';
 import type { WildlifeSnapshot } from './wildlife';
 import { MAP_SIZE, SPECIES, type WorldObject } from './world';
 
@@ -72,6 +73,15 @@ const person = (value: unknown) =>
   cell(value.spawn) &&
   list(value.path, cell) &&
   inventory(value.inventory) &&
+  optional(
+    value.skills,
+    (skills) =>
+      record(skills) &&
+      Object.entries(skills).every(
+        ([skill, seconds]) =>
+          member(skill, SKILLS) && number(seconds) && seconds >= 0 && seconds <= MAX_PRACTICE,
+      ),
+  ) &&
   optional(value.equipment, inventory);
 const object = (value: unknown) =>
   record(value) &&

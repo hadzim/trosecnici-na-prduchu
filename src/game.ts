@@ -48,6 +48,7 @@ import {
   type Settler,
 } from './settlers';
 import { ShallowWaterEffect } from './shallow-water';
+import { practicedDays, SKILLS } from './skills';
 import { GameSimulation } from './simulation';
 import { drawStableShelter } from './stable-art';
 import { inTowerZone, TOWER_RADIUS, towerPerimeter, towerZones } from './tower-defense';
@@ -1172,6 +1173,7 @@ export class IslandScene extends Phaser.Scene {
   private notifyPeople() {
     const signature = JSON.stringify([
       this.selectedPerson?.id,
+      this.selectedPerson && SKILLS.map((skill) => practicedDays(this.selectedPerson!, skill)),
       this.people.map((p) => [
         p.id,
         Math.round(p.x),

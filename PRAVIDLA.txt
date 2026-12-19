@@ -435,6 +435,13 @@ Týden má 7 dní, měsíc 28 dní. Datum se ukazuje například jako
 „2. měsíc, 2. týden, 3. den“. Delší odhady používají týdny a měsíce,
 například „3 měsíce“ nebo „víc než 2 týdny“.
 
+V detailu postavy jsou pod položkou „Dovednosti“ úroveň a praxe
+v kácení, těžbě kamene a nerostů, stavění, úpravě terénu, sběru,
+ochočování, lukostřelbě a nošení. Počítá se jen doba strávená
+prací, u nošení chůze s nákladem do cíle. Za každých 336 dní
+praxe v jedné dovednosti stoupne její rychlost o 20 % původní
+rychlosti, nejvýše na dvojnásobek. Praxe a příchody se ukládají.
+
 Zvířata mají samce, samice a mláďata. Při páření se objeví srdíčka;
 březost trvá 12 dní, dospívání mláděte 24 dní. Po porodu následuje
 základní odstup 20 dní před další březostí, ovlivněný podmínkami

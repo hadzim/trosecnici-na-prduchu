@@ -1,6 +1,7 @@
 import { GameCalendar } from './game-time';
 import type { BowShot, Settlement } from './settlement';
-import { advanceSettler, type Settler } from './settlers';
+import { advanceSettler, inventoryCount, type Settler } from './settlers';
+import { practiceSkill, skillSpeed } from './skills';
 import type { WildlifeSimulation } from './wildlife';
 import type { World } from './world';
 
@@ -23,7 +24,16 @@ export class GameSimulation {
   }
 
   advancePerson(person: Settler, dt: number) {
-    advanceSettler(person, dt, this.world);
+    const job = this.settlement.jobs.get(person.id);
+    const hauling =
+      (job?.kind === 'supply' || job?.kind === 'deposit') && inventoryCount(person) > 0;
+    const traveled = advanceSettler(
+      person,
+      dt,
+      this.world,
+      hauling ? skillSpeed(person, 'carry') : 1,
+    );
+    if (hauling) practiceSkill(person, 'carry', traveled);
   }
 
   advanceWildlife(dt: number) {

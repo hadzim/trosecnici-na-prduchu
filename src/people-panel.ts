@@ -1,5 +1,6 @@
 import { EQUIPMENT_KINDS } from './equipment';
 import type { IslandScene } from './game';
+import { DAYS_PER_YEAR } from './game-time';
 import { actionIcon, itemIcon } from './icons';
 import type { View } from './panel-state';
 import { ACTIONS, ITEMS } from './settlement';
@@ -12,6 +13,14 @@ import {
   type WorkAction,
 } from './settlers';
 import { inTowerZone, towerZones } from './tower-defense';
+import {
+  MAX_SKILL_LEVEL,
+  practicedDays,
+  skillBonus,
+  skillLevel,
+  SKILL_NAMES,
+  SKILLS,
+} from './skills';
 import { isProtected } from './wildlife';
 import { type World } from './world';
 
@@ -136,6 +145,17 @@ export function createPeoplePanel(context: {
             '',
           )}</div><p id="person-cargo" class="section-hint"></p><div id="person-equipment"></div><button id="leave-house" class="person-stop" hidden>Vyjít z domu</button>`,
       );
+      detail.insertAdjacentHTML(
+        'beforeend',
+        `<details id="person-skills"><summary>Dovednosti</summary><p class="section-hint">Za každý herní rok odpracovaný v dané činnosti vzroste její rychlost o 20 %.</p><dl>${SKILLS.filter(
+          (skill) => !isCarrier(person) || skill === 'carry',
+        )
+          .map(
+            (skill) =>
+              `<div data-skill="${skill}"><dt>${actionIcon(skill)}${SKILL_NAMES[skill]}</dt><dd><strong></strong><progress max="${DAYS_PER_YEAR}" aria-label="Praxe · ${SKILL_NAMES[skill]}"></progress><small></small></dd></div>`,
+          )
+          .join('')}</dl></details>`,
+      );
     }
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]'))
       button.setAttribute(
@@ -217,6 +237,23 @@ export function createPeoplePanel(context: {
               : 'Sám · pozor na šelmy!';
     $('#person-location').textContent =
       `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
+    for (const skill of SKILLS) {
+      const row = detail.querySelector(`[data-skill="${skill}"]`);
+      if (!row) continue;
+      const level = skillLevel(person, skill);
+      const practiced = practicedDays(person, skill);
+      const inLevel = level === MAX_SKILL_LEVEL ? DAYS_PER_YEAR : practiced % DAYS_PER_YEAR;
+      const summary = `Úroveň ${level} · +${skillBonus(person, skill)} %`;
+      const training =
+        level === MAX_SKILL_LEVEL ? 'Nejvyšší úroveň' : `${inLevel} / ${DAYS_PER_YEAR} dní`;
+      const label = row.querySelector('strong')!;
+      const count = row.querySelector('small')!;
+      if (label.textContent !== summary) label.textContent = summary;
+      if (count.textContent !== training) {
+        count.textContent = training;
+        row.querySelector('progress')!.value = inLevel;
+      }
+    }
     $<HTMLButtonElement>('#give-move').disabled = person.health <= 0;
     $<HTMLButtonElement>('#stop-person').disabled = !person.path.length || person.health <= 0;
   }

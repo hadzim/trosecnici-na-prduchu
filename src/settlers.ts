@@ -1,6 +1,7 @@
 import { bodySize, fitsUnderTree } from './body-size';
 import { equipped, startingEquipment } from './equipment';
 import { PathQueue } from './path-queue';
+import type { SkillPractice } from './skills';
 import type { World } from './world';
 
 export interface Cell {
@@ -59,6 +60,7 @@ export interface Settler extends Cell {
   spawn: Cell;
   inventory: InventoryItem[];
   equipment?: InventoryItem[];
+  skills?: SkillPractice;
   tower?: string;
   towerExit?: Cell;
   action?: WorkAction;
@@ -285,16 +287,22 @@ export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position:
   if (terrain === 'sand') return 0.8;
   return terrain === 'shallows' || terrain === 'pond' || terrain === 'sea' ? 0.5 : 1;
 }
-export function advanceSettler(person: Settler, delta: number, world?: Pick<World, 'tileAt'>) {
-  if (person.waitingForAnimal) return;
+export function advanceSettler(
+  person: Settler,
+  delta: number,
+  world?: Pick<World, 'tileAt'>,
+  speedMultiplier = 1,
+) {
+  if (person.waitingForAnimal) return 0;
   if (person.health <= 0) {
     person.path = [];
-    return;
+    return 0;
   }
   let remaining = delta;
   while (person.path.length && remaining > 0) {
     const speed =
         1.65 *
+        speedMultiplier *
         terrainSpeed(world, person) *
         (!isCarrier(person) && equipped(person, 'armor') ? 0.5 : 1),
       distance = remaining * speed;
@@ -313,6 +321,7 @@ export function advanceSettler(person: Settler, delta: number, world?: Pick<Worl
       remaining = 0;
     }
   }
+  return delta - remaining;
 }
 
 /** Preserve possessions at the exact death location before returning to the landing site. */

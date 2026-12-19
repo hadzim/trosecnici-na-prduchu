@@ -32,6 +32,7 @@ import {
   walkable,
 } from './settlers';
 import { StableSystem, type StableSystemHost } from './stable-system';
+import { isSkill, workProgress, workTime } from './skills';
 import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
 import { WorkerSystem, type WorkerSystemHost } from './worker-system';
 import { objectName, type World, type WorldObject } from './world';
@@ -733,7 +734,7 @@ export class Settlement {
     person.path = [];
     person.workStatus = 'Míří lukem';
     job.working = true;
-    job.progress -= dt;
+    job.progress -= workTime(person, 'hunt', job.progress, dt);
     if (job.progress > 0) return;
 
     job.progress = BOW_SHOT_SECONDS;
@@ -838,7 +839,7 @@ export class Settlement {
       return;
     }
     job.working = true;
-    job.progress += dt / days(1);
+    job.progress = workProgress(person, 'terrain', job.progress, days(1), dt);
     person.workStatus = `${change.terrain === 'grass' ? 'Zasypává vodu' : 'Hloubí vodu'} · ${Math.min(100, Math.round(job.progress * 100))} %`;
     if (job.progress >= 1) {
       this.applyTerrainChange(change);
@@ -1142,7 +1143,7 @@ export class Settlement {
           person.workStatus = 'Čeká na stavební materiál';
           continue;
         }
-        work.progress = Math.min(1, work.progress + dt / days(3));
+        work.progress = workProgress(person, 'build', work.progress, days(3), dt);
         job.working = true;
         person.workStatus = `${building!.upgrade ? 'Vylepšuje' : 'Staví'} · ${Math.round(work.progress * 100)} %`;
         if (work.progress >= 1) {
@@ -1177,11 +1178,13 @@ export class Settlement {
           continue;
         }
         job.working = true;
-        job.progress +=
-          dt /
-          (object!.category === 'minerals'
+        const duration =
+          object!.category === 'minerals'
             ? MINERAL_MINING_SECONDS
-            : days(action === 'gather' ? 0.25 : 1));
+            : days(action === 'gather' ? 0.25 : 1);
+        job.progress = isSkill(action)
+          ? workProgress(person, action, job.progress, duration, dt)
+          : job.progress + dt / duration;
         person.workStatus = `${ACTIONS[action]} · ${Math.min(100, Math.round(job.progress * 100))} %`;
         if (job.progress >= 1) {
           if (action === 'gather') {

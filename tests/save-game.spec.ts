@@ -11,6 +11,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     const person = scene.people[0];
     person.lives = 2;
     person.inventory = [{ kind: 'wood', quantity: 1 }];
+    person.skills = { chop: 600, build: 100 };
     scene.calendar.elapsed = 240;
     const tile = scene.world.tiles.find((tile: { x: number; y: number }) =>
       scene.settlement.canPlace(tile.x, tile.y, 'house'),
@@ -82,6 +83,7 @@ test('a saved island resumes from the browser and from an exported file', async 
         options: saved.options,
         elapsed: Math.floor(saved.elapsed),
         lives: scene.people.find((p: { id: string }) => p.id === person).lives,
+        skills: scene.people.find((p: { id: string }) => p.id === person).skills,
         wood: scene.settlement.buildings.find((b: { id: string }) => b.id === house).materials.wood,
         upgrade: saved.settlement.buildings.find((b: { id: string }) => b.id === warehouse).upgrade,
         storage: saved.settlement.storages.find((s: { id: string }) => s.id === warehouse).capacity,
@@ -101,6 +103,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     options: { lives: 3, predators: false },
     elapsed: 240,
     lives: 2,
+    skills: { chop: 600, build: 100 },
     wood: 1,
     upgrade: { materials: { wood: 6, stone: 4 }, progress: 0.5 },
     storage: 100,

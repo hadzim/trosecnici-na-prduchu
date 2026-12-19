@@ -7,7 +7,8 @@ import { advanceSettler, createSettlers, terrainSpeed, type DeathSite } from '..
 import { Settlement } from '../../src/settlement';
 import type { Building } from '../../src/definitions';
 import { GameSimulation } from '../../src/simulation';
-import { GameCalendar, days } from '../../src/game-time';
+import { GameCalendar, SECONDS_PER_YEAR, days } from '../../src/game-time';
+import { skillBonus } from '../../src/skills';
 import { WildlifeSimulation } from '../../src/wildlife';
 
 function fixture() {
@@ -74,6 +75,41 @@ function flatWorld(): World {
       x >= 0 && x < width && y >= 0 && y < width ? tiles[y * width + x] : undefined,
   };
 }
+
+test('work experience advances only the practiced skill and speeds up the next task', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1', '5,4']);
+  const [person] = createSettlers(world, blocked);
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  Object.assign(person, {
+    x: 4,
+    y: 4,
+    action: 'chop',
+    inventory: [{ kind: 'axe', quantity: 1 }],
+    skills: { chop: SECONDS_PER_YEAR - days(1) },
+  });
+  const tree = { id: 'pine', kind: 'pine', category: 'trees', x: 5, y: 4, variant: 0 } as const;
+  world.objects.push({ ...tree });
+  settlement.update(days(1), false);
+  assert.equal(person.skills?.chop, SECONDS_PER_YEAR);
+  assert.equal(skillBonus(person, 'chop'), 20);
+  assert.equal(drops[0].items[0].quantity, 5);
+
+  const secondTree = { ...tree, id: 'second-pine' };
+  world.objects.push(secondTree);
+  blocked.add('5,4');
+  settlement.setAction(person, 'chop');
+  assert.equal(settlement.target(person, secondTree), true);
+  settlement.update(days(1) / 1.2, false);
+  assert.equal(world.objects.includes(secondTree), false);
+  assert.equal(person.skills?.chop, SECONDS_PER_YEAR + days(1) / 1.2);
+  assert.equal(skillBonus(person, 'build'), 0);
+
+  settlement.setAction(person, 'move');
+  settlement.update(days(20), false);
+  assert.equal(person.skills?.chop, SECONDS_PER_YEAR + days(1) / 1.2);
+});
 
 test('idle automatic settlers rest in a house and leave it when supplies are needed', () => {
   const world = flatWorld();

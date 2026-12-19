@@ -1,7 +1,9 @@
 export const SECONDS_PER_DAY = 15;
 export const DAYS_PER_WEEK = 7;
 export const DAYS_PER_MONTH = 28;
+export const DAYS_PER_YEAR = 12 * DAYS_PER_MONTH;
 export const days = (value: number) => value * SECONDS_PER_DAY;
+export const SECONDS_PER_YEAR = days(DAYS_PER_YEAR);
 export const HOUSE_RECOVERY_SECONDS = days(4);
 export const GESTATION = days(12);
 export const JUVENILE = days(24);
@@ -32,7 +34,9 @@ export function formatDuration(seconds: number) {
 }
 export function formatDate(seconds: number) {
   const total = Math.floor(Math.max(0, Number.isFinite(seconds) ? seconds : 0) / SECONDS_PER_DAY);
-  return `${Math.floor(total / DAYS_PER_MONTH) + 1}. měsíc, ${Math.floor((total % DAYS_PER_MONTH) / DAYS_PER_WEEK) + 1}. týden, ${(total % DAYS_PER_WEEK) + 1}. den`;
+  const year = Math.floor(total / DAYS_PER_YEAR) + 1;
+  const date = `${Math.floor((total % DAYS_PER_YEAR) / DAYS_PER_MONTH) + 1}. měsíc, ${Math.floor((total % DAYS_PER_MONTH) / DAYS_PER_WEEK) + 1}. týden, ${(total % DAYS_PER_WEEK) + 1}. den`;
+  return year > 1 ? `${year}. rok, ${date}` : date;
 }
 export class GameCalendar {
   elapsed = 0;
