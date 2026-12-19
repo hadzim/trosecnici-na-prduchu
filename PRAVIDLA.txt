@@ -184,6 +184,8 @@ Slévárna:
   Vstupy: železo, uhlí, zlato.
   Ocel: 1 železo + 1 uhlí; výroba 1 den.
   Zlatá cihla: 1 zlato + 1 uhlí; výroba 1 den.
+  Hotové zlaté cihly postavy ukládají do skladiště i bez nastaveného
+  cíle zásob. Při nakládání hotové lodi je mohou donést přímo na palubu.
 
 Uhlíř:
   Vstup: dřevo. Zásobu doplňují trosečníci.

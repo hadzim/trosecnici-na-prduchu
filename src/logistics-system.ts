@@ -91,7 +91,10 @@ export class LogisticsSystem {
       )
         return true;
     }
-    return this.depositFood(person) || this.deliverStockCargo(person, this.host.reserveDemand);
+    return (
+      this.depositFood(person) ||
+      this.deliverStockCargo(person, { goldBrick: 1, ...this.host.reserveDemand })
+    );
   }
   private depositFood(person: Settler) {
     for (const pantry of this.stores(person, true))
@@ -238,13 +241,21 @@ export class LogisticsSystem {
     const claimed = new Set(
       [...this.host.jobs.values()].filter((job) => job.kind === 'loot').map((job) => job.target),
     );
+    const destinations = new Map<string, boolean>();
+    const canStoreOutput = (kind: string) => {
+      if (!destinations.has(kind)) destinations.set(kind, this.canStoreReserve(kind, person));
+      return destinations.get(kind);
+    };
     return this.fetchGround(person, undefined, undefined, (drop, index) => {
       const source = sources.get(drop.ownerId);
       return (
         !!source &&
         !claimed.has(String(index)) &&
         drop.items.some(
-          (i) => i.quantity > 0 && (source === 'market' || RECIPES[i.kind]?.building === source),
+          (i) =>
+            i.quantity > 0 &&
+            (source === 'market' || RECIPES[i.kind]?.building === source) &&
+            canStoreOutput(i.kind),
         )
       );
     });

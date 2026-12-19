@@ -762,6 +762,48 @@ test('cancelling waiting orders never refunds unconsumed ingredients', () => {
   assert.equal(f.settlement.cancelProduction('foundry', 'steel'), false);
 });
 
+test('finished gold bricks reach an ordinary warehouse without a reserve target', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  const foundry = settlement.place('foundry', 5, 5)!;
+  const warehouse = settlement.place('warehouse', 9, 5)!;
+  foundry.progress = warehouse.progress = 1;
+  Object.assign(person, { x: 6, y: 8, path: [], inventory: [], action: 'auto' });
+
+  const wreck = settlement.storages[0];
+  wreck.items = { stone: wreck.capacity };
+  const store = {
+    id: warehouse.id,
+    x: warehouse.x,
+    y: warehouse.y,
+    capacity: 100,
+    items: { stone: 100 },
+  };
+  settlement.storages.push(store);
+  settlement.update(0, false);
+  const inputs = settlement.storages.find((s) => s.id === foundry.id)!;
+  inputs.items = { gold: 1, coal: 1 };
+  assert.equal(settlement.queueProduction(foundry.id, 'goldBrick'), true);
+  settlement.update(days(1), false);
+  assert.deepEqual(drops[0].items, [{ kind: 'goldBrick', quantity: 1 }]);
+  assert.equal(settlement.warehouseStock.goldBrick, undefined);
+  assert.equal(settlement.jobs.has(person.id), false);
+
+  store.items.stone--;
+  for (let tick = 0; tick < 120 && !settlement.warehouseStock.goldBrick; tick++) {
+    settlement.update(0.25, false);
+    advanceSettler(person, 0.25, world);
+  }
+  const persistedStore = settlement.snapshot().storages.find((s) => s.id === warehouse.id)!;
+  assert.equal(persistedStore.items.goldBrick, 1);
+  assert.equal(settlement.warehouseStock.goldBrick, 1);
+  assert.equal(wreck.items.goldBrick, undefined);
+  assert.deepEqual(drops[0].items, []);
+});
+
 test('cancelling prepaid orders refunds overflow physically without loss', () => {
   const f = factory();
   f.store.items = { iron: 1, coal: 1 };
