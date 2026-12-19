@@ -939,15 +939,24 @@ export class Settlement {
             person.health + (dt * maximum) / HOUSE_RECOVERY_SECONDS,
           );
         }
-        person.workStatus = person.health < maximum ? 'Zotavuje se v domě' : 'Schovaný v domě';
-        continue;
+        if (person.action === 'auto' && this.clock >= (this.nextScan.get(person.id) ?? 0))
+          this.scanForWork(person);
+        if (person.sheltered) {
+          person.workStatus = person.health < maximum ? 'Zotavuje se v domě' : 'Schovaný v domě';
+          continue;
+        }
+      } else if (
+        person.action === 'auto' &&
+        this.jobs.get(person.id)?.kind === 'shelter' &&
+        this.clock >= (this.nextScan.get(person.id) ?? 0)
+      ) {
+        this.scanForWork(person);
       }
       let job = this.jobs.get(person.id);
       if (job) job.working = false;
       if (!job) {
         if (person.path.length || this.clock < (this.nextScan.get(person.id) ?? 0)) continue;
-        this.nextScan.set(person.id, this.clock + 1);
-        this.choose(person);
+        this.scanForWork(person);
         job = this.jobs.get(person.id);
         if (!job) {
           person.workStatus ??=
@@ -1018,7 +1027,9 @@ export class Settlement {
                   ? 'Jde vyzvednout předměty'
                   : job.kind === 'withdraw'
                     ? 'Jde pro materiál do skladu'
-                    : 'Jde k úkolu';
+                    : job.kind === 'shelter' && person.action === 'auto'
+                      ? 'Jde si odpočinout do domu'
+                      : 'Jde k úkolu';
         continue;
       }
       if (dist(person, target) > 1.15) {
@@ -1107,9 +1118,11 @@ export class Settlement {
             person.path = [];
             person.action = 'move';
           } else {
-            this.putDown(person, () => true);
+            if (person.action !== 'auto') {
+              this.putDown(person, () => true);
+              person.action = 'move';
+            }
             person.sheltered = building!.id;
-            person.action = 'move';
           }
         }
         this.jobs.delete(person.id);
@@ -1215,11 +1228,22 @@ export class Settlement {
       }
     }
   }
+  private scanForWork(person: Settler) {
+    this.nextScan.set(person.id, this.clock + 1);
+    this.choose(person);
+  }
   private choose(person: Settler): void {
     if (person.action === 'terrain' && !this.terrainTargets.has(person.id)) {
       person.workStatus ??= 'Vyber políčko k úpravě';
       return;
     }
-    return this.workerSystem.choose(person);
+    this.workerSystem.choose(person);
+    if (person.action !== 'auto' || person.sheltered || this.jobs.has(person.id)) return;
+    const houses = this.buildings
+      .filter((building) => building.kind === 'house' && building.progress >= 1)
+      .sort((a, b) => dist(person, a) - dist(person, b));
+    for (const house of houses)
+      if (!this.entryBlockReason(person, house) && this.assign(person, 'shelter', house.id, house))
+        return;
   }
 }

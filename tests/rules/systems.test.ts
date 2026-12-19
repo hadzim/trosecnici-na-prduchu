@@ -58,6 +58,80 @@ test('completed houses heal living residents proportionally and only while they 
   assert.equal(armored.health, 300);
 });
 
+function flatWorld(): World {
+  const width = 16;
+  const tiles = Array.from({ length: width * width }, (_, index) => ({
+    x: index % width,
+    y: Math.floor(index / width),
+    terrain: 'grass' as const,
+    variant: 0,
+  }));
+  return {
+    seed: 1,
+    tiles,
+    objects: [{ id: 'wreck', kind: 'wreck', category: 'landmarks', x: 1, y: 1, variant: 0 }],
+    tileAt: (x, y) =>
+      x >= 0 && x < width && y >= 0 && y < width ? tiles[y * width + x] : undefined,
+  };
+}
+
+test('idle automatic settlers rest in a house and leave it when supplies are needed', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked).slice(0, 3);
+  const [worker, neighbor, waiting] = people;
+  for (const person of people) Object.assign(person, { x: 4, y: 5, inventory: [], action: 'auto' });
+  const settlement = new Settlement(world, people, blocked, []);
+  Object.assign(settlement.storages[0], { capacity: 100, items: { wood: 20, stone: 20 } });
+  const house = settlement.place('house', 5, 5)!;
+  house.progress = 1;
+  worker.health = 50;
+
+  settlement.update(0, false);
+  assert.equal(worker.sheltered, house.id);
+  assert.equal(neighbor.sheltered, house.id);
+  assert.equal(waiting.sheltered, undefined);
+  assert.equal(worker.action, 'auto');
+  settlement.update(days(1), false);
+  assert.equal(worker.health, 75);
+  assert.equal(worker.sheltered, house.id);
+  assert.equal(settlement.jobs.has(worker.id), false);
+
+  const site = settlement.place('house', 9, 5)!;
+  site.materials.wood = 2;
+  settlement.update(1, false);
+  assert.equal(worker.sheltered, undefined);
+  assert.equal(worker.action, 'auto');
+  assert.equal(settlement.jobs.get(worker.id)?.goal, site.id);
+  assert.equal(neighbor.sheltered, house.id);
+  assert.equal(waiting.sheltered, house.id);
+});
+
+test('automatic settlers reserve house places and can take work on their way to rest', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked).slice(0, 3);
+  for (const person of people) Object.assign(person, { x: 2, y: 5, inventory: [], action: 'auto' });
+  const settlement = new Settlement(world, people, blocked, []);
+  Object.assign(settlement.storages[0], { capacity: 100, items: { wood: 20, stone: 20 } });
+  const nearest = settlement.place('house', 5, 5)!;
+  const further = settlement.place('house', 9, 5)!;
+  nearest.progress = further.progress = 1;
+
+  settlement.update(0, false);
+  assert.deepEqual(
+    people.map((p) => settlement.jobs.get(p.id)?.target),
+    [nearest.id, nearest.id, further.id],
+  );
+  assert.ok(people.every((person) => person.path.length > 0 && !person.sheltered));
+  const site = settlement.place('house', 9, 8)!;
+  site.materials.wood = 2;
+  settlement.update(1, false);
+  assert.equal(settlement.jobs.get(people[0].id)?.goal, site.id);
+  assert.equal(settlement.jobs.get(people[1].id)?.target, nearest.id);
+  assert.equal(people[0].action, 'auto');
+});
+
 test('upgrading a house needs deliveries and hammer work before it doubles occupancy', () => {
   const { world, people, blocked, settlement, drops } = fixture();
   const tile = world.tiles.find((t) => {
@@ -251,20 +325,7 @@ test('waiting orders consume nothing, start after supply and leave product at en
 
 for (const action of ['auto', 'carry'] as const) {
   test(`${action} collects a finished tool as soon as the warehouse has space`, () => {
-    const width = 16;
-    const tiles = Array.from({ length: width * width }, (_, index) => ({
-      x: index % width,
-      y: Math.floor(index / width),
-      terrain: 'grass' as const,
-      variant: 0,
-    }));
-    const world: World = {
-      seed: 1,
-      tiles,
-      objects: [{ id: 'wreck', kind: 'wreck', category: 'landmarks', x: 1, y: 1, variant: 0 }],
-      tileAt: (x, y) =>
-        x >= 0 && x < width && y >= 0 && y < width ? tiles[y * width + x] : undefined,
-    };
+    const world = flatWorld();
     const [person] = createSettlers(world, new Set(['1,1']));
     Object.assign(person, { x: 6, y: 8, inventory: [], action });
     const drops: DeathSite[] = [];
