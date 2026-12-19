@@ -608,6 +608,12 @@ $('#toggle-motion').addEventListener('click', () => {
   scene.setPaused(!scene.paused);
   updatePauseButton();
 });
+const speedButton = $<HTMLButtonElement>('#game-speed');
+speedButton.addEventListener('click', () => {
+  const speed = scene.cycleSpeed();
+  speedButton.textContent = `${speed}×`;
+  speedButton.setAttribute('aria-label', `Přepnout rychlost hry. Aktuálně ${speed}×.`);
+});
 function randomIslandSeed(previous: number) {
   let next: number;
   do {

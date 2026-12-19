@@ -207,6 +207,7 @@ export class IslandScene extends Phaser.Scene {
   private pinchZoom = 1;
   private motionPaused = false;
   private gamePaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private gameSpeed = 1;
   private simulationTime = 0;
   calendar = new GameCalendar();
   private simulation!: GameSimulation;
@@ -1210,6 +1211,11 @@ export class IslandScene extends Phaser.Scene {
     if (paused) this.tweens?.pauseAll();
     else this.tweens?.resumeAll();
   }
+  cycleSpeed() {
+    this.gameSpeed = (this.gameSpeed % 5) + 1;
+    this.tweens.timeScale = this.gameSpeed;
+    return this.gameSpeed;
+  }
 
   selectPerson(id: string | null, focus = false) {
     this.inspectedTower = null;
@@ -1669,7 +1675,8 @@ export class IslandScene extends Phaser.Scene {
       this.fpsWindowStart = _time;
       this.fpsFrames = 0;
     }
-    const dt = Math.min(delta, 50) / 1000;
+    const frameSeconds = Math.min(delta, 50) / 1000;
+    const dt = frameSeconds * this.gameSpeed;
     if (!this.gamePaused) {
       this.respawnDeadPeople();
       const date = this.simulation.advanceSettlement(
@@ -1835,8 +1842,8 @@ export class IslandScene extends Phaser.Scene {
         Number(this.cursors.down.isDown || this.wasd.S.isDown) -
         Number(this.cursors.up.isDown || this.wasd.W.isDown);
       if (horizontal || vertical) {
-        camera.scrollX += (horizontal * 520 * dt) / camera.zoom;
-        camera.scrollY += (vertical * 520 * dt) / camera.zoom;
+        camera.scrollX += (horizontal * 520 * frameSeconds) / camera.zoom;
+        camera.scrollY += (vertical * 520 * frameSeconds) / camera.zoom;
         this.clampCamera();
         this.hooks.hover(null);
       }

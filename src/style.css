@@ -1254,6 +1254,10 @@ button:hover {
   background: #d8eaaa;
   color: #183d39;
 }
+#game-speed {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 #zoom-label {
   font-size: 10px;
   color: #c3d6c6;

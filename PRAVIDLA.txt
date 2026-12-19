@@ -434,6 +434,9 @@ Tažení mapy zůstává na pravém tlačítku; na mobilu se mapa posouvá
 tažením dvěma prsty.
 Pauza zastaví herní čas, pohyb postav a zvířat, práci, výrobu
 i pohyb moře. Mapu a nabídky lze používat i během pauzy.
+Tlačítko vedle pauzy přepíná rychlost hry od 1× do 5× a zpět na 1×.
+Na 5× trvá herní den 3 sekundy. Rychlost platí pro kalendář, pohyb,
+práci i události na ostrově. Při pauze lze nastavit rychlost pro pokračování.
 
 Levý panel zobrazuje právě vybranou věc, nikoli všechny objekty
 najednou. Kliknutí na dlaždici neotevírá modální okno.

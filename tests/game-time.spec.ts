@@ -70,6 +70,72 @@ test('horní lišta zobrazuje postupující herní datum a nová mapa začne prv
   await expect(page.locator('#game-date')).toHaveText('1. měsíc, 1. týden, 1. den');
 });
 
+test('rychlost u pauzy zrychluje kalendář, pohyb i výrobu až pětkrát', async ({ page }) => {
+  const speed = page.locator('#game-speed');
+  await expect(speed).toHaveText('1×');
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.setMotion(false);
+    const tile = scene.world.tiles.find(
+      (tile: { x: number; y: number; terrain: string }) =>
+        tile.terrain === 'grass' && scene.world.tileAt(tile.x + 1, tile.y)?.terrain === 'grass',
+    );
+    Object.assign(scene.people[0], {
+      x: tile.x,
+      y: tile.y,
+      path: [{ x: tile.x + 1, y: tile.y }],
+      inventory: [],
+      action: 'move',
+    });
+    scene.settlement.buildings.push({
+      id: 'speed-test-workshop',
+      kind: 'toolshop',
+      x: 10,
+      y: 10,
+      progress: 1,
+      materials: {},
+      production: [{ item: 'axe', remaining: 15 }],
+    });
+  });
+  const advance = () =>
+    page.evaluate(() => {
+      const scene = (window as any).prduch;
+      const person = scene.people[0];
+      const [order] = scene.settlement.buildings.at(-1).production;
+      const before = [scene.calendar.elapsed, person.x, order.remaining, scene.wildlife.time];
+      scene.update(performance.now(), 50);
+      return [
+        scene.calendar.elapsed - before[0],
+        person.x - before[1],
+        before[2] - order.remaining,
+        scene.wildlife.time - before[3],
+      ];
+    });
+  const normal = await advance();
+  expect(normal[0]).toBeCloseTo(0.05, 8);
+  expect(normal[1]).toBeGreaterThan(0);
+  expect(normal[2]).toBeCloseTo(0.05, 8);
+  expect(normal[3]).toBeCloseTo(0.05, 8);
+  for (const multiplier of [2, 3, 4, 5]) {
+    await speed.click();
+    await expect(speed).toHaveText(`${multiplier}×`);
+  }
+  const fast = await advance();
+  for (const [i, elapsed] of normal.entries()) expect(fast[i]).toBeCloseTo(elapsed * 5, 8);
+
+  const pause = page.getByRole('button', { name: 'Pozastavit hru' });
+  await pause.click();
+  await expect(page.getByRole('button', { name: 'Pokračovat ve hře' })).toBeVisible();
+  expect(await advance()).toEqual([0, 0, 0, 0]);
+  await speed.click();
+  await expect(speed).toHaveText('1×');
+  expect(await advance()).toEqual([0, 0, 0, 0]);
+  await page.getByRole('button', { name: 'Pokračovat ve hře' }).click();
+  expect((await advance())[0]).toBeCloseTo(0.05, 8);
+  await page.setViewportSize({ width: 390, height: 667 });
+  await expect(speed).toBeInViewport();
+});
+
 test('rození a dospívání používají nové dny a výroba nezobrazuje sekundy', async ({ page }) => {
   const r = await page.evaluate(async () => {
     const time = await import('/src/game-time.ts' as string),
