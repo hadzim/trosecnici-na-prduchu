@@ -23,7 +23,15 @@ test('school panel sends a settler to study, upgrades to academy and releases a 
   });
   const panel = page.locator('#school-detail');
   await expect(panel).toContainText('0 / 2 žáků');
+  await expect(panel.getByRole('button', { name: 'Jáchym' })).toHaveCSS(
+    'background-color',
+    'rgb(37, 72, 74)',
+  );
   await panel.getByRole('button', { name: 'Jáchym' }).click();
+  await expect(panel.getByRole('button', { name: 'Kácení dřeva' })).toHaveCSS(
+    'background-color',
+    'rgb(37, 72, 74)',
+  );
   await panel.getByRole('button', { name: 'Kácení dřeva' }).click();
   await expect(panel).toContainText('1 / 2 žáků');
   await expect(panel.locator('.school-student')).toContainText('Kácení dřeva');

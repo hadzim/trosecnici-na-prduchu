@@ -821,7 +821,16 @@ button:hover {
 .school-choices button,
 .school-student button {
   padding: 4px 5px;
+  border: 1px solid #72938d;
+  border-radius: 5px;
+  background: #25484a;
+  color: #f0f3db;
   font-size: 11px;
+}
+.school-choices button:disabled {
+  border-color: #496664;
+  background: #1c3739;
+  color: #b7c8bc;
 }
 .school-roster button[aria-pressed='true'] {
   background: #d8eaaa;
