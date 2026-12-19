@@ -184,24 +184,29 @@ export class LogisticsSystem {
     if (
       !this.free(person) ||
       person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind)) ||
-      !this.stores(person).some((s) => count(s.items) < s.capacity)
+      !this.host.storages.some((s) => !s.factory && count(s.items) < s.capacity)
     )
       return false;
-    const factories = new Map(
+    const sources = new Map(
       this.host.buildings
-        .filter((building) => building.progress >= 1 && isFactory(building.kind))
+        .filter(
+          (building) =>
+            building.progress >= 1 && (building.kind === 'market' || isFactory(building.kind)),
+        )
         .map((building) => [building.id, building.kind]),
     );
-    if (!factories.size) return false;
+    if (!sources.size) return false;
     const claimed = new Set(
       [...this.host.jobs.values()].filter((job) => job.kind === 'loot').map((job) => job.target),
     );
     return this.fetchGround(person, undefined, undefined, (drop, index) => {
-      const factory = factories.get(drop.ownerId);
+      const source = sources.get(drop.ownerId);
       return (
-        !!factory &&
+        !!source &&
         !claimed.has(String(index)) &&
-        drop.items.some((i) => i.quantity > 0 && RECIPES[i.kind]?.building === factory)
+        drop.items.some(
+          (i) => i.quantity > 0 && (source === 'market' || RECIPES[i.kind]?.building === source),
+        )
       );
     });
   }

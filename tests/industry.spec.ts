@@ -239,6 +239,7 @@ test('nové budovy se vejdou do stavebního menu i na mobilu', async ({ page }) 
   expect(third.y).toBeGreaterThan(first.y);
   expect(Math.abs(first.x - third.x)).toBeLessThan(1);
   await expect(page.locator('[data-build-kind=smithy]')).toBeInViewport();
+  await expect(page.locator('[data-build-kind=market]')).toBeInViewport();
   expect(await page.locator('#sidebar').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(
     true,
   );
@@ -275,4 +276,33 @@ test('nové budovy se vejdou do stavebního menu i na mobilu', async ({ page }) 
   await expect(spade).toHaveAttribute('title', 'Vyrobit');
   await spade.click();
   await expect(page.locator('[data-production-count=spade]')).toHaveText('1');
+});
+
+test('Obchodní centrum vymění 10 kusů ze skladu za surovinu u vchodu', async ({ page }) => {
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const settlement = scene.settlement;
+    const site = scene.world.tiles.find(({ x, y }: { x: number; y: number }) =>
+      settlement.canPlace(x, y, 'market'),
+    );
+    const market = settlement.place('market', site.x, site.y);
+    market.progress = 1;
+    settlement.storages[0].items = { wood: 10 };
+    scene.inspectBuilding(market);
+  });
+  const confirm = page.locator('#confirm-trade');
+  await expect(page.locator('#building-detail h2')).toHaveText('Obchodní centrum');
+  await page.locator('[data-side=receive][data-resource=wood]').click();
+  await expect(confirm).toBeDisabled();
+  await page.locator('[data-side=receive][data-resource=coal]').click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.locator('#trade-result')).toContainText('1× Uhlí');
+  await expect(confirm).toBeDisabled();
+  expect(
+    await page.evaluate(() => {
+      const scene = (window as any).prduch;
+      return { stock: scene.settlement.warehouseStock.wood, cargo: scene.deathSites.at(-1).items };
+    }),
+  ).toEqual({ stock: 0, cargo: [{ kind: 'coal', quantity: 1 }] });
 });

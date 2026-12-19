@@ -7,6 +7,7 @@ import {
   compareEconomicDemand,
   MAX_RESERVE_TARGET,
   RESERVE_TARGETS,
+  TRADE_RATE,
 } from './economy';
 import { EquipmentSystem, type EquipmentSystemHost } from './equipment-system';
 import { days, HOUSE_RECOVERY_SECONDS } from './game-time';
@@ -14,7 +15,7 @@ import { storageStock } from './inventory';
 import { isResource } from './item-types';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
-import { factoryInputs, isFactory, RECIPES } from './production';
+import { factoryEntrance, factoryInputs, isFactory, RECIPES } from './production';
 import { ProductionSystem } from './production-system';
 import {
   dist,
@@ -504,6 +505,31 @@ export class Settlement {
         if (!remaining) break;
       }
     }
+    return true;
+  }
+  tradeExit(building: Building) {
+    const door = factoryEntrance(building);
+    const exits = [
+      door,
+      ...footprint('market', building.x, building.y).flatMap(({ x, y }) => [
+        { x: x + 1, y },
+        { x: x - 1, y },
+        { x, y: y + 1 },
+        { x, y: y - 1 },
+      ]),
+    ];
+    return exits.find(
+      (tile) => !this.blocked.has(key(tile)) && walkable(this.world, this.blocked, tile),
+    );
+  }
+  trade(id: string, offer: string, receive: string) {
+    const building = this.buildings.find(
+      (b) => b.id === id && b.kind === 'market' && b.progress >= 1,
+    );
+    if (!building || !isResource(offer) || !isResource(receive) || offer === receive) return false;
+    const exit = this.tradeExit(building);
+    if (!exit || !this.spendWarehouseStock({ [offer]: TRADE_RATE })) return false;
+    this.dropItems(exit, [{ kind: receive, quantity: 1 }], building.id);
     return true;
   }
   upgradeBuilding(id: string) {

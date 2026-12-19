@@ -261,6 +261,13 @@ Stáj               3 × 2 + ohrada 2 × 2      6      5
 Slévárna           3 × 3                    4      6
 Výrobna nástrojů   3 × 3                    5      4
 Kovárna            3 × 3                    4      5
+Obchodní centrum   3 × 3                    5      3
+
+V dokončeném Obchodním centru se vybírají dvě různé suroviny.
+Směna odebere 10 kusů nabídnuté suroviny ze společné skladové zásoby
+a položí 1 kus požadované suroviny u vchodu, případně na volném políčku
+po obvodu. Odtud ji mohou trosečníci odnést. Ke směně lze použít
+dřevo, kámen, uhlí, železo, zlato, ocel, lana, maso a bobule.
 
 Staví se jen na volné trávě, nikoli na písku ani ve vodě.
 Náhled ukazuje zabraná políčka a červeně označuje překážky.

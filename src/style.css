@@ -762,6 +762,39 @@ button:hover {
   color: #ebefda;
   font: inherit;
 }
+#market-detail h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+.trade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.trade-choice {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #19383b;
+  color: #ebefda;
+  cursor: pointer;
+  font-size: 10px;
+}
+.trade-choice .game-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.trade-choice[aria-pressed='true'] {
+  border-color: #d8eaaa;
+  background: #d8eaaa;
+  color: #243b2c;
+}
 .sidebar {
   width: 278px;
   min-width: 278px;
@@ -2176,9 +2209,18 @@ dialog dl {
     padding: 4px !important;
     gap: 2px !important;
   }
+  #build-menu .build-grid .build-choice strong {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+  }
+  #build-menu .build-grid .build-name {
+    min-height: 0;
+  }
   #build-menu .build-grid .building-icon {
     width: 20px;
     height: 20px;
+    flex: none;
   }
   #build-menu > .section-hint {
     display: none;

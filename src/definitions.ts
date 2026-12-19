@@ -36,11 +36,13 @@ export const ITEMS: Record<string, string> = {
   bow: 'Luk',
   armor: 'Brnění',
 } satisfies Record<ItemKind, string>;
-export type BuildingKind = 'house' | 'warehouse' | 'pantry' | 'tower' | 'stable' | FactoryKind;
+export type BuildingKind =
+  'house' | 'warehouse' | 'pantry' | 'market' | 'tower' | 'stable' | FactoryKind;
 export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   house: { wood: 2, stone: 1 },
   warehouse: { wood: 3, stone: 2 },
   pantry: { wood: 3, stone: 2 },
+  market: { wood: 5, stone: 3 },
   tower: { wood: 2, stone: 2 },
   stable: { wood: 6, stone: 5 },
   foundry: { wood: 4, stone: 6 },
@@ -51,6 +53,7 @@ export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'Dům',
   warehouse: 'Skladiště',
   pantry: 'Spižírna',
+  market: 'Obchodní centrum',
   tower: 'Strážní věž',
   stable: 'Stáj',
   ...FACTORIES,
@@ -59,6 +62,7 @@ export const FOOTPRINTS: Record<BuildingKind, number> = {
   house: 2,
   warehouse: 3,
   pantry: 2,
+  market: 3,
   tower: 1,
   stable: 3,
   foundry: 3,

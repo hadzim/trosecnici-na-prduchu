@@ -76,6 +76,43 @@ function flatWorld(): World {
   };
 }
 
+test('market exchanges ordinary stock atomically and leaves one resource at its entrance', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, [], blocked, drops);
+  const market = settlement.place('market', 5, 5)!;
+  const storage = settlement.place('warehouse', 9, 9)!;
+  const toolshop = settlement.place('toolshop', 9, 5)!;
+  storage.progress = toolshop.progress = 1;
+  settlement.storages.push({
+    id: storage.id,
+    x: storage.x,
+    y: storage.y,
+    capacity: 100,
+    items: {},
+  });
+  settlement.update(0);
+  const [wreck, warehouse, factory] = settlement.storages;
+  wreck.items = { wood: 6 };
+  warehouse.items = { wood: 3 };
+  factory.items = { wood: 20 };
+  assert.equal(settlement.trade(market.id, 'wood', 'coal'), false);
+  market.progress = 1;
+  assert.equal(settlement.trade(market.id, 'wood', 'coal'), false);
+  assert.equal(settlement.warehouseStock.wood, 9);
+  assert.deepEqual(drops, []);
+  warehouse.items.wood++;
+  assert.equal(settlement.trade(market.id, 'wood', 'wood'), false);
+  const exit = settlement.tradeExit(market)!;
+  assert.equal(settlement.trade(market.id, 'wood', 'coal'), true);
+  assert.equal(settlement.warehouseStock.wood, 0);
+  assert.equal(factory.items.wood, 20);
+  assert.deepEqual(drops, [
+    { ...exit, ownerId: market.id, items: [{ kind: 'coal', quantity: 1 }] },
+  ]);
+});
+
 test('a pantry reserve can trigger automatic gathering when the wreck is full', () => {
   const world = flatWorld();
   const blocked = new Set(['1,1', '8,6']);

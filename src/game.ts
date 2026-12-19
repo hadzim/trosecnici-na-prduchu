@@ -28,6 +28,7 @@ import {
 import { createItemArt, isToolItem, ITEM_KINDS } from './item-art';
 import { mineralRemaining } from './minerals';
 import { drawPantry, pantryArtHeight } from './pantry-art';
+import { drawMarket, marketArtHeight } from './market-art';
 import {
   advancePersonVisual,
   humanTexture,
@@ -752,11 +753,13 @@ export class IslandScene extends Phaser.Scene {
                 ? warehouseArtHeight(b.progress)
                 : b.kind === 'pantry'
                   ? pantryArtHeight(b.progress)
-                  : isFactory(b.kind)
-                    ? factoryArtHeight(b.kind, b.progress)
-                    : b.kind === 'tower'
-                      ? 245
-                      : houseArtHeight(b.progress)) &&
+                  : b.kind === 'market'
+                    ? marketArtHeight(b.progress)
+                    : isFactory(b.kind)
+                      ? factoryArtHeight(b.kind, b.progress)
+                      : b.kind === 'tower'
+                        ? 245
+                        : houseArtHeight(b.progress)) &&
           point.y < p.y + 24 * size
         );
       });
@@ -2075,9 +2078,11 @@ export class IslandScene extends Phaser.Scene {
               ? warehouseArtHeight(b.progress)
               : b.kind === 'pantry'
                 ? pantryArtHeight(b.progress)
-                : isFactory(b.kind)
-                  ? factoryArtHeight(b.kind, b.progress)
-                  : top) -
+                : b.kind === 'market'
+                  ? marketArtHeight(b.progress)
+                  : isFactory(b.kind)
+                    ? factoryArtHeight(b.kind, b.progress)
+                    : top) -
             12,
         );
       g.clear();
@@ -2096,6 +2101,10 @@ export class IslandScene extends Phaser.Scene {
       }
       if (b.kind === 'pantry') {
         drawPantry(g, b.progress);
+        continue;
+      }
+      if (b.kind === 'market') {
+        drawMarket(g, b.progress);
         continue;
       }
       if (b.kind === 'house') {
