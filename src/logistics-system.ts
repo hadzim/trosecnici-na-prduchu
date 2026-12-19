@@ -31,6 +31,7 @@ import {
 import { isFood } from './item-types';
 
 export interface LogisticsSystemHost {
+  canApproach(person: Settler, target: Cell): boolean;
   sortedRequests(
     person: Settler,
     kind?: string | undefined,
@@ -107,7 +108,18 @@ export class LogisticsSystem {
       person.inventory.some((item) => item.quantity > 0 && !isTool(item.kind))
     )
       return false;
-    if (!this.stores(person, true).some((pantry) => storageRoom(pantry, 'meat') > 0)) return false;
+    if (
+      !this.host.drops.some((drop) =>
+        drop.items.some((item) => item.quantity > 0 && isFood(item.kind)),
+      )
+    )
+      return false;
+    if (
+      !this.stores(person, true).some(
+        (pantry) => storageRoom(pantry, 'meat') > 0 && this.host.canApproach(person, pantry),
+      )
+    )
+      return false;
     return this.fetchGround(person, 'meat') || this.fetchGround(person, 'berries');
   }
   deliverStockCargo(person: Settler, requests: Record<string, number>) {
@@ -126,6 +138,17 @@ export class LogisticsSystem {
           }
       }
     return false;
+  }
+  canSupplyDemand(person: Settler, kind: string, construction: boolean) {
+    return (
+      (construction &&
+        kind === 'wood' &&
+        this.host.corralWoodDemand > 0 &&
+        this.canStoreReserve(kind, person)) ||
+      this.host
+        .sortedRequests(person, kind, construction)
+        .some(({ building }) => this.host.canApproach(person, building))
+    );
   }
   fetchDemand(person: Settler, kind?: string, tier?: boolean) {
     if (person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind))) return false;
@@ -162,7 +185,7 @@ export class LogisticsSystem {
             ? [...this.stores(person, true), ...this.stores(person)]
             : this.stores(person)
         ).filter((s) => (s.items[product] ?? 0) > 0);
-        if (!ground && !stores.length) continue;
+        if ((!ground && !stores.length) || !this.host.canApproach(person, building)) continue;
         if (!this.free(person)) {
           if (this.returnTools(person)) return true;
           continue;
@@ -180,8 +203,8 @@ export class LogisticsSystem {
         construction &&
         (!kind || kind === 'wood') &&
         this.host.corralWoodDemand &&
-        this.stores(person).some((s) => count(s.items) < s.capacity) &&
-        this.host.drops.some((d) => d.items.some((i) => i.kind === 'wood' && i.quantity > 0))
+        this.host.drops.some((d) => d.items.some((i) => i.kind === 'wood' && i.quantity > 0)) &&
+        this.canStoreReserve('wood', person)
       ) {
         if (!this.free(person)) return this.returnTools(person);
         if (this.fetchGround(person, 'wood')) return true;
@@ -229,12 +252,12 @@ export class LogisticsSystem {
   fetchReserve(person: Settler, kind: string) {
     if (
       person.inventory.some((i) => i.quantity > 0 && !isTool(i.kind)) ||
-      !this.host.reserveDemand[kind] ||
-      !this.canStoreReserve(kind)
+      !this.host.reserveDemand[kind]
     )
       return false;
     if (!this.host.drops.some((d) => d.items.some((i) => i.kind === kind && i.quantity > 0)))
       return false;
+    if (!this.canStoreReserve(kind, person)) return false;
     if (!this.free(person)) return this.returnTools(person);
     if (!this.fetchGround(person, kind)) return false;
     this.host.jobs.get(person.id)!.reserve = true;
@@ -345,8 +368,11 @@ export class LogisticsSystem {
   canDeliver(kind: string) {
     return this.canStoreReserve(kind) || this.host.buildings.some((b) => this.missing(b, kind) > 0);
   }
-  canStoreReserve(kind: string) {
-    return this.host.storages.some((s) => !s.factory && storageRoom(s, kind) > 0);
+  canStoreReserve(kind: string, person?: Settler) {
+    return this.host.storages.some(
+      (s) =>
+        !s.factory && storageRoom(s, kind) > 0 && (!person || this.host.canApproach(person, s)),
+    );
   }
   fetchGround(
     person: Settler,
@@ -399,9 +425,10 @@ export class LogisticsSystem {
   }
   fetchForSite(person: Settler) {
     if (!this.free(person)) return false;
-    for (const site of this.sites(person))
-      for (const kind of ['wood', 'stone']) {
-        if (!this.missing(site, kind)) continue;
+    for (const site of this.sites(person)) {
+      const missing = ['wood', 'stone'].filter((kind) => this.missing(site, kind));
+      if (!missing.length || !this.host.canApproach(person, site)) continue;
+      for (const kind of missing) {
         if (this.fetchGround(person, kind, site)) return true;
         for (const store of this.stores(person))
           if (
@@ -415,6 +442,7 @@ export class LogisticsSystem {
             return true;
           }
       }
+    }
     return false;
   }
   returnTools(person: Settler, keep?: string) {

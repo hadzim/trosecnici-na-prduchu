@@ -24,6 +24,7 @@ import type { World } from './world';
 import { Building, constructionCost, constructionWork, Job, Storage } from './definitions';
 
 export interface WorkerSystemHost {
+  canApproach(person: Settler, target: Cell): boolean;
   deliverDemandCargo(person: Settler): boolean;
   returnTools(person: Settler, keep?: string | undefined): boolean;
   groundTargets: Map<string, number>;
@@ -49,7 +50,8 @@ export interface WorkerSystemHost {
   factoryDemand: Record<string, number>;
   demand: Record<string, number>;
   canDeliver(kind: string): boolean;
-  canStoreReserve(kind: string): boolean;
+  canStoreReserve(kind: string, person: Settler): boolean;
+  canSupplyDemand(person: Settler, kind: string, construction: boolean): boolean;
   availableSupply(kind: string, reserve?: boolean): number;
   world: World;
   sites(person: Settler): Building[];
@@ -105,9 +107,11 @@ export class WorkerSystem {
             const needed = construction ? demand[kind] : (this.host.demand[kind] ?? 0);
             if (
               task &&
-              this.host.canDeliver(kind) &&
               this.host.availableSupply(kind) < needed &&
-              this.host.world.objects.some((o) => matches(task, o) && resourceProduct(o) === kind)
+              this.host.world.objects.some(
+                (o) => matches(task, o) && resourceProduct(o) === kind,
+              ) &&
+              this.host.canSupplyDemand(person, kind, construction)
             ) {
               effective = task;
               product = kind;
@@ -119,8 +123,10 @@ export class WorkerSystem {
             construction &&
             this.host
               .sites(person)
-              .some((b) =>
-                Object.keys(constructionCost(b)).every((kind) => !this.host.missing(b, kind)),
+              .some(
+                (b) =>
+                  Object.keys(constructionCost(b)).every((kind) => !this.host.missing(b, kind)) &&
+                  this.host.canApproach(person, b),
               )
           )
             effective = 'build';
@@ -136,9 +142,11 @@ export class WorkerSystem {
             const task = productionAction(kind);
             if (
               task &&
-              this.host.canStoreReserve(kind) &&
               this.host.availableSupply(kind, true) < reserve[kind] &&
-              this.host.world.objects.some((o) => matches(task, o) && resourceProduct(o) === kind)
+              this.host.world.objects.some(
+                (o) => matches(task, o) && resourceProduct(o) === kind,
+              ) &&
+              this.host.canStoreReserve(kind, person)
             ) {
               effective = task;
               product = kind;

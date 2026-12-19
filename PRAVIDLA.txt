@@ -509,6 +509,7 @@ obnoví 25 % svého maximálního zdraví. Léčení skončí po úplném zotave
 nebo při odchodu z domu. Detail domu ukazuje zdraví a odhad doby zotavení.
 Trosečník v Automatice si bez dostupné práce najde dosažitelný
 dokončený dům s volným místem. Místo si rezervuje už při cestě.
+Práce, která vyžaduje doručení na nepřístupné místo, mu v odpočinku nebrání.
 Automatika mu zůstává zapnutá. Když se objeví práce, vyrazí za ní
 z domu nebo přeruší cestu za odpočinkem.
 Strážní věž pojme 1 člověka s lukem

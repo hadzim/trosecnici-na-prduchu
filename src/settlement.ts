@@ -122,6 +122,7 @@ export class Settlement {
       setAction: (...args: Parameters<EquipmentSystemHost['setAction']>) =>
         owner.setAction(...args),
       assign: (...args: Parameters<WorkerSystemHost['assign']>) => owner.assign(...args),
+      canApproach: (person: Settler, target: Cell) => owner.pathToTarget(person, target) !== null,
       assignTerrain: (person: Settler) => owner.assignTerrain(person),
       get jobs() {
         return owner.jobs;
@@ -193,7 +194,10 @@ export class Settlement {
         owner.fetchDemand(...args),
       canDeliver: (...args: Parameters<WorkerSystemHost['canDeliver']>) =>
         owner.canDeliver(...args),
-      canStoreReserve: (kind: string) => owner.logisticsSystem.canStoreReserve(kind),
+      canStoreReserve: (kind: string, person?: Settler) =>
+        owner.logisticsSystem.canStoreReserve(kind, person),
+      canSupplyDemand: (person: Settler, kind: string, construction: boolean) =>
+        owner.logisticsSystem.canSupplyDemand(person, kind, construction),
       availableSupply: (...args: Parameters<WorkerSystemHost['availableSupply']>) =>
         owner.availableSupply(...args),
       sites: (...args: Parameters<WorkerSystemHost['sites']>) => owner.sites(...args),
@@ -743,11 +747,13 @@ export class Settlement {
   removeCarrier(id: string): boolean {
     return this.stableSystem.removeCarrier(id);
   }
-  private approach(person: Settler, target: Cell, adjacentOnly = false) {
+  private pathToTarget(person: Settler, target: Cell, adjacentOnly = false): Cell[] | null {
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
-    const start = moving ? person.path[0] : { x: person.x, y: person.y };
-    if (!start) return false;
-    if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) return false;
+    const start =
+      person.path[0] && moving
+        ? person.path[0]
+        : { x: Math.round(person.x), y: Math.round(person.y) };
+    if (!Number.isInteger(start.x) || !Number.isInteger(start.y)) return null;
     if ('kind' in target && target.kind === 'harbor') {
       const path = findPathToAny(
         this.world,
@@ -756,9 +762,7 @@ export class Settlement {
         harborAccess(this.world, this.blocked, target),
         person.size ?? 1.5,
       );
-      if (!path) return false;
-      person.path = moving ? [start, ...path] : path;
-      return true;
+      return path && (moving ? [start, ...path] : path);
     }
     const entrances: Cell[] = [];
     const size = targetSize(target);
@@ -770,9 +774,13 @@ export class Settlement {
         if (dist(cell, target) > 1.15) continue;
         entrances.push(cell);
       }
-    const best = findPathToAny(this.world, this.blocked, start, entrances, person.size ?? 1.5);
-    if (!best) return false;
-    person.path = moving ? [start, ...best] : best;
+    const path = findPathToAny(this.world, this.blocked, start, entrances, person.size ?? 1.5);
+    return path && (moving ? [start, ...path] : path);
+  }
+  private approach(person: Settler, target: Cell, adjacentOnly = false) {
+    const path = this.pathToTarget(person, target, adjacentOnly);
+    if (!path) return false;
+    person.path = path;
     return true;
   }
   assign(person: Settler, kind: Job['kind'], target: string, position: Cell) {

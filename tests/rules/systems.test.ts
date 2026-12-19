@@ -455,6 +455,79 @@ test('automatic settlers reserve house places and can take work on their way to 
   assert.equal(people[0].action, 'auto');
 });
 
+test('unreachable deliveries leave automatic settlers free to rest and reachable work calls them out', () => {
+  const world = flatWorld();
+  for (const tile of world.tiles) if (tile.x === 8) tile.terrain = 'sea';
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  const settlement = new Settlement(world, [person], blocked, []);
+  Object.assign(person, { x: 2.5, y: 5, path: [], inventory: [], action: 'auto' });
+  settlement.setReserveTarget('wood', 0);
+  settlement.setReserveTarget('stone', 0);
+  settlement.storages[0].items = { wood: 2 };
+  const house = settlement.place('house', 5, 5)!;
+  house.progress = 1;
+  const remoteSite = settlement.place('house', 10, 5)!;
+  remoteSite.materials.stone = 1;
+
+  settlement.update(0, false);
+  assert.equal(settlement.jobs.get(person.id)?.target, house.id);
+  advanceSettler(person, 5, world);
+  settlement.update(1, false);
+  assert.equal(person.sheltered, house.id);
+  assert.equal(person.action, 'auto');
+  assert.equal(settlement.warehouseStock.wood, 2);
+
+  const reachableSite = settlement.place('house', 5, 9)!;
+  reachableSite.materials.stone = 1;
+  settlement.update(1, false);
+  assert.equal(person.sheltered, undefined);
+  assert.equal(person.action, 'auto');
+  assert.equal(settlement.jobs.get(person.id)?.goal, reachableSite.id);
+});
+
+test('loose reserves only keep automatic settlers outside when they can reach storage', () => {
+  const world = flatWorld();
+  for (const tile of world.tiles) if (tile.x === 8) tile.terrain = 'sea';
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  const settlement = new Settlement(world, [person], blocked, [
+    { ownerId: 'logs', x: 3, y: 5, items: [{ kind: 'wood', quantity: 1 }] },
+    { ownerId: 'berries', x: 3, y: 6, items: [{ kind: 'berries', quantity: 1 }] },
+  ]);
+  Object.assign(person, { x: 4, y: 5, path: [], inventory: [], action: 'auto' });
+  settlement.setReserveTarget('wood', 1);
+  settlement.setReserveTarget('stone', 0);
+  const wreck = settlement.storages[0];
+  wreck.items = { stone: wreck.capacity };
+  settlement.storages.push({ id: 'remote-store', x: 11, y: 7, capacity: 100, items: {} });
+  settlement.storages.push({
+    id: 'remote-pantry',
+    x: 11,
+    y: 4,
+    capacity: 30,
+    items: {},
+    pantry: true,
+  });
+  const house = settlement.place('house', 5, 5)!;
+  house.progress = 1;
+  settlement.update(0, false);
+  assert.equal(person.sheltered, house.id);
+  assert.equal(person.action, 'auto');
+
+  wreck.items = {};
+  settlement.update(1, false);
+  assert.equal(person.sheltered, undefined);
+  assert.deepEqual(person.inventory, [{ kind: 'wood', quantity: 1 }]);
+  for (let i = 0; i < 250 && !person.sheltered; i++) {
+    advanceSettler(person, 0.1, world);
+    settlement.update(0.1, false);
+  }
+  assert.equal(wreck.items.wood, 1);
+  assert.equal(person.action, 'auto');
+  assert.equal(person.sheltered, house.id);
+});
+
 test('upgrading a house needs deliveries and hammer work before it doubles occupancy', () => {
   const { world, people, blocked, settlement, drops } = fixture();
   const tile = world.tiles.find((t) => {

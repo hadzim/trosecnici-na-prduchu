@@ -1,23 +1,41 @@
 import { selectOnMap } from './map-input';
 import { expect, test } from '@playwright/test';
 
-test('house inspector shows live recovery and lets a resting resident leave', async ({ page }) => {
+test('an automatic settler walks to a house and recovers there', async ({ page }) => {
   await page.goto('/?mapa=2406');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
   const personId = await page.evaluate(() => {
     const scene = (window as any).prduch;
     scene.scene.pause();
     const person = scene.people[0];
-    const tile = scene.world.tiles.find((tile: { x: number; y: number }) =>
-      scene.settlement.canPlace(tile.x, tile.y, 'house'),
+    const tile = scene.world.tiles.find(
+      (tile: { x: number; y: number }) =>
+        Math.hypot(tile.x - person.x, tile.y - person.y) < 8 &&
+        Math.hypot(tile.x - person.x, tile.y - person.y) >= 3 &&
+        scene.settlement.canPlace(tile.x, tile.y, 'house'),
     );
     const house = scene.settlement.place('house', tile.x, tile.y);
     house.progress = 1;
-    person.sheltered = house.id;
     person.health = 50;
-    scene.inspectBuilding(house);
+    person.inventory = [];
+    scene.settlement.setReserveTarget('wood', 0);
+    scene.settlement.setReserveTarget('stone', 0);
+    scene.selectPerson(person.id);
     return person.id;
   });
+  await page.locator('[data-action=auto]').click();
+  const arrival = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const person = scene.selectedPerson;
+    const house = scene.settlement.buildings.find((b: any) => b.kind === 'house');
+    scene.settlement.update(0, false);
+    const walking = person.path.length > 0;
+    scene.simulation.advancePerson(person, 30);
+    scene.settlement.update(0, false);
+    scene.inspectBuilding(house);
+    return { walking, arrived: person.sheltered === house.id, action: person.action };
+  });
+  expect(arrival).toEqual({ walking: true, arrived: true, action: 'auto' });
   const recovery = page.locator(`[data-house-recovery="${personId}"]`);
   await expect(recovery).toHaveText('50 / 100 · Zotavení za 2 dny');
   await page.evaluate(() => {
