@@ -69,7 +69,6 @@ if (!options.predators) {
 let seed = parseSeed(params.get('mapa')) ?? 2406;
 let world: World;
 let gridVisible = false;
-let motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function saveSeed(push = false) {
   const url = new URL(location.href);
@@ -530,19 +529,18 @@ $('#toggle-grid').addEventListener('click', () => {
   $('#toggle-grid').setAttribute('aria-pressed', String(gridVisible));
   $('#toggle-grid').setAttribute('aria-label', gridVisible ? 'Skrýt mřížku' : 'Zobrazit mřížku');
 });
-function updateMotionButton() {
-  $('#toggle-motion').setAttribute('aria-pressed', String(motionPaused));
+function updatePauseButton() {
+  $('#toggle-motion').setAttribute('aria-pressed', String(scene.paused));
   $('#toggle-motion').setAttribute(
     'aria-label',
-    motionPaused ? 'Spustit zvířata, šelmy a moře' : 'Pozastavit zvířata, šelmy a moře',
+    scene.paused ? 'Pokračovat ve hře' : 'Pozastavit hru',
   );
-  $('#toggle-motion').innerHTML = motionPaused ? icons.play : icons.pause;
+  $('#toggle-motion').innerHTML = scene.paused ? icons.play : icons.pause;
 }
-updateMotionButton();
+updatePauseButton();
 $('#toggle-motion').addEventListener('click', () => {
-  motionPaused = !motionPaused;
-  scene.setMotion(motionPaused);
-  updateMotionButton();
+  scene.setPaused(!scene.paused);
+  updatePauseButton();
 });
 $('#new-island').addEventListener('click', () => {
   const previous = seed;

@@ -127,28 +127,49 @@ test('nový ostrov má vlastní adresu a Zpět vrátí původní mapu', async ({
   ).toEqual(original);
 });
 
-test('pauza zastaví zvířata i moře a nápověda se dá zavřít', async ({ page }) => {
+test('pauza zastaví postavy, zvířata, herní čas i výrobu a pak hra naváže', async ({ page }) => {
   await openMap(page);
   await page.locator('#toggle-motion').click();
-  const state = await page.evaluate(() =>
-    JSON.stringify({
-      objects: (window as any).prduch.world.objects,
-      time: (window as any).prduch.simulationTime,
-    }),
-  );
+  await expect(page.locator('#toggle-motion')).toHaveAccessibleName('Pokračovat ve hře');
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const person = scene.people[0];
+    scene.settlement.setAction(person, 'move');
+    person.path = [{ x: Math.round(person.x) + 2, y: Math.round(person.y) }];
+    const tile = scene.world.tiles.find((tile: any) =>
+      scene.settlement.canPlace(tile.x, tile.y, 'toolshop'),
+    );
+    const shop = scene.settlement.place('toolshop', tile.x, tile.y);
+    shop.progress = 1;
+    scene.settlement.updateProduction(0);
+    const store = scene.settlement.storages.find((storage: any) => storage.id === shop.id);
+    store.items = { wood: 2 };
+    scene.settlement.queueProduction(shop.id, 'rope');
+  });
+  const readState = () =>
+    page.evaluate(() => {
+      const scene = (window as any).prduch;
+      const { x, y, path } = scene.people[0];
+      return {
+        person: { x, y, path },
+        objects: JSON.stringify(scene.world.objects),
+        clock: scene.calendar.elapsed,
+        time: scene.simulationTime,
+        production: scene.settlement.buildings.find((b: any) => b.kind === 'toolshop').production[0]
+          .remaining,
+      };
+    });
+  const state = await readState();
   await page.waitForTimeout(350);
-  expect(
-    await page.evaluate(() =>
-      JSON.stringify({
-        objects: (window as any).prduch.world.objects,
-        time: (window as any).prduch.simulationTime,
-      }),
-    ),
-  ).toEqual(state);
+  expect(await readState()).toEqual(state);
+  await page.locator('#zoom-in').click();
+  expect(await readState()).toEqual(state);
   await page.locator('#toggle-motion').click();
-  await expect
-    .poll(async () => page.evaluate(() => (window as any).prduch.simulationTime))
-    .toBeGreaterThan(JSON.parse(state).time);
+  await expect.poll(async () => (await readState()).time).toBeGreaterThan(state.time);
+  const running = await readState();
+  expect(running.person).not.toEqual(state.person);
+  expect(running.clock).toBeGreaterThan(state.clock);
+  expect(running.production).toBeLessThan(state.production);
   await page.locator('#help-button').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');

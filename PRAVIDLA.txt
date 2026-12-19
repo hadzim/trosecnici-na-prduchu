@@ -364,6 +364,8 @@ Nápověda odpovídá stejnému rozhodování jako samotné pravé kliknutí.
 Při tažení mapy, umisťování budovy a po opuštění mapy se skryje.
 Tažení mapy zůstává na pravém tlačítku; na mobilu se mapa posouvá
 tažením dvěma prsty.
+Pauza zastaví herní čas, pohyb postav a zvířat, práci, výrobu
+i pohyb moře. Mapu a nabídky lze používat i během pauzy.
 
 Levý panel zobrazuje právě vybranou věc, nikoli všechny objekty
 najednou. Kliknutí na dlaždici neotevírá modální okno.

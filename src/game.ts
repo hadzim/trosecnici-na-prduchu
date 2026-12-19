@@ -193,7 +193,8 @@ export class IslandScene extends Phaser.Scene {
   private hadPinch = false;
   private pinchDistance = 0;
   private pinchZoom = 1;
-  private motionPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private motionPaused = false;
+  private gamePaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private simulationTime = 0;
   calendar = new GameCalendar();
   private simulation!: GameSimulation;
@@ -1096,6 +1097,14 @@ export class IslandScene extends Phaser.Scene {
   setMotion(paused: boolean) {
     this.motionPaused = paused;
   }
+  get paused() {
+    return this.gamePaused;
+  }
+  setPaused(paused: boolean) {
+    this.gamePaused = paused;
+    if (paused) this.tweens?.pauseAll();
+    else this.tweens?.resumeAll();
+  }
 
   selectPerson(id: string | null, focus = false) {
     this.inspectedTower = null;
@@ -1550,14 +1559,16 @@ export class IslandScene extends Phaser.Scene {
       this.fpsFrames = 0;
     }
     const dt = Math.min(delta, 50) / 1000;
-    this.respawnDeadPeople();
-    const date = this.simulation.advanceSettlement(dt, this.motionPaused, (person, predator) =>
-        this.showBowShot(person, predator),
-      ),
-      dateLabel = document.querySelector('#game-date');
-    if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;
+    if (!this.gamePaused) {
+      this.respawnDeadPeople();
+      const date = this.simulation.advanceSettlement(dt, this.motionPaused, (person, predator) =>
+          this.showBowShot(person, predator),
+        ),
+        dateLabel = document.querySelector('#game-date');
+      if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;
+    }
     this.syncPeopleArt();
-    this.syncStableAnimals(this.motionPaused ? 0 : dt);
+    this.syncStableAnimals(this.gamePaused || this.motionPaused ? 0 : dt);
     this.syncReleasedAnimals();
     const liveIds = new Set(this.world.objects.map((o) => o.id));
     let removed = false;
@@ -1595,31 +1606,35 @@ export class IslandScene extends Phaser.Scene {
         }
       }
     for (const person of this.people) {
-      this.simulation.advancePerson(person, dt);
+      if (!this.gamePaused) this.simulation.advancePerson(person, dt);
       const pos = toWorld(person.x, person.y),
         sprite = this.peopleSprites.get(person.id)!;
       const carrier = isCarrier(person);
       if (carrier) {
-        const visual = advanceAnimalVisual(
-          {
-            object: {
-              id: person.id,
-              kind: 'donkey',
-              category: 'animals',
-              x: person.x,
-              y: person.y,
-              variant: 0,
+        const previous = this.carrierVisuals.get(person.id);
+        const visual =
+          (this.gamePaused && previous) ||
+          advanceAnimalVisual(
+            {
+              object: {
+                id: person.id,
+                kind: 'donkey',
+                category: 'animals',
+                x: person.x,
+                y: person.y,
+                variant: 0,
+              },
+              state: 'wandering',
             },
-            state: 'wandering',
-          },
-          this.carrierVisuals.get(person.id),
-          dt,
-        );
+            previous,
+            this.gamePaused ? 0 : dt,
+          );
         this.carrierVisuals.set(person.id, visual);
         const art = carrierTexture(visual);
         sprite.setTexture(art.key, art.frame).setFlipX(art.flip);
       } else {
-        const visual = advancePersonVisual(person, this.personVisuals.get(person.id), dt);
+        const previous = this.personVisuals.get(person.id);
+        const visual = (this.gamePaused && previous) || advancePersonVisual(person, previous, dt);
         const job = this.settlement.jobs.get(person.id);
         if (job?.kind === 'hunt' && job.working) {
           const target = this.world.objects.find((object) => object.id === job.target);
@@ -1647,11 +1662,11 @@ export class IslandScene extends Phaser.Scene {
           person,
           carrier ? ANIMAL_GROUND_OFFSET : 21,
           carrier ? 6 : 8,
-          _time / 1000,
+          this.calendar.elapsed,
         ),
         rise = carrier ? 82 : 118,
         maxHealth = actorMaxHealth(person);
-      this.syncHeldItems(person, _time);
+      this.syncHeldItems(person, this.calendar.elapsed * 1000);
       this.nameLabels
         .get(person.id)!
         .setPosition(sprite.x, pos.y - rise + sink + towerLift)
@@ -1699,7 +1714,7 @@ export class IslandScene extends Phaser.Scene {
         this.hooks.hover(null);
       }
     }
-    if (!this.motionPaused) {
+    if (!this.gamePaused && !this.motionPaused) {
       this.simulationTime += dt;
       const events = this.simulation.advanceWildlife(dt);
       this.syncWildlifeArt(dt);
@@ -1745,8 +1760,8 @@ export class IslandScene extends Phaser.Scene {
         }
       }
       this.respawnDeadPeople();
-    } else if (this.world.objects.some((object) => object.ledBy)) {
-      // People keep working while wildlife is paused; their led animals must stay visible.
+    } else if (!this.gamePaused && this.world.objects.some((object) => object.ledBy)) {
+      // When only wildlife is stopped, escorted animals still follow their handlers.
       this.syncWildlifeArt(0);
     }
     const waterFrame = Math.floor(this.simulationTime * 12);
