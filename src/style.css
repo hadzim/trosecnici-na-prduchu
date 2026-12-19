@@ -1674,6 +1674,17 @@ dialog dl {
   gap: 5px;
   align-items: center;
 }
+.people-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+.people-pages button {
+  font-size: 17px;
+}
 .people-find {
   width: 32px;
   height: 32px;

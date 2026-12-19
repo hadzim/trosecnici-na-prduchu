@@ -1,4 +1,4 @@
-import { GameCalendar } from './game-time';
+import { days, GameCalendar, SECONDS_PER_YEAR } from './game-time';
 import type { BowShot, Settlement } from './settlement';
 import { advanceSettler, inventoryCount, type Settler } from './settlers';
 import { practiceSkill, skillSpeed } from './skills';
@@ -7,19 +7,42 @@ import type { World } from './world';
 
 /** Simulation orchestration without Phaser, DOM, cameras or rendering. Durations are seconds. */
 export class GameSimulation {
+  lastArrivalYear: number;
+  private nextArrivalCheck = 0;
+
   constructor(
     readonly world: World,
     readonly people: Settler[],
     readonly settlement: Settlement,
     readonly wildlife: WildlifeSimulation,
     readonly calendar: GameCalendar,
-  ) {}
+    private readonly options: { lives?: number; lastArrivalYear?: number } = {},
+  ) {
+    this.lastArrivalYear =
+      options.lastArrivalYear ?? Math.floor(calendar.elapsed / SECONDS_PER_YEAR);
+  }
 
-  advanceSettlement(dt: number, animalsPaused: boolean, onShot?: BowShot) {
+  advanceSettlement(
+    dt: number,
+    animalsPaused: boolean,
+    onShot?: BowShot,
+    onArrival?: (person: Settler) => void,
+  ) {
     const date = this.calendar.advance(dt);
     const terrainRevision = this.settlement.terrainRevision;
     this.settlement.update(dt, !animalsPaused, onShot);
     if (this.settlement.terrainRevision !== terrainRevision) this.wildlife.refreshHabitat();
+    const nextYear = this.lastArrivalYear + 1;
+    if (
+      this.calendar.elapsed >= nextYear * SECONDS_PER_YEAR &&
+      this.calendar.elapsed >= this.nextArrivalCheck
+    ) {
+      const person = this.settlement.receiveArrival(nextYear, this.options.lives);
+      if (person) {
+        this.lastArrivalYear = nextYear;
+        onArrival?.(person);
+      } else this.nextArrivalCheck = this.calendar.elapsed + days(1);
+    }
     return date;
   }
 

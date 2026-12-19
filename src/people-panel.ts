@@ -34,6 +34,8 @@ export function createPeoplePanel(context: {
   icons: Record<string, string>;
   emptyPanel: () => void;
 }) {
+  let peoplePage = 0;
+
   function personActivity(person: Settler) {
     return person.health <= 0
       ? isCarrier(person)
@@ -45,12 +47,28 @@ export function createPeoplePanel(context: {
             : 'Čeká na tvůj pokyn'));
   }
   function renderPeopleList(people: Settler[]) {
-    const ids = JSON.stringify(people.map((person) => person.id));
-    if (document.querySelector<HTMLElement>('#people-menu')?.dataset.ids !== ids) {
+    const menu = document.querySelector<HTMLElement>('#people-menu');
+    const pageSize = people.length <= 10 ? 10 : 8;
+    const pageCount = Math.max(1, Math.ceil(people.length / pageSize));
+    peoplePage = menu ? Math.min(peoplePage, pageCount - 1) : 0;
+    const visible = people.slice(peoplePage * pageSize, (peoplePage + 1) * pageSize);
+    const ids = JSON.stringify([visible.map((person) => person.id), peoplePage, pageCount]);
+    if (menu?.dataset.ids !== ids) {
       $('#context-content').innerHTML =
-        '<section id="people-menu"><h2>Postavičky</h2><p class="section-hint">Kliknutím vybereš postavu.</p><div class="people-list" role="group" aria-label="Postavičky na ostrově"></div></section>';
+        `<section id="people-menu"><h2>Postavičky</h2><p class="section-hint">Kliknutím vybereš postavu.</p><div class="people-list" role="group" aria-label="Postavičky na ostrově"></div>${pageCount > 1 ? `<nav class="people-pages" aria-label="Stránky seznamu postav"><button type="button" class="people-find" id="people-prev" aria-label="Předchozí postavy" ${peoplePage === 0 ? 'disabled' : ''}>‹</button><span>Strana ${peoplePage + 1} / ${pageCount}</span><button type="button" class="people-find" id="people-next" aria-label="Další postavy" ${peoplePage === pageCount - 1 ? 'disabled' : ''}>›</button></nav>` : ''}</section>`;
       $('#people-menu').dataset.ids = ids;
-      for (const person of people) {
+      if (pageCount > 1)
+        for (const [selector, direction] of [
+          ['#people-prev', -1],
+          ['#people-next', 1],
+        ] as const)
+          $(selector).addEventListener('click', () => {
+            peoplePage += direction;
+            renderPeopleList(people);
+            const button = $<HTMLButtonElement>(selector);
+            (button.disabled ? $('.people-pages button:enabled') : button).focus();
+          });
+      for (const person of visible) {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'people-choice';
@@ -70,7 +88,7 @@ export function createPeoplePanel(context: {
         $('#people-menu .people-list').append(entry);
       }
     }
-    for (const [index, person] of people.entries()) {
+    for (const [index, person] of visible.entries()) {
       const row = $('#people-menu .people-list').children[index].querySelector<HTMLButtonElement>(
         '.people-choice',
       )!;

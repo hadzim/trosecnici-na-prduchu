@@ -65,6 +65,30 @@ test('výběr ze seznamu otevře stejný detail i ovládání jako výběr na ma
   expect(await page.evaluate(() => (window as any).prduch.people[2].action)).toBe('build');
 });
 
+test('dovednosti jsou vidět u postavy a posila se po roce objeví v přehledu', async ({ page }) => {
+  const newcomer = await page.evaluate(async () => {
+    const { SECONDS_PER_YEAR, days } = await import('/src/game-time.ts' as string);
+    const scene = (window as any).prduch;
+    scene.scene.pause();
+    scene.people[0].skills = { chop: SECONDS_PER_YEAR + days(21) };
+    scene.selectPerson(scene.people[0].id);
+    scene.calendar.elapsed = SECONDS_PER_YEAR - 0.02;
+    scene.update(1000, 50);
+    return scene.people.at(-1).name;
+  });
+  await expect(page.locator('#game-date')).toHaveText('2. rok, 1. měsíc, 1. týden, 1. den');
+  await page.getByText('Dovednosti', { exact: true }).click();
+  await expect(page.locator('[data-skill=chop] strong')).toHaveText('Úroveň 2 · +20 %');
+  await expect(page.locator('[data-skill=chop] small')).toHaveText('21 / 336 dní');
+  await expect(page.locator('[data-skill=build] strong')).toHaveText('Úroveň 1 · +0 %');
+  await page.locator('#people-menu-button').click();
+  await page.getByRole('button', { name: 'Další postavy' }).click();
+  const row = page.locator('[data-select-person=arrival-1]');
+  await expect(row.locator('strong')).toHaveText(newcomer);
+  await row.click();
+  await expect(page.locator('#person-detail h3')).toHaveText(newcomer);
+});
+
 for (const height of [667, 844]) {
   test(`přehled a výběr fungují na mobilu bez posouvání menu (${height})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height });

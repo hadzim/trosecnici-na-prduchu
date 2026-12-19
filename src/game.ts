@@ -276,6 +276,7 @@ export class IslandScene extends Phaser.Scene {
       campaignStep: this.settlement.campaign?.step,
       elapsed: this.calendar.elapsed,
       simulationTime: this.simulationTime,
+      lastArrivalYear: this.simulation.lastArrivalYear,
       people: this.people,
       objects: this.world.objects,
       drops: this.deathSites,
@@ -384,6 +385,7 @@ export class IslandScene extends Phaser.Scene {
       this.settlement,
       this.wildlife,
       this.calendar,
+      { lives: this.options.lives, lastArrivalYear: saved?.lastArrivalYear },
     );
     this.syncPeopleArt();
     if (saved) {
@@ -1579,8 +1581,14 @@ export class IslandScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     if (!this.gamePaused) {
       this.respawnDeadPeople();
-      const date = this.simulation.advanceSettlement(dt, this.motionPaused, (person, predator) =>
-          this.showBowShot(person, predator),
+      const date = this.simulation.advanceSettlement(
+          dt,
+          this.motionPaused,
+          (person, predator) => this.showBowShot(person, predator),
+          (person) => {
+            this.hooks.message(`Na ostrov dorazila nová posila · ${person.name}.`);
+            this.hooks.population();
+          },
         ),
         dateLabel = document.querySelector('#game-date');
       if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;

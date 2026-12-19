@@ -111,6 +111,45 @@ test('work experience advances only the practiced skill and speeds up the next t
   assert.equal(person.skills?.chop, SECONDS_PER_YEAR + days(1) / 1.2);
 });
 
+test('year boundaries bring one new person with the games configured lives', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked);
+  const settlement = new Settlement(world, people, blocked, []);
+  const wildlife = new WildlifeSimulation(world, people, blocked);
+  const calendar = new GameCalendar();
+  const sim = new GameSimulation(world, people, settlement, wildlife, calendar, { lives: 3 });
+  calendar.elapsed = SECONDS_PER_YEAR - 0.5;
+  sim.advanceSettlement(0.25, true);
+  assert.equal(people.length, 10);
+  const arrivals: string[] = [];
+  sim.advanceSettlement(0.25, true, undefined, (person) => arrivals.push(person.id));
+  const newcomer = people.at(-1)!;
+  assert.deepEqual(arrivals, ['arrival-1']);
+  assert.equal(newcomer.lives, 3);
+  assert.equal(newcomer.health, 100);
+  assert.equal(blocked.has(`${newcomer.x},${newcomer.y}`), false);
+  assert.equal(
+    people
+      .slice(0, -1)
+      .some(
+        (person) =>
+          person.name === newcomer.name || (person.x === newcomer.x && person.y === newcomer.y),
+      ),
+    false,
+  );
+  const restored = new GameSimulation(world, people, settlement, wildlife, calendar, {
+    lives: 3,
+    lastArrivalYear: sim.lastArrivalYear,
+  });
+  restored.advanceSettlement(5, true);
+  assert.equal(people.length, 11);
+  calendar.elapsed = 2 * SECONDS_PER_YEAR - 0.5;
+  restored.advanceSettlement(0.5, true);
+  assert.equal(people.length, 12);
+  assert.equal(people.at(-1)?.id, 'arrival-2');
+});
+
 test('idle automatic settlers rest in a house and leave it when supplies are needed', () => {
   const world = flatWorld();
   const blocked = new Set(['1,1']);

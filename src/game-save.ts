@@ -2,6 +2,7 @@ import type { GameOptions } from './game-options';
 import { FINAL_CAMPAIGN_STEP } from './campaign';
 import { BUILDING_NAMES } from './definitions';
 import { ITEM_IDS } from './item-types';
+import { SECONDS_PER_YEAR } from './game-time';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
 import { APPEARANCES, type DeathSite, type Settler } from './settlers';
@@ -19,6 +20,7 @@ export interface GameSave {
   campaignStep?: number;
   elapsed: number;
   simulationTime: number;
+  lastArrivalYear?: number;
   people: Settler[];
   objects: WorldObject[];
   drops: DeathSite[];
@@ -284,6 +286,14 @@ export function parseSave(source: string): GameSave {
       (lives) => number(lives) && Number.isInteger(lives) && lives >= 1 && lives <= 5,
     ) ||
     !number(value.elapsed) ||
+    !optional(
+      value.lastArrivalYear,
+      (year) =>
+        natural(year) &&
+        number(year) &&
+        number(value.elapsed) &&
+        year <= Math.floor(value.elapsed / SECONDS_PER_YEAR),
+    ) ||
     !number(value.simulationTime) ||
     !list(value.people, person) ||
     !list(value.objects, object) ||

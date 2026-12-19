@@ -5,14 +5,16 @@ test('a saved island resumes from the browser and from an exported file', async 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?mapa=2406&zivoty=3&selmy=ne');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
-  const expected = await page.evaluate(() => {
+  const expected = await page.evaluate(async () => {
+    const { SECONDS_PER_YEAR } = await import('/src/game-time.ts' as string);
     const scene = (window as any).prduch;
     scene.scene.pause();
+    scene.calendar.elapsed = SECONDS_PER_YEAR + 240;
+    scene.simulation.advanceSettlement(0, true);
     const person = scene.people[0];
     person.lives = 2;
     person.inventory = [{ kind: 'wood', quantity: 1 }];
     person.skills = { chop: 600, build: 100 };
-    scene.calendar.elapsed = 240;
     const tile = scene.world.tiles.find((tile: { x: number; y: number }) =>
       scene.settlement.canPlace(tile.x, tile.y, 'house'),
     );
@@ -45,6 +47,8 @@ test('a saved island resumes from the browser and from an exported file', async 
       warehouse: warehouse.id,
       person: person.id,
       animal: scene.wildlife.agents[0].object.id,
+      elapsed: scene.calendar.elapsed,
+      newcomer: scene.people.find((p: { id: string }) => p.id === 'arrival-1').name,
     };
   });
   const upgrade = page.getByRole('button', { name: 'Vylepšit skladiště' });
@@ -82,6 +86,8 @@ test('a saved island resumes from the browser and from an exported file', async 
         seed: saved.seed,
         options: saved.options,
         elapsed: Math.floor(saved.elapsed),
+        lastArrivalYear: saved.lastArrivalYear,
+        newcomer: scene.people.find((p: { id: string }) => p.id === 'arrival-1').name,
         lives: scene.people.find((p: { id: string }) => p.id === person).lives,
         skills: scene.people.find((p: { id: string }) => p.id === person).skills,
         wood: scene.settlement.buildings.find((b: { id: string }) => b.id === house).materials.wood,
@@ -101,7 +107,9 @@ test('a saved island resumes from the browser and from an exported file', async 
   const state = {
     seed: 2406,
     options: { lives: 3, predators: false },
-    elapsed: 240,
+    elapsed: expected.elapsed,
+    lastArrivalYear: 1,
+    newcomer: expected.newcomer,
     lives: 2,
     skills: { chop: 600, build: 100 },
     wood: 1,

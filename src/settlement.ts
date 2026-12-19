@@ -1,4 +1,5 @@
 import { animalTraits } from './animal-rules';
+import { createArrival } from './arrivals';
 import { CorralSimulation } from './corral-simulation';
 import type { Campaign } from './campaign';
 import { compareDemand, compareEconomicDemand, RESERVE_TARGETS } from './economy';
@@ -282,6 +283,11 @@ export class Settlement {
 
   private updateProduction(dt: number): void {
     return this.productionSystem.updateProduction(dt);
+  }
+  receiveArrival(year: number, lives?: number) {
+    const person = createArrival(this.world, this.blocked, this.people, year, lives);
+    if (person) this.people.push(person);
+    return person;
   }
 
   snapshot() {
