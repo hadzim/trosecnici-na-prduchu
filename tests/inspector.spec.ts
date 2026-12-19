@@ -84,7 +84,7 @@ test('panel políčka nabízí jen přípustné stavby a nepoužívá comboboxy'
   await page.locator('#build-menu-button').click();
   await expect(page.locator('[data-build-kind=house]')).toBeVisible();
   await selectOnMap(page);
-  await expect(page.locator('[data-action]')).toHaveCount(9);
+  await expect(page.locator('[data-action]')).toHaveCount(10);
   await page.locator('[data-action=build]').click();
   await expect(page.locator('[data-action=build]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#context-content select')).toHaveCount(0);

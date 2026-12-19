@@ -23,11 +23,13 @@ import {
   buildable,
   findPathToAny,
   isCarrier,
+  key,
   type Cell,
   type DeathSite,
   type InventoryItem,
   type Settler,
   type WorkAction,
+  walkable,
 } from './settlers';
 import { StableSystem, type StableSystemHost } from './stable-system';
 import { hasBow, leaveTower, TOWER_CAPACITY } from './tower-defense';
@@ -72,6 +74,9 @@ const BOW_RANGE = 5;
 const BOW_DAMAGE = 30;
 const BOW_SHOT_SECONDS = 1;
 export type BowShot = (person: Settler, predator: WorldObject) => void;
+export interface TerrainChange extends Cell {
+  terrain: 'grass' | 'shallows';
+}
 
 export class Settlement {
   private systemContext = this.createSystemContext();
@@ -97,6 +102,7 @@ export class Settlement {
       setAction: (...args: Parameters<EquipmentSystemHost['setAction']>) =>
         owner.setAction(...args),
       assign: (...args: Parameters<WorkerSystemHost['assign']>) => owner.assign(...args),
+      assignTerrain: (person: Settler) => owner.assignTerrain(person),
       get jobs() {
         return owner.jobs;
       },
@@ -250,6 +256,9 @@ export class Settlement {
   private harvestPiles = new Map<string, number>();
   private groundTargets = new Map<string, number>();
   private buildingTargets = new Map<string, string>();
+  private terrainTargets = new Map<string, TerrainChange>();
+  private terrainEdits = new Map<string, TerrainChange>();
+  terrainRevision = 0;
   private buildingSerial = 0;
   private carrierSerial = 0;
   private corrals = new Map<string, CorralSimulation>();
@@ -288,6 +297,8 @@ export class Settlement {
       harvestPiles: [...this.harvestPiles],
       groundTargets: [...this.groundTargets],
       buildingTargets: [...this.buildingTargets],
+      terrainTargets: [...this.terrainTargets],
+      terrainEdits: [...this.terrainEdits.values()],
       escorts: this.stableSystem.snapshotEscorts(),
       corrals: this.buildings
         .filter((b) => b.kind === 'stable' && b.progress >= 1)
@@ -312,6 +323,8 @@ export class Settlement {
     this.harvestPiles = new Map(saved.harvestPiles);
     this.groundTargets = new Map(saved.groundTargets);
     this.buildingTargets = new Map(saved.buildingTargets);
+    this.terrainTargets = new Map(saved.terrainTargets ?? []);
+    for (const edit of saved.terrainEdits ?? []) this.applyTerrainChange(edit);
     this.stableSystem.restoreEscorts(saved.escorts);
     for (const [id, state] of saved.corrals) {
       const building = this.buildings.find((b) => b.id === id);
@@ -410,6 +423,7 @@ export class Settlement {
     this.groundTargets.delete(person.id);
     this.resourceTargets.delete(person.id);
     this.buildingTargets.delete(person.id);
+    this.terrainTargets.delete(person.id);
     this.jobs.delete(person.id);
     person.action = action;
     person.sheltered = undefined;
@@ -593,7 +607,7 @@ export class Settlement {
   removeCarrier(id: string): boolean {
     return this.stableSystem.removeCarrier(id);
   }
-  private approach(person: Settler, target: Cell) {
+  private approach(person: Settler, target: Cell, adjacentOnly = false) {
     const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
     const start = moving ? person.path[0] : { x: person.x, y: person.y };
     if (!start) return false;
@@ -602,6 +616,7 @@ export class Settlement {
     const size = targetSize(target);
     for (let dx = -1; dx <= size; dx++)
       for (let dy = -1; dy <= size; dy++) {
+        if (adjacentOnly && dx === 0 && dy === 0) continue;
         if (dx >= 0 && dx < size && dy >= 0 && dy < size && size > 1) continue;
         const cell = { x: Math.round(target.x) + dx, y: Math.round(target.y) + dy };
         if (dist(cell, target) > 1.15) continue;
@@ -617,7 +632,7 @@ export class Settlement {
       return false;
     if (kind === 'build' && !person.inventory.some((i) => i.kind === 'hammer' && i.quantity > 0))
       return false;
-    if (person.health <= 0 || !this.approach(person, position)) return false;
+    if (person.health <= 0 || !this.approach(person, position, kind === 'terrain')) return false;
     person.sheltered = undefined;
     this.jobs.set(person.id, { kind, target, progress: 0 });
     return true;
@@ -749,6 +764,89 @@ export class Settlement {
     this.groundTargets.set(person.id, index);
     this.choose(person);
   }
+  terrainChangeAt(cell: Cell): TerrainChange | undefined {
+    if (!Number.isInteger(cell.x) || !Number.isInteger(cell.y)) return;
+    const tile = this.world.tileAt(cell.x, cell.y);
+    if (
+      !tile ||
+      this.blocked.has(key(cell)) ||
+      this.drops.some(
+        (drop) =>
+          Math.round(drop.x) === cell.x &&
+          Math.round(drop.y) === cell.y &&
+          drop.items.some((item) => item.quantity > 0),
+      )
+    )
+      return;
+    if (tile.terrain === 'grass' || tile.terrain === 'sand')
+      return { x: cell.x, y: cell.y, terrain: 'shallows' };
+    if (
+      tile.terrain !== 'sea' ||
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => walkable(this.world, this.blocked, { x: cell.x + dx, y: cell.y + dy }))
+    )
+      return { x: cell.x, y: cell.y, terrain: 'grass' };
+  }
+  targetTerrain(person: Settler, cell: Cell) {
+    const change = this.terrainChangeAt(cell);
+    if (!change || isCarrier(person) || person.health <= 0 || !this.allowsAction('terrain'))
+      return false;
+    this.setAction(person, 'terrain');
+    this.terrainTargets.set(person.id, change);
+    this.choose(person);
+    return true;
+  }
+  private assignTerrain(person: Settler) {
+    const change = this.terrainTargets.get(person.id);
+    if (change && this.assign(person, 'terrain', key(change), change)) return;
+    this.terrainTargets.delete(person.id);
+    person.workStatus = 'K políčku není cesta';
+  }
+  private applyTerrainChange(edit: TerrainChange) {
+    const tile = this.world.tileAt(edit.x, edit.y);
+    if (!tile) return;
+    tile.terrain = edit.terrain;
+    this.terrainEdits.set(key(edit), edit);
+    this.terrainRevision++;
+  }
+  private advanceTerrain(person: Settler, job: Job, dt: number) {
+    const change = this.terrainTargets.get(person.id);
+    if (
+      !change ||
+      this.terrainChangeAt(change)?.terrain !== change.terrain ||
+      !this.has(person, 'spade')
+    ) {
+      this.terrainTargets.delete(person.id);
+      this.cancelJob(person);
+      person.workStatus = 'Úprava terénu se zastavila';
+      return;
+    }
+    if (person.path.length) {
+      person.workStatus = 'Jde upravit terén';
+      return;
+    }
+    if (dist(person, change) > 1.15 || dist(person, change) < 0.1) {
+      if (!this.approach(person, change, true)) {
+        this.terrainTargets.delete(person.id);
+        this.cancelJob(person);
+        person.workStatus = 'K políčku není cesta';
+      }
+      return;
+    }
+    job.working = true;
+    job.progress += dt / days(1);
+    person.workStatus = `${change.terrain === 'grass' ? 'Zasypává vodu' : 'Hloubí vodu'} · ${Math.min(100, Math.round(job.progress * 100))} %`;
+    if (job.progress >= 1) {
+      this.applyTerrainChange(change);
+      this.terrainTargets.delete(person.id);
+      this.cancelJob(person);
+      person.workStatus = 'Terén upraven';
+    }
+  }
   private needsCargo(building: Building, person: Settler): boolean {
     return this.logisticsSystem.needsCargo(building, person);
   }
@@ -865,6 +963,10 @@ export class Settlement {
           dt,
           onShot,
         );
+        continue;
+      }
+      if (job.kind === 'terrain') {
+        this.advanceTerrain(person, job, dt);
         continue;
       }
       const building = this.buildings.find((b) => b.id === job!.target),
@@ -1114,6 +1216,10 @@ export class Settlement {
     }
   }
   private choose(person: Settler): void {
+    if (person.action === 'terrain' && !this.terrainTargets.has(person.id)) {
+      person.workStatus ??= 'Vyber políčko k úpravě';
+      return;
+    }
     return this.workerSystem.choose(person);
   }
 }

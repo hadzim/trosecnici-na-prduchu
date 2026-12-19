@@ -15,11 +15,21 @@ export const toolFor = (action: WorkAction) =>
       ? 'pickaxe'
       : action === 'build'
         ? 'hammer'
-        : action === 'catch'
-          ? 'rope'
-          : undefined;
+        : action === 'terrain'
+          ? 'spade'
+          : action === 'catch'
+            ? 'rope'
+            : undefined;
 export const toolName = (tool: string) =>
-  tool === 'axe' ? 'sekeru' : tool === 'hammer' ? 'kladivo' : tool === 'rope' ? 'lano' : 'krumpáč';
+  tool === 'axe'
+    ? 'sekeru'
+    : tool === 'hammer'
+      ? 'kladivo'
+      : tool === 'rope'
+        ? 'lano'
+        : tool === 'spade'
+          ? 'rýč'
+          : 'krumpáč';
 export const isTool = (kind: string) =>
   (TOOL_KINDS as readonly string[]).includes(kind) || isEquipment(kind);
 export const count = (items: Record<string, number>) =>

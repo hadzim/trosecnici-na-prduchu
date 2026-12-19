@@ -164,6 +164,7 @@ export class IslandScene extends Phaser.Scene {
   private initialSeed: number;
   private terrain!: Phaser.GameObjects.Graphics;
   private terrainImages: Phaser.GameObjects.RenderTexture[] = [];
+  private renderedTerrainRevision = 0;
   private grid!: Phaser.GameObjects.Graphics;
   private selection!: Phaser.GameObjects.Graphics;
   private water!: Phaser.GameObjects.Graphics;
@@ -337,8 +338,6 @@ export class IslandScene extends Phaser.Scene {
     if (!this.options.predators) {
       this.world.objects = this.world.objects.filter((object) => object.category !== 'predators');
     }
-    this.drawTerrain();
-    const random = randomFrom(seed ^ 0xabcd);
     for (const object of this.world.objects) {
       const pos = toWorld(object.x, object.y);
       const art = this.objectTexture(object);
@@ -359,15 +358,6 @@ export class IslandScene extends Phaser.Scene {
       this.people = createSettlers(this.world, this.blocked);
       for (const person of this.people) person.lives = this.options.lives;
     }
-    this.wildlife = new WildlifeSimulation(
-      this.world,
-      this.people,
-      this.blocked,
-      () => towerZones(this.settlement?.buildings ?? [], this.people),
-      { predators: this.options.predators },
-    );
-    if (saved) this.wildlife.restore(saved.wildlife);
-    this.syncWildlifeArt();
     this.settlement = new Settlement(
       this.world,
       this.people,
@@ -376,6 +366,17 @@ export class IslandScene extends Phaser.Scene {
       this.options.campaign ? new Campaign(saved?.campaignStep) : undefined,
     );
     if (saved) this.settlement.restore(saved.settlement);
+    this.drawTerrain();
+    this.renderedTerrainRevision = this.settlement.terrainRevision;
+    this.wildlife = new WildlifeSimulation(
+      this.world,
+      this.people,
+      this.blocked,
+      () => towerZones(this.settlement.buildings, this.people),
+      { predators: this.options.predators },
+    );
+    if (saved) this.wildlife.restore(saved.wildlife);
+    this.syncWildlifeArt();
     this.simulation = new GameSimulation(
       this.world,
       this.people,
@@ -391,6 +392,16 @@ export class IslandScene extends Phaser.Scene {
     }
     this.peopleSignature = '';
     this.notifyPeople();
+    this.resetWaves();
+    this.drawMinimapBase();
+    this.fit();
+    this.hooks.ready(this.world);
+    this.hooks.select(null);
+  }
+
+  private resetWaves() {
+    this.waves = [];
+    const random = randomFrom(this.world.seed ^ 0xabcd);
     for (let i = 0; i < 120; i++) {
       const x = (random() - 0.5) * 9000;
       const y = (random() - 0.5) * 5200;
@@ -400,10 +411,6 @@ export class IslandScene extends Phaser.Scene {
         this.waves.push({ x, y, length: 10 + random() * 22, phase: random() * Math.PI * 2 });
     }
     this.lastWaterFrame = -1;
-    this.drawMinimapBase();
-    this.fit();
-    this.hooks.ready(this.world);
-    this.hooks.select(null);
   }
 
   private drawTerrain() {
@@ -807,6 +814,9 @@ export class IslandScene extends Phaser.Scene {
         break;
       case 'move':
         this.movePerson(command.tile.x, command.tile.y);
+        break;
+      case 'terrain':
+        this.settlement.targetTerrain(person, command.tile);
         break;
     }
     this.notifyPeople();
@@ -1572,6 +1582,12 @@ export class IslandScene extends Phaser.Scene {
         ),
         dateLabel = document.querySelector('#game-date');
       if (dateLabel && dateLabel.textContent !== date) dateLabel.textContent = date;
+      if (this.renderedTerrainRevision !== this.settlement.terrainRevision) {
+        this.renderedTerrainRevision = this.settlement.terrainRevision;
+        this.drawTerrain();
+        this.resetWaves();
+        this.drawMinimapBase();
+      }
     }
     this.syncPeopleArt();
     this.syncStableAnimals(this.gamePaused || this.motionPaused ? 0 : dt);

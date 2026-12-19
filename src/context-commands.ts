@@ -18,6 +18,7 @@ export type ContextCommand = { hint: CursorCommandHint } & (
   | { kind: 'catch' | 'hunt'; object: WorldObject }
   | { kind: 'build' | 'shelter' | 'supply'; building: Building }
   | { kind: 'move'; tile: Cell }
+  | { kind: 'terrain'; tile: Cell }
   | { kind: 'blocked'; message: string }
 );
 export interface CommandContext {
@@ -61,7 +62,10 @@ export class ContextCommands {
         ? command.action
         : command.kind === 'drop' || command.kind === 'supply'
           ? 'carry'
-          : command.kind === 'build' || command.kind === 'catch' || command.kind === 'hunt'
+          : command.kind === 'build' ||
+              command.kind === 'catch' ||
+              command.kind === 'hunt' ||
+              command.kind === 'terrain'
             ? command.kind
             : undefined;
     if (action && !this.host.settlement.allowsAction(action)) {
@@ -84,6 +88,23 @@ export class ContextCommands {
       hint: { label, icon, available: false, detail: message },
     });
     if (person.health <= 0) return blocked('Postava se vrací k lodi', 'Počkej na oživení postavy.');
+    const tile = this.host.screenToTile(x, y);
+    if (!isCarrier(person) && person.action === 'terrain') {
+      const change = this.host.settlement.terrainChangeAt(tile);
+      if (!change)
+        return blocked('Upravit terén', 'Políčko je obsazené nebo mimo dosah břehu.', 'terrain');
+      return {
+        kind: 'terrain',
+        tile,
+        hint: this.toolHint(
+          change.terrain === 'grass' ? 'Zasypat vodu' : 'Vyhloubit mělkou vodu',
+          'terrain',
+          'spade',
+          'rýč',
+          `Políčko ${tile.x + 1}, ${tile.y + 1}`,
+        ),
+      };
+    }
     const loose = this.host.pickDrop(x, y);
     if (loose !== null)
       return {
@@ -93,7 +114,6 @@ export class ContextCommands {
       };
     const object = this.host.pickObject(x, y),
       building = this.host.pickBuilding(x, y);
-    const tile = this.host.screenToTile(x, y);
     if (isCarrier(person)) {
       if (building && constructionWork(building))
         return {

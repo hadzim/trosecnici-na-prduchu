@@ -13,6 +13,7 @@ export const ACTIONS: Partial<Record<WorkAction, string>> = {
   gather: 'Sbírat bobule',
   mine: 'Vytěžit nerost',
   build: 'Stavět',
+  terrain: 'Úprava terénu',
   carry: 'Nosit předměty',
   auto: 'Automatika',
 };
@@ -27,6 +28,7 @@ export const ITEMS: Record<string, string> = {
   axe: 'Sekera',
   pickaxe: 'Krumpáč',
   hammer: 'Kladivo',
+  spade: 'Rýč',
   rope: 'Lano',
   steel: 'Ocel',
   sword: 'Meč',
@@ -169,6 +171,7 @@ export function demolitionRefund(building: Building): InventoryItem[] {
 export interface Job {
   kind:
     | 'resource'
+    | 'terrain'
     | 'hunt'
     | 'build'
     | 'supply'

@@ -262,4 +262,17 @@ test('nové budovy se vejdou do stavebního menu i na mobilu', async ({ page }) 
   });
   await expect(page.locator('#building-detail .storage-items')).not.toContainText('Lano');
   await expect(page.locator('[data-produce=rope]')).toBeVisible();
+  await expect(page.locator('[data-produce=spade]')).toBeVisible();
+  await page.evaluate(() => {
+    const s = (window as any).prduch;
+    s.settlement.storages.find((store: any) => store.id === 'mobile-toolshop').items = {
+      wood: 1,
+      steel: 1,
+    };
+    s.hooks.settlement(s.settlement);
+  });
+  const spade = page.locator('[data-produce=spade]');
+  await expect(spade).toHaveAttribute('title', 'Vyrobit');
+  await spade.click();
+  await expect(page.locator('[data-production-count=spade]')).toHaveText('1');
 });

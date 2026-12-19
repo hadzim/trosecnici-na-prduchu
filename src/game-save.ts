@@ -6,7 +6,7 @@ import { RECIPES } from './production';
 import type { Settlement } from './settlement';
 import { APPEARANCES, type DeathSite, type Settler } from './settlers';
 import type { WildlifeSnapshot } from './wildlife';
-import { SPECIES, type WorldObject } from './world';
+import { MAP_SIZE, SPECIES, type WorldObject } from './world';
 
 export const SAVE_KEY = 'prduch-game-v1';
 export const SAVE_LIMIT = 4 * 1024 * 1024;
@@ -40,6 +40,15 @@ const member = (value: unknown, values: readonly string[]) =>
 const list = (value: unknown, check: (item: unknown) => boolean): value is unknown[] =>
   Array.isArray(value) && value.every(check);
 const cell = (value: unknown) => record(value) && number(value.x) && number(value.y);
+const terrainChange = (value: unknown) =>
+  record(value) &&
+  number(value.x) &&
+  natural(value.x) &&
+  value.x < MAP_SIZE &&
+  number(value.y) &&
+  natural(value.y) &&
+  value.y < MAP_SIZE &&
+  member(value.terrain, ['grass', 'shallows']);
 const optional = (value: unknown, check: (item: unknown) => boolean) =>
   value === undefined || check(value);
 const pairs = (value: unknown, check: (item: unknown) => boolean) =>
@@ -185,6 +194,7 @@ function settlement(value: unknown) {
         number(job.progress) &&
         member(job.kind, [
           'resource',
+          'terrain',
           'hunt',
           'build',
           'supply',
@@ -205,6 +215,8 @@ function settlement(value: unknown) {
     pairs(value.harvestPiles, natural) &&
     pairs(value.groundTargets, natural) &&
     pairs(value.buildingTargets, id) &&
+    optional(value.terrainTargets, (targets) => pairs(targets, terrainChange)) &&
+    optional(value.terrainEdits, (edits) => list(edits, terrainChange)) &&
     pairs(value.corrals, wildlife) &&
     list(
       value.escorts,

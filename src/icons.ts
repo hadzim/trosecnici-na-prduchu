@@ -5,12 +5,15 @@ const pickaxe =
   '<path d="m7 21 8-16" stroke="#b58a54" stroke-width="3"/><path d="M4 8Q14 0 22 12L14 7Z" fill="#c6dadd" stroke="#607e88"/>';
 const hammer =
   '<path d="m5 21 10-14" stroke="#b58a54" stroke-width="3"/><path d="m9 5 4-4 10 7-4 5Z" fill="#b7d2d6" stroke="#526f79"/>';
+const spade =
+  '<path d="m7 4 3-2 2 3-3 2Zm3 3 6 8" fill="none" stroke="#c49b5c" stroke-width="2.5"/><path d="m11 16 7-5 4 6q0 4-4 5Z" fill="#afc7cc" stroke="#56747d"/>';
 const ore = (color: string) =>
   `<path d="m4 18 2-9 7-5 7 6 1 9-10 3Z" fill="${color}" stroke="#344e52"/><path d="m6 9 7 4 7-3m-7 3-2 9" fill="none" stroke="#ffffff" opacity=".4"/>`;
 const itemPaths: Record<string, string> = {
   axe,
   pickaxe,
   hammer,
+  spade,
   steel:
     '<path d="m3 9 14-4 5 5-14 5Z" fill="#d3dfe0"/><path d="m3 9 5 6 14-5v5L8 20l-5-6Z" fill="#829eac"/>',
   sword:
@@ -40,6 +43,7 @@ const actionPaths: Record<string, string> = {
   catch:
     '<path d="M8 19c-4-3-2-10 3-12s10 2 9 7-8 7-11 4" fill="none" stroke="#d3aa6c" stroke-width="2.2"/><path d="m17 11 4-6" stroke="#e8eccc" stroke-width="2" stroke-linecap="round"/>',
   build: hammer,
+  terrain: spade,
   carry:
     '<path d="m6 8 6-3 6 3-6 3Z" fill="#e3bd78"/><path d="m6 8 6 3v9l-6-3Z" fill="#ae8051"/><path d="m12 11 6-3v9l-6 3Z" fill="#c79c60"/><path d="M3 11v7l5 4m13-11v7l-5 4" fill="none" stroke="#e9d999" stroke-width="2.5"/>',
   auto: '<path d="m12 2 2.5 6 6.5 1-5 4 1.5 7-5.5-3.5L6 20l1-7-5-4 7-1Z" fill="#e8cb68" stroke="#fff0ad"/>',

@@ -16,7 +16,9 @@ export class GameSimulation {
 
   advanceSettlement(dt: number, animalsPaused: boolean, onShot?: BowShot) {
     const date = this.calendar.advance(dt);
+    const terrainRevision = this.settlement.terrainRevision;
     this.settlement.update(dt, !animalsPaused, onShot);
+    if (this.settlement.terrainRevision !== terrainRevision) this.wildlife.refreshHabitat();
     return date;
   }
 

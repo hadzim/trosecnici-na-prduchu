@@ -15,6 +15,7 @@ export const RECIPES: Record<string, Recipe> = {
   axe: { building: 'toolshop', inputs: { wood: 1, steel: 1 }, seconds: days(1) },
   pickaxe: { building: 'toolshop', inputs: { wood: 1, steel: 2 }, seconds: days(2) },
   hammer: { building: 'toolshop', inputs: { wood: 1, steel: 1 }, seconds: days(1) },
+  spade: { building: 'toolshop', inputs: { wood: 1, steel: 1 }, seconds: days(1) },
   rope: { building: 'toolshop', inputs: { wood: 2 }, seconds: days(1) },
   sword: { building: 'smithy', inputs: { steel: 2, wood: 1 }, seconds: days(2) },
   shield: { building: 'smithy', inputs: { wood: 2, steel: 1, rope: 1 }, seconds: days(2) },

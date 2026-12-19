@@ -8,6 +8,7 @@ export const ITEM_PRIORITY: Record<string, number> = {
   axe: 3,
   pickaxe: 3,
   hammer: 3,
+  spade: 3,
   rope: 3,
   sword: 4,
   shield: 4,

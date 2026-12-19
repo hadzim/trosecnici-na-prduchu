@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { compareEconomicDemand } from '../../src/economy';
 import { inventoryTotals } from '../../src/inventory';
 import { generateWorld, type World } from '../../src/world';
-import { advanceSettler, createSettlers, type DeathSite } from '../../src/settlers';
+import { advanceSettler, createSettlers, terrainSpeed, type DeathSite } from '../../src/settlers';
 import { Settlement } from '../../src/settlement';
 import type { Building } from '../../src/definitions';
 import { GameSimulation } from '../../src/simulation';
@@ -112,6 +112,44 @@ test('upgrading a house needs deliveries and hammer work before it doubles occup
     { kind: 'wood', quantity: 3 },
     { kind: 'stone', quantity: 1 },
   ]);
+});
+
+test('a settler fetches a spade, digs from the next tile and can later fill the water', () => {
+  const { world, blocked, people, settlement, drops } = fixture();
+  const person = people[0];
+  const tile = world.tiles.find(
+    (tile) =>
+      tile.terrain === 'grass' &&
+      !blocked.has(`${tile.x},${tile.y}`) &&
+      world.tileAt(tile.x - 1, tile.y)?.terrain === 'grass' &&
+      !blocked.has(`${tile.x - 1},${tile.y}`),
+  )!;
+  Object.assign(person, { x: tile.x - 1, y: tile.y, inventory: [] });
+  Object.assign(settlement.storages[0], { x: person.x, y: person.y, items: { spade: 1 } });
+  drops.push({ x: tile.x, y: tile.y, ownerId: person.id, items: [{ kind: 'wood', quantity: 1 }] });
+  assert.equal(settlement.targetTerrain(person, tile), false);
+  drops.pop();
+  assert.equal(settlement.targetTerrain(person, tile), true);
+  assert.equal(settlement.jobs.get(person.id)?.kind, 'tool');
+  settlement.update(0, false);
+  assert.deepEqual(person.inventory, [{ kind: 'spade', quantity: 1 }]);
+  settlement.update(days(0.5), false);
+  assert.equal(tile.terrain, 'grass');
+  assert.equal(settlement.jobs.get(person.id)?.progress, 0.5);
+  settlement.update(days(0.5), false);
+  assert.equal(tile.terrain, 'shallows');
+  assert.equal(person.x, tile.x - 1);
+  assert.equal(terrainSpeed(world, tile), 0.5);
+  assert.equal(settlement.canPlace(tile.x, tile.y, 'tower'), false);
+
+  const restored = fixture();
+  restored.settlement.restore(structuredClone(settlement.snapshot()));
+  assert.equal(restored.world.tileAt(tile.x, tile.y)?.terrain, 'shallows');
+  assert.equal(settlement.targetTerrain(person, tile), true);
+  settlement.update(days(1), false);
+  assert.equal(tile.terrain, 'grass');
+  assert.equal(settlement.canPlace(tile.x, tile.y, 'tower'), true);
+  assert.equal(settlement.storages[0].items.spade, 0);
 });
 
 test('construction outranks a much larger factory or reserve request', () => {

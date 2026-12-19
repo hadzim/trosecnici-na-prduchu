@@ -68,6 +68,15 @@ function smallItem(g: G, kind: string) {
     g.lineStyle(2.6, 0xb08a55);
     g.lineBetween(32, 12, 39, 6);
   } else if (isToolItem(kind)) {
+    if (kind === 'spade') {
+      g.lineStyle(3, 0xbc9159);
+      g.lineBetween(11, 6, 28, 23);
+      g.strokeEllipse(10, 5, 9, 6);
+      poly(g, [23, 24, 31, 16, 42, 27, 38, 35, 29, 34], 0xa2bbc3);
+      g.lineStyle(1.5, 0xe7eeeb);
+      g.lineBetween(42, 27, 38, 35);
+      return;
+    }
     g.lineStyle(4, 0xb58a54);
     g.lineBetween(10, 34, 29, 8);
     if (kind === 'axe') {
@@ -118,6 +127,15 @@ function smallItem(g: G, kind: string) {
   }
 }
 function heldTool(g: G, kind: string) {
+  if (kind === 'spade') {
+    g.lineStyle(5, 0xb58a54);
+    g.lineBetween(26, 22, 52, 65);
+    g.strokeEllipse(24, 19, 13, 9);
+    poly(g, [41, 65, 55, 55, 71, 74, 65, 87, 52, 84], 0xa6c0c8);
+    g.lineStyle(2, 0xe5efeb);
+    g.lineBetween(71, 74, 65, 87);
+    return;
+  }
   if (kind === 'rope') {
     g.lineStyle(5, 0xc9a46a);
     g.strokeEllipse(48, 44, 34, 22);

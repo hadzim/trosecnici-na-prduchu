@@ -25,7 +25,7 @@ Při stejné poptávce rozhoduje pořadí předmětů:
 
   1. Dřevo.
   2. Kámen.
-  3. Nástroje: sekera, krumpáč, kladivo a lano.
+  3. Nástroje: sekera, krumpáč, kladivo, rýč a lano.
   4. Výzbroj: meč, štít, luk a brnění.
   5. Rudy a kovy: železo, uhlí, zlato a ocel.
 
@@ -184,6 +184,7 @@ Výrobna nástrojů:
   Vstupy: dřevo, ocel.
   Sekera: 1 dřevo + 1 ocel; výroba 1 den.
   Krumpáč: 1 dřevo + 2 oceli; výroba 2 dny.
+  Rýč: 1 dřevo + 1 ocel; výroba 1 den.
   Kladivo: 1 dřevo + 1 ocel; výroba 1 den.
   Lano: 2 dřeva; výroba 1 den.
   Lano je zde výrobek, nikoli vstupní surovina.
@@ -376,6 +377,12 @@ nebo čekání na něj. U věže bez luku, obsazené věže, plného domu
 a neprůchodného místa ukazuje nedostupnost a důvod. Věž pojme jen
 jednoho lučištníka, včetně rezervace pro postavu, která k ní jde.
 Nápověda odpovídá stejnému rozhodování jako samotné pravé kliknutí.
+Při akci „Úprava terénu“ pravé kliknutí zadá práci rýčem.
+Postava si nejdřív obstará rýč a pracuje ze sousedního políčka.
+Za jeden herní den vyhloubí z trávy či písku mělčinu, nebo
+zasype vodu na trávu. Hluboké moře lze zasypat jen u průchodného
+břehu. Stavby, ohrady, přírodní překážky a odložené předměty
+chrání políčko před úpravou. Úpravy i zadané práce se ukládají.
 Při tažení mapy, umisťování budovy a po opuštění mapy se skryje.
 Tažení mapy zůstává na pravém tlačítku; na mobilu se mapa posouvá
 tažením dvěma prsty.

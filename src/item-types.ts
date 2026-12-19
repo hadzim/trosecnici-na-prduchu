@@ -9,6 +9,7 @@ export const ITEM_IDS = [
   'axe',
   'pickaxe',
   'hammer',
+  'spade',
   'rope',
   'steel',
   'sword',

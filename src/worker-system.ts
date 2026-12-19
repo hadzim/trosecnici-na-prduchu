@@ -57,6 +57,7 @@ export interface WorkerSystemHost {
   fetchReserve(person: Settler, kind: string): boolean;
   fetchProductionOutput(person: Settler): boolean;
   fetchFood(person: Settler): boolean;
+  assignTerrain(person: Settler): void;
   needsCargo(building: Building, person: Settler): boolean;
   stores(person: Settler): Storage[];
   jobs: Map<string, Job>;
@@ -195,6 +196,10 @@ export class WorkerSystem {
       return;
     }
     if (effective === 'move') return;
+    if (effective === 'terrain') {
+      this.host.assignTerrain(person);
+      return;
+    }
     if (effective === 'build') {
       const sites = this.host.sites(person),
         preferred = sites.find((b) => b.id === this.host.buildingTargets.get(person.id));
