@@ -76,6 +76,53 @@ function flatWorld(): World {
   };
 }
 
+test('workers supply the charcoal kiln and foundry orders produce physical coal and gold bricks', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const [person] = createSettlers(world, blocked);
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, [person], blocked, drops);
+  const kiln = settlement.place('charcoal', 5, 5)!;
+  const foundry = settlement.place('foundry', 10, 5)!;
+  kiln.progress = foundry.progress = 1;
+  settlement.setAction(person, 'move');
+  settlement.update(0, false);
+  const kilnStore = settlement.storages.find((store) => store.id === kiln.id)!;
+  const foundryStore = settlement.storages.find((store) => store.id === foundry.id)!;
+  foundryStore.items = { iron: 5, coal: 5 };
+  settlement.storages[0].items = { wood: 3, gold: 1 };
+  Object.assign(person, { x: 4, y: 5, action: 'carry', inventory: [] });
+  assert.deepEqual(settlement.factoryDemand, { wood: 5 });
+  assert.equal(settlement.queueProduction(kiln.id, 'coal'), true);
+  assert.equal(settlement.queueProduction(foundry.id, 'goldBrick'), true);
+  assert.deepEqual(settlement.factoryDemand, { wood: 5, gold: 1 });
+  for (
+    let i = 0;
+    i < 1600 &&
+    (!kiln.production?.[0] || kiln.production[0].waiting || foundry.production?.[0]?.waiting);
+    i++
+  ) {
+    settlement.update(0.05, false);
+    advanceSettler(person, 0.05, world);
+    if (!kiln.production?.length && !foundry.production?.length) break;
+  }
+  assert.equal(settlement.warehouseStock.wood, 0);
+  assert.equal(settlement.warehouseStock.gold, 0);
+  assert.equal(kilnStore.items.wood, 0);
+  assert.equal(foundryStore.items.gold, 0);
+  assert.equal(foundryStore.items.coal, 4);
+  settlement.setAction(person, 'move');
+  settlement.update(days(1), false);
+  assert.ok(
+    drops.some((drop) => drop.ownerId === kiln.id && drop.items.some((i) => i.kind === 'coal')),
+  );
+  assert.ok(
+    drops.some(
+      (drop) => drop.ownerId === foundry.id && drop.items.some((i) => i.kind === 'goldBrick'),
+    ),
+  );
+});
+
 test('market exchanges ordinary stock atomically and leaves one resource at its entrance', () => {
   const world = flatWorld();
   const blocked = new Set(['1,1']);

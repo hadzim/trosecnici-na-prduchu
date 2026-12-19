@@ -17,6 +17,7 @@ export const ITEM_PRIORITY: Record<string, number> = {
   iron: 5,
   coal: 5,
   gold: 5,
+  goldBrick: 5,
   steel: 5,
 } satisfies Record<ItemKind, number>;
 export const RESERVE_TARGETS: Record<string, number> = { wood: 20, stone: 20 };

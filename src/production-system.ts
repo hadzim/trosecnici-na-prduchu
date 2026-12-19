@@ -1,5 +1,11 @@
 import { compareDemand } from './economy';
-import { factoryEntrance, factoryInputs, isFactory, RECIPES } from './production';
+import {
+  FACTORY_INPUT_CAPACITY,
+  factoryEntrance,
+  factoryInputs,
+  isFactory,
+  RECIPES,
+} from './production';
 import { type Cell, type InventoryItem } from './settlers';
 
 import { Building, FOOTPRINTS, Storage } from './definitions';
@@ -15,6 +21,7 @@ export class ProductionSystem {
   updateProduction(dt: number) {
     for (const building of this.host.buildings)
       if (building.progress >= 1 && isFactory(building.kind)) {
+        const capacity = factoryInputs(building.kind).length * FACTORY_INPUT_CAPACITY;
         let store = this.host.storages.find((s) => s.id === building.id);
         if (!store) {
           store = {
@@ -22,12 +29,12 @@ export class ProductionSystem {
             x: building.x,
             y: building.y,
             size: FOOTPRINTS[building.kind],
-            capacity: factoryInputs(building.kind).length * 5,
+            capacity,
             items: {},
             factory: building.kind,
           };
           this.host.storages.push(store);
-        }
+        } else store.capacity = capacity;
         building.production ??= [];
         let current = building.production.find((job) => !job.waiting);
         if (!current) {
@@ -88,7 +95,9 @@ export class ProductionSystem {
     if (!job.waiting) {
       const store = this.host.storages.find((s) => s.id === id);
       for (const [kind, quantity] of Object.entries(RECIPES[item].inputs)) {
-        const returned = store ? Math.min(quantity, Math.max(0, 5 - (store.items[kind] ?? 0))) : 0;
+        const returned = store
+          ? Math.min(quantity, Math.max(0, FACTORY_INPUT_CAPACITY - (store.items[kind] ?? 0)))
+          : 0;
         if (store && returned) store.items[kind] = (store.items[kind] ?? 0) + returned;
         if (returned < quantity)
           this.host.dropItems(

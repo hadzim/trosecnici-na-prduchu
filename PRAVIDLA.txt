@@ -50,8 +50,9 @@ Automatika dává dokončení takto zásobené stavby přednost před
 prací pro výrobny a před doplňováním zásob.
 
 Dokončené výrobny požadují své vstupní suroviny do kapacity
-5 kusů od každého vstupu. Poptávka existuje i bez výrobní objednávky.
-Po naplnění konkrétního vstupu zanikne; po jeho spotřebování se obnoví.
+5 kusů od každého vstupu. Slévárna poptává zlato podle čekajících
+objednávek cihel. U ostatních vstupů existuje poptávka i bez objednávky.
+Po naplnění konkrétního vstupu poptávka zanikne a po spotřebování se obnoví.
 
 Slévárna má například železo 5/5 a uhlí 0/5. Po železe už není
 poptávka, po uhlí ano. Automatika proto vybírá ložisko uhlí místo
@@ -180,8 +181,13 @@ například „3× Sekera“.
 Každá vstupní komodita má vlastní kapacitu 5 kusů.
 
 Slévárna:
-  Vstupy: železo, uhlí.
+  Vstupy: železo, uhlí, zlato.
   Ocel: 1 železo + 1 uhlí; výroba 1 den.
+  Zlatá cihla: 1 zlato + 1 uhlí; výroba 1 den.
+
+Uhlíř:
+  Vstup: dřevo. Zásobu doplňují trosečníci.
+  Uhlí: 3 dřeva; výroba 1 den. Uhlí lze odnést přímo do slévárny.
 
 Výrobna nástrojů:
   Vstupy: dřevo, ocel.
@@ -245,7 +251,7 @@ ve skladech, na zemi a dodané k rozestavěným budovám.
 Zabudovaný materiál hotových staveb už nepočítá jako volné předměty.
 Tento celkový přehled je odlišný od nastavitelné cílové zásoby
 v běžných skladech.
-Horní lišta zobrazuje zásoby dřeva, kamene, uhlí, železa, zlata,
+Horní lišta zobrazuje zásoby dřeva, kamene, uhlí, železa, zlata, zlatých cihel,
 oceli, lan, masa a bobulí ve skladech, ve vraku a ve spižírnách.
 
 
@@ -262,12 +268,14 @@ Slévárna           3 × 3                    4      6
 Výrobna nástrojů   3 × 3                    5      4
 Kovárna            3 × 3                    4      5
 Obchodní centrum   3 × 3                    5      3
+Uhlíř              3 × 3                    3      2
+Škola              3 × 3                    5      4
 
 V dokončeném Obchodním centru se vybírají dvě různé suroviny.
 Směna odebere 10 kusů nabídnuté suroviny ze společné skladové zásoby
 a položí 1 kus požadované suroviny u vchodu, případně na volném políčku
 po obvodu. Odtud ji mohou trosečníci odnést. Ke směně lze použít
-dřevo, kámen, uhlí, železo, zlato, ocel, lana, maso a bobule.
+dřevo, kámen, uhlí, železo, zlato, zlaté cihly, ocel, lana, maso a bobule.
 
 Staví se jen na volné trávě, nikoli na písku ani ve vodě.
 Náhled ukazuje zabraná políčka a červeně označuje překážky.

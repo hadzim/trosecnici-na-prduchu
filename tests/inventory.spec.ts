@@ -104,7 +104,7 @@ test('sidebar tools open a live inventory and it fits on mobile without scrollin
   );
   await page.locator('#inventory-button').click();
   await expect(page.locator('#inventory-panel')).toBeVisible();
-  await expect(page.locator('.inventory-entry')).toHaveCount(17);
+  await expect(page.locator('.inventory-entry')).toHaveCount(18);
   await expect(page.locator('[data-item=wood] strong')).toHaveText('10');
   await expect(page.locator('[data-item=armor] strong')).toHaveText('2');
   await expect(page.locator('[data-item=axe] strong')).toHaveText('3');

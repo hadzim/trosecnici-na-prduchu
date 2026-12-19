@@ -9,6 +9,7 @@ export const ITEM_KINDS = [
     'iron',
     'coal',
     'gold',
+    'goldBrick',
     'meat',
     'berries',
     'steel',
@@ -26,6 +27,8 @@ type G = Phaser.GameObjects.Graphics;
 function smallItem(g: G, kind: string) {
   if (kind === 'steel') {
     brick(g, 24, 12, 32, 14, 9, 0xd3dfe0, 0x748e9a, 0x9cb3bd);
+  } else if (kind === 'goldBrick') {
+    brick(g, 24, 12, 32, 14, 9, 0xffe696, 0xb47c29, 0xe9ae42);
   } else if (kind === 'sword') {
     poly(g, [12, 31, 31, 2, 35, 11, 17, 34], 0xcddde1);
     g.lineStyle(3, 0xba9450);

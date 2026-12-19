@@ -3,7 +3,7 @@ import type { IslandScene } from './game';
 import { formatDuration } from './game-time';
 import { buildingIcon, itemIcon } from './icons';
 import type { View } from './panel-state';
-import { RECIPES, factoryInputs } from './production';
+import { RECIPES, factoryInputs, isFactory } from './production';
 import { BUILDING_NAMES, ITEMS, type Building } from './settlement';
 import { type World } from './world';
 
@@ -37,6 +37,7 @@ export function createFactoryPanel(context: {
     return `<div class="production-stepper" role="group" aria-label="Objednávky: ${ITEMS[item]}"><button class="production-button production-minus" data-cancel-produce="${item}" data-factory="${building.id}" aria-label="Odebrat objednávku: ${ITEMS[item]}" title="Odebrat jednu objednávku" ${count ? '' : 'disabled'}>−</button><output data-production-count="${item}" aria-label="Objednáno: ${ITEMS[item]}" aria-live="polite">${count}</output><button class="production-button production-plus${ready ? '' : ' is-waiting'}" data-produce="${item}" data-factory="${building.id}" aria-label="Přidat objednávku: ${ITEMS[item]}" title="${tooltip}">+</button></div>`;
   }
   function renderFactory(building: Building) {
+    if (!isFactory(building.kind)) return;
     const settlement = context.scene.settlement;
     const store = settlement.storages.find((s) => s.id === building.id);
     const recipes = Object.entries(RECIPES).filter(([, r]) => r.building === building.kind);

@@ -9,7 +9,7 @@ import {
 } from './settlement-helpers';
 
 import { compareDemand, compareEconomicDemand } from './economy';
-import { factoryInputs, isFactory, RECIPES } from './production';
+import { factoryInputs, factoryInputTarget, isFactory, RECIPES } from './production';
 import {
   CARRY_CAPACITY,
   inventoryCount,
@@ -269,7 +269,8 @@ export class LogisticsSystem {
     )
       return Math.max(
         0,
-        5 - (this.host.storages.find((s) => s.id === building.id)?.items[kind] ?? 0),
+        factoryInputTarget(building.kind, kind, building.production) -
+          (this.host.storages.find((s) => s.id === building.id)?.items[kind] ?? 0),
       );
     const work = constructionWork(building);
     return work && (kind === 'wood' || kind === 'stone')

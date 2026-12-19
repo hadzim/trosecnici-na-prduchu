@@ -744,6 +744,24 @@ const builders: Record<DesignKind, Record<DesignVariant, (m: Mesh) => void>> = {
   foundry: { A: foundryA, B: foundryB, C: foundryC },
   toolshop: { A: toolshopA, B: toolshopB, C: toolshopC },
 };
+export function charcoalKilnMesh() {
+  const m = new Mesh();
+  ground(m);
+  for (const [radius, height, z, color] of [
+    [0.98, 0.21, 0.16, 0xa39a83],
+    [0.9, 0.47, 0.37, 0x7d6853],
+    [0.72, 0.32, 0.84, 0x8e765d],
+    [0.49, 0.25, 1.16, 0x9d8165],
+    [0.33, 0.24, 1.41, 0x6a594b],
+  ])
+    cylinder(m, 1.02, 1.18, z, radius, height, color, 12);
+  m.box(0.75, 1.84, 0.18, 0.55, 0.32, 0.47, 0x594337);
+  m.box(0.82, 2.155, 0.21, 0.4, 0.027, 0.34, 0x352c26);
+  m.box(0.89, 2.187, 0.22, 0.24, 0.012, 0.075, 0xd86939);
+  bin(m, 2.02, 0.42, 0.72, 1.02, 'wood');
+  bin(m, 2.06, 1.78, 0.68, 0.64, 'coal');
+  return m;
+}
 export function factoryDesignMesh(kind: DesignKind, variant: DesignVariant) {
   const m = new Mesh();
   ground(m);

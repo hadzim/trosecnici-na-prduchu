@@ -25,6 +25,7 @@ export const ITEMS: Record<string, string> = {
   iron: 'Železo',
   coal: 'Uhlí',
   gold: 'Zlato',
+  goldBrick: 'Zlatá cihla',
   axe: 'Sekera',
   pickaxe: 'Krumpáč',
   hammer: 'Kladivo',
@@ -48,6 +49,7 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   foundry: { wood: 4, stone: 6 },
   toolshop: { wood: 5, stone: 4 },
   smithy: { wood: 4, stone: 5 },
+  charcoal: { wood: 3, stone: 2 },
 };
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'Dům',
@@ -68,6 +70,7 @@ export const FOOTPRINTS: Record<BuildingKind, number> = {
   foundry: 3,
   toolshop: 3,
   smithy: 3,
+  charcoal: 3,
 };
 export const CORRAL_COST = 3;
 export const CAPACITY_UPGRADES = {

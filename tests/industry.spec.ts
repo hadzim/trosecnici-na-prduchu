@@ -171,7 +171,7 @@ test('dvě ruce a jedno místo na těle, výzbroj lze sundat a smrt ji nechá na
 
 test('menu má nové stavby a recepty jsou tlačítka se skutečnými náklady', async ({ page }) => {
   await page.locator('#build-menu-button').click();
-  for (const kind of ['foundry', 'toolshop', 'smithy', 'pantry'])
+  for (const kind of ['foundry', 'toolshop', 'smithy', 'pantry', 'charcoal'])
     await expect(page.locator(`[data-build-kind=${kind}]`)).toBeVisible();
   await page.evaluate(() => {
     const s = (window as any).prduch,
@@ -240,6 +240,7 @@ test('nové budovy se vejdou do stavebního menu i na mobilu', async ({ page }) 
   expect(Math.abs(first.x - third.x)).toBeLessThan(1);
   await expect(page.locator('[data-build-kind=smithy]')).toBeInViewport();
   await expect(page.locator('[data-build-kind=market]')).toBeInViewport();
+  await expect(page.locator('[data-build-kind=charcoal]')).toBeInViewport();
   expect(await page.locator('#sidebar').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(
     true,
   );
@@ -276,6 +277,35 @@ test('nové budovy se vejdou do stavebního menu i na mobilu', async ({ page }) 
   await expect(spade).toHaveAttribute('title', 'Vyrobit');
   await spade.click();
   await expect(page.locator('[data-production-count=spade]')).toHaveText('1');
+});
+
+test('uhlíř a slévárna umožňují objednat uhlí a zlaté cihly', async ({ page }) => {
+  const inspect = (kind: 'charcoal' | 'foundry') =>
+    page.evaluate((kind) => {
+      const scene = (window as any).prduch;
+      const tile = scene.world.tiles.find(({ x, y }: { x: number; y: number }) =>
+        scene.settlement.canPlace(x, y, kind),
+      );
+      const building = scene.settlement.place(kind, tile.x, tile.y);
+      building.progress = 1;
+      scene.settlement.updateProduction(0);
+      scene.drawSettlement();
+      scene.inspectBuilding(building);
+    }, kind);
+  await inspect('charcoal');
+  await expect(page.locator('#building-detail h2')).toHaveText('Uhlíř');
+  await expect(page.locator('.production-cost')).toHaveText('3× Dřevo');
+  await page.locator('[data-produce=coal]').click();
+  await expect(page.locator('[data-production-count=coal]')).toHaveText('1');
+
+  await inspect('foundry');
+  const gold = page
+    .locator('.production-row')
+    .filter({ has: page.locator('[data-produce=goldBrick]') });
+  await expect(gold.locator('.production-cost')).toHaveText('1× Zlato + 1× Uhlí');
+  await page.locator('[data-produce=goldBrick]').click();
+  await expect(page.locator('[data-production-count=goldBrick]')).toHaveText('1');
+  await expect(page.locator('[data-stock-count=goldBrick]')).toHaveText('0');
 });
 
 test('Obchodní centrum vymění 10 kusů ze skladu za surovinu u vchodu', async ({ page }) => {

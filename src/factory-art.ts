@@ -1,12 +1,13 @@
 ﻿import Phaser from 'phaser';
-import { factoryDesignMesh, type DesignKind } from './factory-designs';
+import { charcoalKilnMesh, factoryDesignMesh, type DesignKind } from './factory-designs';
+type WorkshopArt = DesignKind | 'charcoal';
 const WIDTH = 320,
   HEIGHT = 320,
   RESOLUTION = 2,
   STEPS = 24;
 const images = new WeakMap<Phaser.GameObjects.Graphics, Phaser.GameObjects.Image>();
 const heights = new Map<string, number>();
-export function factoryArtHeight(kind: string, progress: number) {
+export function factoryArtHeight(kind: WorkshopArt, progress: number) {
   if (progress <= 0) return 64;
   const stage = Math.max(1, Math.min(STEPS, Math.ceil(progress * STEPS))),
     key = `${kind}-${stage}`;
@@ -15,7 +16,7 @@ export function factoryArtHeight(kind: string, progress: number) {
       key,
       Math.max(
         64,
-        ...factoryConstructionMesh(kind as DesignKind, stage / STEPS).faces.flatMap((f) =>
+        ...factoryConstructionMesh(kind, stage / STEPS).faces.flatMap((f) =>
           f.points.map(([x, y, z]) => 60 - (x + y) * 20 + z * 48),
         ),
       ),
@@ -23,12 +24,12 @@ export function factoryArtHeight(kind: string, progress: number) {
   return heights.get(key)!;
 }
 /** The selected models rise progressively from their foundations. */
-export function factoryConstructionMesh(kind: DesignKind, progress: number) {
-  const full = factoryDesignMesh(kind, 'C');
+export function factoryConstructionMesh(kind: WorkshopArt, progress: number) {
+  const full = kind === 'charcoal' ? charcoalKilnMesh() : factoryDesignMesh(kind, 'C');
   if (progress >= 1) return full;
   return full.below(0.16 + Math.max(0, progress) * 3.6);
 }
-export function drawFactory(g: Phaser.GameObjects.Graphics, kind: string, progress: number) {
+export function drawFactory(g: Phaser.GameObjects.Graphics, kind: WorkshopArt, progress: number) {
   let image = images.get(g);
   if (progress <= 0) {
     image?.setVisible(false);
@@ -38,7 +39,7 @@ export function drawFactory(g: Phaser.GameObjects.Graphics, kind: string, progre
     key = `factory-c-open-window-${kind}-${stage}`;
   if (!g.scene.textures.exists(key)) {
     const texture = g.scene.textures.createCanvas(key, WIDTH * RESOLUTION, HEIGHT * RESOLUTION)!;
-    factoryConstructionMesh(kind as DesignKind, stage / STEPS).bake(texture.context, {
+    factoryConstructionMesh(kind, stage / STEPS).bake(texture.context, {
       width: WIDTH,
       height: HEIGHT,
       resolution: RESOLUTION,
