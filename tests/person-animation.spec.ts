@@ -48,7 +48,7 @@ test('human steps follow distance, face all directions, and stop on idle or tele
   });
 });
 
-test('all eight people have changing leg silhouettes and hands carry goods through their steps', async ({
+test('all settlers have changing leg silhouettes and hands carry goods through their steps', async ({
   page,
 }) => {
   await page.goto('/?mapa=2406');

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('a saved island resumes from the browser and from an exported file', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?mapa=2406&zivoty=3&selmy=ne');
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
   const expected = await page.evaluate(() => {
@@ -51,6 +52,7 @@ test('a saved island resumes from the browser and from an exported file', async 
             .hunger,
         ),
         carried: scene.people[0].inventory,
+        adinka: scene.people.find((p: { id: string }) => p.id === 'settler-8').appearance,
         ground: scene.deathSites.at(-1).items,
       };
     }, expected);
@@ -63,6 +65,7 @@ test('a saved island resumes from the browser and from an exported file', async 
     wood: 1,
     hunger: 23,
     carried: [{ kind: 'wood', quantity: 1 }],
+    adinka: 'unicorn-mask',
     ground: [{ kind: 'stone', quantity: 1 }],
   };
   await page.getByRole('link', { name: 'Zpět do úvodního menu' }).click();

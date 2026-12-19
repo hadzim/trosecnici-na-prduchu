@@ -46,7 +46,7 @@ test('free play starts the selected map with limited lives and without predators
   });
   expect(result).toEqual({
     seed: 2407,
-    initialLives: Array(8).fill(2),
+    initialLives: Array(9).fill(2),
     predators: 0,
     afterFirst: { lives: 1, health: 100 },
     removed: true,

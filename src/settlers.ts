@@ -21,15 +21,18 @@ export const CARRY_CAPACITY = 2;
 export const TOOL_KINDS = ['axe', 'pickaxe', 'hammer', 'rope'] as const;
 export const inventoryCount = (person: Pick<Settler, 'inventory'>) =>
   person.inventory.reduce((sum, item) => sum + item.quantity, 0);
-export type Appearance =
-  | 'ninja'
-  | 'armor'
-  | 'blond-shirt'
-  | 'blue-dress'
-  | 'brown-shorts'
-  | 'red-dress'
-  | 'pink-dress'
-  | 'donkey';
+export const APPEARANCES = [
+  'ninja',
+  'armor',
+  'blond-shirt',
+  'blue-dress',
+  'brown-shorts',
+  'red-dress',
+  'pink-dress',
+  'unicorn-mask',
+  'donkey',
+] as const;
+export type Appearance = (typeof APPEARANCES)[number];
 export interface Settler extends Cell {
   lives?: number;
   waitingForAnimal?: boolean;
@@ -110,6 +113,13 @@ const SETTLER_PROFILES = [
     color: 0xe993bf,
     description:
       'Pečlivá sběratelka mušlí a ostrovních pokladů. V růžových šatech hledá nejkrásnější místo pro zahrádku, kde jednou porostou jahody pro celou osadu.',
+  },
+  {
+    name: 'Adinka',
+    appearance: 'unicorn-mask',
+    color: 0x55bea6,
+    description:
+      'Z lodi si zachránila masku jednorožce. Když po dešti vyjde duha, vydává se Adinka hledat, kde se dotýká ostrova.',
   },
 ] as const;
 export const key = (cell: Cell) => `${cell.x},${cell.y}`;

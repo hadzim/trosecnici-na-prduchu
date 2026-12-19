@@ -106,7 +106,8 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
     { armor, swords, hands } = profile(person),
     color = person.color;
   const ninja = person.appearance === 'ninja',
-    shorts = person.appearance === 'brown-shorts';
+    shorts = person.appearance === 'brown-shorts',
+    unicorn = person.appearance === 'unicorn-mask';
   const dress = ['blue-dress', 'red-dress', 'pink-dress'].includes(person.appearance),
     longDress = dress && person.appearance !== 'red-dress';
   const longHair = shorts || longDress,
@@ -195,7 +196,27 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
     handPoints.push(hand);
   }
   E([0, 0, 61], [11, 12, 12], skin);
-  if (armor) {
+  if (unicorn) {
+    const mask = 0xfff6e8,
+      pink = 0xeea6c1,
+      mane = 0xb18bcf;
+    E([-2, 0, 76], [23, 26, 29], 0x78523f);
+    E([-9, 0, 70], [13, 24, 28], 0x78523f);
+    E([9, 0, 77], [16, 26, 25], mask);
+    E([17, 0, 69], [18, 19, 13], mask);
+    E([24, 0, 68], [7, 17, 10], pink);
+    for (const side of [-1, 1]) {
+      B([-5, side * 12.5, 76], [15, 2, 3], 0xd7bedf);
+      B([7, side * 9, 89], [8, 8, 15], mask, 0.35, 0.2, 0.6);
+      B([10.5, side * 9, 90], [2, 4, 8], pink, 0.2, 0.2);
+      E([15, side * 6.5, 78], [5, 4.5, 5], 0x3c2b49);
+      E([17, side * 6.5, 79], [1.5, 1.5, 1.5], mask);
+      E([26.5, side * 4, 70], [2.4, 2.4, 2], 0xa9608b);
+    }
+    E([5, -4, 88], [16, 12, 8], mane);
+    E([8, 2, 88], [11, 9, 7], pink);
+    B([14, 0, 96], [8, 8, 21], 0xefbf50, 0.12, 0.27, 0.87);
+  } else if (armor) {
     E([0, 0, 76], [27, 29, 30], 0xb8cbd1);
     B([12, 0, 76], [3, 20, 5], 0x293d48, 0.4);
     B([13, 0, 69], [3, 14, 7], 0xa9bfc8, 0.4);

@@ -4,7 +4,7 @@ import { BUILDING_NAMES } from './definitions';
 import { ITEM_IDS } from './item-types';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
-import type { DeathSite, Settler } from './settlers';
+import { APPEARANCES, type DeathSite, type Settler } from './settlers';
 import type { WildlifeSnapshot } from './wildlife';
 import { SPECIES, type WorldObject } from './world';
 
@@ -50,23 +50,13 @@ const items = (value: unknown) =>
 const inventory = (value: unknown) =>
   list(value, (item) => record(item) && member(item.kind, ITEM_IDS) && quantity(item.quantity));
 const species = Object.keys(SPECIES);
-const appearances = [
-  'ninja',
-  'armor',
-  'blond-shirt',
-  'blue-dress',
-  'brown-shorts',
-  'red-dress',
-  'pink-dress',
-  'donkey',
-];
 const person = (value: unknown) =>
   record(value) &&
   cell(value) &&
   id(value.id) &&
   text(value.name) &&
   text(value.description) &&
-  member(value.appearance, appearances) &&
+  member(value.appearance, APPEARANCES) &&
   number(value.color) &&
   number(value.health) &&
   number(value.size) &&

@@ -282,7 +282,7 @@ test('mobilní deník, dotykový posun a přiblížení dvěma prsty', async ({ 
   await context.close();
 });
 
-test('osm trosečníků lze vybrat a poslat kliknutím na dosažitelné místo', async ({ page }) => {
+test('trosečníka lze vybrat a poslat kliknutím na dosažitelné místo', async ({ page }) => {
   await openMap(page);
   await selectOnMap(page);
   await expect(page.locator('#person-detail h3')).toHaveText('Jáchym');
@@ -367,7 +367,7 @@ test('cesty obcházejí překážky a změna rozkazu uprostřed kroku neřeže r
           .map((o: any) => `${o.x},${o.y}`),
       );
       const people = createSettlers(world, blocked);
-      if (people.length !== 8 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 8)
+      if (people.length !== 9 || new Set(people.map((p: any) => `${p.x},${p.y}`)).size !== 9)
         errors.push('spawn');
       for (const person of people) {
         const goal = world.tiles.find(
