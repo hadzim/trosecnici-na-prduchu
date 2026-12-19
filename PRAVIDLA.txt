@@ -228,7 +228,10 @@ na keř. Sběr spotřebuje zralé bobule, keř však postupně doroste.
 Člověk unese v rukou nejvýše 2 kusy včetně nástrojů.
 Sekera a jedna kláda tedy vyčerpají obě místa.
 Na těle je samostatné místo pro brnění; toto místo nezabírá ruce.
-Meče, štíty a brnění jsou skutečné předměty, ne pouze vzhled postav.
+Meče, štíty, luky a brnění jsou skutečné předměty.
+Meč, štít a luk lze vyzvednout tlačítkem v kartě postavy ze skladu
+nebo ze země. Pravé kliknutí na zbraň na zemi vybere konkrétní kus.
+Postava k němu dojde a ponechá si ho v ruce, pokud má volné místo.
 Oblečené brnění zpomaluje chůzi na polovinu, ale zvyšuje maximum
 zdraví ze 100 na 300. Brnění pouze nesené v rukou tento účinek nemá.
 Hned pod jménem člověka je tlačítko „Sundat brnění“ nebo „Obléct

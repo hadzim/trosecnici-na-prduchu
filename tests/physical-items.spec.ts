@@ -247,7 +247,8 @@ test('levé tlačítko prohlíží hromádku a pravé zadá nošení s vrácení
         for (let dx = -16; dx < 16; dx += 2) {
           const x = c.width / 2 + (image.x + dx - c.scrollX - c.width / 2) * c.zoom,
             y = c.height / 2 + (image.y + dy - c.scrollY - c.height / 2) * c.zoom;
-          if (s.pickDrop(x, y) === 0 && !s.pickPerson(x, y)) return { x: x + r.x, y: y + r.y };
+          if (s.pickDrop(x, y)?.index === 0 && !s.pickPerson(x, y))
+            return { x: x + r.x, y: y + r.y };
         }
     throw Error('No exposed item pixel');
   });
@@ -279,6 +280,103 @@ test('levé tlačítko prohlíží hromádku a pravé zadá nošení s vrácení
     onlyTools: true,
   });
   await expect(page.locator('[data-action=carry]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('luk z kovárny lze vyzvednout z karty postavy i pravým kliknutím', async ({ page }) => {
+  await page.goto('/?mapa=2406&selmy=ne');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.scene.pause();
+    const site = scene.world.tiles.find(
+      ({ x, y }: { x: number; y: number }) =>
+        scene.settlement.canPlace(x, y, 'smithy') &&
+        [3, 4, 5].every(
+          (offset) =>
+            scene.world.tileAt(x + 1, y + offset)?.terrain === 'grass' &&
+            !scene.blocked.has(`${x + 1},${y + offset}`),
+        ),
+    );
+    scene.placeBuilding('smithy', site.x, site.y);
+    const smithy = scene.settlement.buildings.at(-1);
+    smithy.progress = 1;
+    scene.settlement.update(0, false);
+    scene.settlement.storages[0].items.bow = 0;
+    const person = scene.people[0];
+    Object.assign(person, {
+      x: site.x + 1,
+      y: site.y + 5,
+      path: [],
+      inventory: [],
+      action: 'move',
+    });
+    scene.selectPerson(person.id);
+  });
+  const pickup = page.getByRole('button', { name: 'Vyzvednout luk' });
+  await expect(pickup).toHaveCount(0);
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const smithy = scene.settlement.buildings.at(-1);
+    const inputs = scene.settlement.storages.find((store: any) => store.id === smithy.id);
+    for (let i = 0; i < 3; i++) {
+      inputs.items = { rope: 1, wood: 2 };
+      scene.settlement.queueProduction(smithy.id, 'bow');
+      scene.settlement.update(15, false);
+    }
+    scene.syncGroundItems();
+    const image = scene.groundItems.get('drop-2-bow-0');
+    scene.cameras.main.setZoom(1.5).centerOn(image.x, image.y);
+    scene.hooks.settlement(scene.settlement);
+  });
+  await expect(pickup).toBeEnabled();
+  await pickup.click();
+  expect(
+    await page.evaluate(() => {
+      const scene = (window as any).prduch;
+      return {
+        traveling: scene.selectedPerson.path.length > 0,
+        items: scene.selectedPerson.inventory,
+      };
+    }),
+  ).toEqual({ traveling: true, items: [] });
+
+  const finishJob = () =>
+    page.evaluate(() => {
+      const scene = (window as any).prduch;
+      const person = scene.selectedPerson;
+      for (let i = 0; i < 200 && scene.settlement.jobs.has(person.id); i++) {
+        scene.simulation.advancePerson(person, 0.1);
+        scene.settlement.update(0.1, false);
+      }
+      scene.syncGroundItems();
+      scene.notifyPeople();
+      return {
+        held: person.inventory,
+        ground: scene.deathSites.map((drop: any) => drop.items.length),
+      };
+    });
+  expect(await finishJob()).toEqual({ held: [{ kind: 'bow', quantity: 1 }], ground: [0, 1, 1] });
+
+  const point = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const camera = scene.cameras.main;
+    const image = scene.groundItems.get('drop-2-bow-0');
+    const canvas = scene.game.canvas.getBoundingClientRect();
+    for (let dy = -24; dy < 0; dy++)
+      for (let dx = -16; dx < 16; dx++) {
+        const x =
+          camera.width / 2 + (image.x + dx - camera.scrollX - camera.width / 2) * camera.zoom;
+        const y =
+          camera.height / 2 + (image.y + dy - camera.scrollY - camera.height / 2) * camera.zoom;
+        if (scene.pickDrop(x, y)?.index === 2) return { x: x + canvas.x, y: y + canvas.y };
+      }
+    throw Error('Bow is not visible');
+  });
+  await page.mouse.move(point.x, point.y);
+  await expect(page.locator('#hover-label strong')).toHaveText('Vyzvednout luk');
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  expect(await finishJob()).toEqual({ held: [{ kind: 'bow', quantity: 2 }], ground: [0, 1, 0] });
+  await expect(pickup).toBeDisabled();
 });
 
 test('materiál ze skladu musí stavitel fyzicky donést a nikdy nepřekročí dva kusy', async ({

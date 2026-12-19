@@ -41,7 +41,7 @@ export function createGroundPanel(context: {
     const x = Math.round(pile.x),
       y = Math.round(pile.y);
     $('#context-content').innerHTML =
-      `<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${x + 1}, ${y + 1}]</p><div class="storage-items">${groundItemRows(groundItemsAt(x, y)) || '<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a pravým tlačítkem na předmět zadej přenášení. Bez nástrojů unese dva kusy.</p></section>`;
+      `<section id="ground-detail"><h2>Předměty na zemi</h2><p class="section-hint">[${x + 1}, ${y + 1}]</p><div class="storage-items">${groundItemRows(groundItemsAt(x, y)) || '<p>Všechny předměty už jsou přenesené.</p>'}</div><p>Vyber postavu a najeď na předmět. Pravé tlačítko provede zobrazenou akci.</p></section>`;
   }
   function renderTile(x: number, y: number) {
     const tile = context.world.tileAt(x, y);

@@ -464,8 +464,11 @@ export class Settlement {
   unequip(person: Settler, kind: string): boolean {
     return this.equipmentSystem.unequip(person, kind);
   }
-  takeEquipment(person: Settler, kind: string): boolean {
-    return this.equipmentSystem.takeEquipment(person, kind);
+  hasEquipmentSource(kind: string): boolean {
+    return this.equipmentSystem.hasSource(kind);
+  }
+  takeEquipment(person: Settler, kind: string, dropIndex?: number): boolean {
+    return this.equipmentSystem.takeEquipment(person, kind, dropIndex);
   }
   dropHeld(person: Settler, kind: string): void {
     return this.equipmentSystem.dropHeld(person, kind);

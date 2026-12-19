@@ -1,5 +1,5 @@
 import { canTame, animalTraits as rawAnimalTraits } from './animal-rules';
-import { targetSize, type Storage } from './definitions';
+import { ITEMS, targetSize, type Storage } from './definitions';
 import { isEquipment } from './equipment';
 import { calendarLifeCycle } from './game-time';
 import { isFood } from './item-types';
@@ -29,7 +29,7 @@ export const toolName = (tool: string) =>
         ? 'lano'
         : tool === 'spade'
           ? 'rýč'
-          : 'krumpáč';
+          : (ITEMS[tool]?.toLocaleLowerCase('cs') ?? tool);
 export const isTool = (kind: string) =>
   (TOOL_KINDS as readonly string[]).includes(kind) || isEquipment(kind);
 export const count = (items: Record<string, number>) =>

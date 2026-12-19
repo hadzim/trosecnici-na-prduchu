@@ -306,6 +306,7 @@ const hooks: MapHooks = {
   settlement: (settlement) => {
     renderStockBar(settlement);
     renderCampaign();
+    if (view.kind === 'person') renderPeople(scene.people, scene.selectedPerson?.id ?? null);
     if (view.kind === 'inventory') renderInventory();
     if (view.kind === 'reserves') inventoryPanel.renderReserves();
     if (view.kind === 'drop') renderDrop(view.index);
@@ -525,7 +526,11 @@ document.addEventListener('click', (event) => {
     if (equipment.dataset.equip) scene.settlement.equip(p, equipment.dataset.equip);
     if (equipment.dataset.unequip) scene.settlement.unequip(p, equipment.dataset.unequip);
     if (equipment.dataset.dropHeld) scene.settlement.dropHeld(p, equipment.dataset.dropHeld);
-    if (equipment.dataset.takeGear) scene.settlement.takeEquipment(p, equipment.dataset.takeGear);
+    if (
+      equipment.dataset.takeGear &&
+      !scene.settlement.takeEquipment(p, equipment.dataset.takeGear)
+    )
+      toast('K výzbroji se nelze dostat.');
     renderPeople(scene.people, p.id);
   }
   const person = target.closest<HTMLElement>('[data-select-person]');

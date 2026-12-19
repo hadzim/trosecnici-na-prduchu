@@ -739,13 +739,13 @@ export class IslandScene extends Phaser.Scene {
         } else {
           const building = this.pickBuilding(pos.x, pos.y);
           const person = this.pickPerson(pos.x, pos.y);
-          const dropIndex = this.pickDrop(pos.x, pos.y);
+          const drop = this.pickDrop(pos.x, pos.y);
           // Left click only inspects; commands use the right button.
           if (person) this.selectPerson(person.id);
-          else if (dropIndex !== null) {
+          else if (drop) {
             this.selectPerson(null);
             this.selectObject(null);
-            this.hooks.drop(dropIndex);
+            this.hooks.drop(drop.index);
           } else if (building) this.inspectBuilding(building);
           else {
             const object = this.pickObject(pos.x, pos.y);
@@ -878,6 +878,10 @@ export class IslandScene extends Phaser.Scene {
         break;
       case 'drop':
         this.settlement.targetDrop(person, command.index);
+        break;
+      case 'takeEquipment':
+        if (!this.settlement.takeEquipment(person, command.item, command.index))
+          this.hooks.message('K výzbroji se nelze dostat.');
         break;
       case 'resource':
         this.setAction(command.action);
@@ -1412,7 +1416,10 @@ export class IslandScene extends Phaser.Scene {
     const pos = this.cameras.main.getWorldPoint(x, y);
     for (const image of [...this.groundItems.values()].sort((a, b) => b.depth - a.depth)) {
       if (image.getData('dropIndex') !== undefined && this.imageHit(image, pos.x, pos.y))
-        return image.getData('dropIndex') as number;
+        return {
+          index: image.getData('dropIndex') as number,
+          item: image.getData('item') as string,
+        };
     }
     return null;
   }
@@ -1481,7 +1488,8 @@ export class IslandScene extends Phaser.Scene {
           this.groundItems.set(piece.key, image);
         }
         image.setPosition(x, y).setDepth(y + 0.3);
-        if (piece.dropIndex !== undefined) image.setData('dropIndex', piece.dropIndex);
+        if (piece.dropIndex !== undefined)
+          image.setData({ dropIndex: piece.dropIndex, item: piece.kind });
         used.add(piece.key);
       });
     for (const [key, image] of this.groundItems)

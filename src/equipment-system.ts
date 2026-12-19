@@ -1,4 +1,4 @@
-import { dist } from './settlement-helpers';
+import { dist, toolName } from './settlement-helpers';
 
 import { isEquipment } from './equipment';
 import {
@@ -19,6 +19,7 @@ export interface EquipmentSystemHost {
   storages: Storage[];
   drops: DeathSite[];
   stores(person: Settler): Storage[];
+  canApproach(person: Settler, target: Cell): boolean;
   setAction(person: Settler, action: WorkAction): void;
   assign(
     person: Settler,
@@ -64,27 +65,38 @@ export class EquipmentSystem {
       !isCarrier(person) &&
       person.health > 0 &&
       !person.equipment?.length &&
-      (this.host.has(person, 'armor') ||
-        this.host.storages.some((s) => !s.factory && (s.items.armor ?? 0) > 0) ||
-        this.host.drops.some((d) => d.items.some((i) => i.kind === 'armor' && i.quantity > 0)))
+      (this.host.has(person, 'armor') || this.hasSource('armor'))
     );
   }
-  requestArmor(person: Settler) {
-    if (!this.canWearArmor(person)) return false;
-    if (this.host.has(person, 'armor')) return this.equip(person, 'armor');
-    const sources = [
-      ...this.host
-        .stores(person)
-        .filter((s) => (s.items.armor ?? 0) > 0)
-        .map((store) => ({ position: store, target: store.id, source: 'storage' as const })),
+  hasSource(kind: string) {
+    return (
+      this.host.storages.some((s) => !s.factory && !s.pantry && (s.items[kind] ?? 0) > 0) ||
+      this.host.drops.some((d) => d.items.some((i) => i.kind === kind && i.quantity > 0))
+    );
+  }
+  private sources(person: Settler, kind: string, dropIndex?: number) {
+    const stored =
+      dropIndex === undefined
+        ? this.host
+            .stores(person)
+            .filter((s) => (s.items[kind] ?? 0) > 0)
+            .map((store) => ({ position: store, target: store.id, source: 'storage' as const }))
+        : [];
+    return [
+      ...stored,
       ...this.host.drops.flatMap((drop, index) =>
-        drop.items.some((i) => i.kind === 'armor' && i.quantity > 0)
+        (dropIndex === undefined || index === dropIndex) &&
+        drop.items.some((i) => i.kind === kind && i.quantity > 0)
           ? [{ position: drop, target: String(index), source: 'ground' as const }]
           : [],
       ),
     ].sort((a, b) => dist(person, a.position) - dist(person, b.position));
+  }
+  requestArmor(person: Settler) {
+    if (!this.canWearArmor(person)) return false;
+    if (this.host.has(person, 'armor')) return this.equip(person, 'armor');
     this.host.setAction(person, 'move');
-    for (const source of sources)
+    for (const source of this.sources(person, 'armor'))
       if (this.host.assign(person, 'equip', source.target, source.position)) {
         this.host.jobs.get(person.id)!.source = source.source;
         person.workStatus = 'Jde si obléct brnění';
@@ -107,17 +119,18 @@ export class EquipmentSystem {
     );
     return true;
   }
-  takeEquipment(person: Settler, kind: string) {
-    if (isCarrier(person) || !isEquipment(kind) || this.host.free(person) < 1) return false;
-    for (const store of this.host.stores(person))
-      if ((store.items[kind] ?? 0) > 0) {
-        this.host.setAction(person, 'move');
-        if (this.host.assign(person, 'withdraw', store.id, store)) {
-          this.host.jobs.get(person.id)!.item = kind;
-          return true;
-        }
-      }
-    return false;
+  takeEquipment(person: Settler, kind: string, dropIndex?: number) {
+    if (person.health <= 0 || isCarrier(person) || !isEquipment(kind) || this.host.free(person) < 1)
+      return false;
+    const source = this.sources(person, kind, dropIndex).find(({ position }) =>
+      this.host.canApproach(person, position),
+    );
+    if (!source) return false;
+    this.host.setAction(person, 'move');
+    if (!this.host.assign(person, 'tool', source.target, source.position)) return false;
+    Object.assign(this.host.jobs.get(person.id)!, { tool: kind, source: source.source });
+    person.workStatus = `Jde pro ${toolName(kind)}`;
+    return true;
   }
   dropHeld(person: Settler, kind: string) {
     const item = person.inventory.find((i) => i.kind === kind && i.quantity > 0);

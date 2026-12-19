@@ -4,6 +4,7 @@ import { DAYS_PER_YEAR } from './game-time';
 import { actionIcon, itemIcon } from './icons';
 import type { View } from './panel-state';
 import { ACTIONS, ITEMS } from './settlement';
+import { toolName } from './settlement-helpers';
 import {
   CARRY_CAPACITY,
   actorMaxHealth,
@@ -236,10 +237,14 @@ export function createPeoplePanel(context: {
         )
         .join(', ') || 'prázdný');
     const gear = $('#person-equipment');
+    const availableGear = EQUIPMENT_KINDS.filter(
+      (kind) => kind !== 'armor' && context.scene.settlement.hasEquipmentSource(kind),
+    );
     const gearStamp = JSON.stringify([
       person.inventory,
       person.equipment,
-      context.scene.settlement.stock,
+      person.health > 0,
+      availableGear,
     ]);
     if (gear.dataset.stamp !== gearStamp) {
       gear.dataset.stamp = gearStamp;
@@ -256,12 +261,10 @@ export function createPeoplePanel(context: {
           )
           .join(
             '',
-          )}${person.inventory.map((i) => `<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${EQUIPMENT_KINDS.filter(
-          (k) => k !== 'armor' && (context.scene.settlement.stock[k] ?? 0) > 0,
-        )
+          )}${person.inventory.map((i) => `<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${availableGear
           .map(
             (k) =>
-              `<button data-take-gear="${k}" ${inventoryCount(person) >= 2 ? 'disabled' : ''}>${itemIcon(k)}Vyzvednout ${ITEMS[k]}</button>`,
+              `<button data-take-gear="${k}" ${inventoryCount(person) >= CARRY_CAPACITY || person.health <= 0 ? 'disabled' : ''} title="Vyzvednout ze země nebo ze skladu">${itemIcon(k)}Vyzvednout ${toolName(k)}</button>`,
           )
           .join('')}</div>`;
     }

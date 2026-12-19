@@ -1,10 +1,19 @@
 import { canTame } from './animal-rules';
 import { bodySize } from './body-size';
 import { constructionWork } from './definitions';
+import { isEquipment } from './equipment';
 import { BUILDING_NAMES, Settlement, type Building } from './settlement';
-import { isHuntTarget } from './settlement-helpers';
+import { isHuntTarget, toolName } from './settlement-helpers';
 import type { WorkAction } from './settlers';
-import { isCarrier, walkable, type Cell, type DeathSite, type Settler } from './settlers';
+import {
+  CARRY_CAPACITY,
+  inventoryCount,
+  isCarrier,
+  walkable,
+  type Cell,
+  type DeathSite,
+  type Settler,
+} from './settlers';
 import { hasBow } from './tower-defense';
 import { objectName, type World, type WorldObject } from './world';
 export interface CursorCommandHint {
@@ -15,6 +24,7 @@ export interface CursorCommandHint {
 }
 export type ContextCommand = { hint: CursorCommandHint } & (
   | { kind: 'drop'; index: number }
+  | { kind: 'takeEquipment'; index: number; item: string }
   | { kind: 'resource'; object: WorldObject; action: WorkAction }
   | { kind: 'catch' | 'hunt'; object: WorldObject }
   | { kind: 'build' | 'shelter' | 'supply'; building: Building }
@@ -29,7 +39,7 @@ export interface CommandContext {
   world: World;
   blocked: Set<string>;
   screenToTile(x: number, y: number): Cell;
-  pickDrop(x: number, y: number): number | null;
+  pickDrop(x: number, y: number): { index: number; item: string } | null;
   pickObject(x: number, y: number): WorldObject | null;
   pickBuilding(x: number, y: number): Building | undefined;
 }
@@ -107,12 +117,19 @@ export class ContextCommands {
       };
     }
     const loose = this.host.pickDrop(x, y);
-    if (loose !== null)
+    if (loose) {
+      if (!isCarrier(person) && loose.item !== 'armor' && isEquipment(loose.item)) {
+        const label = `Vyzvednout ${toolName(loose.item)}`;
+        return inventoryCount(person) >= CARRY_CAPACITY
+          ? blocked(label, 'Postava má plné ruce.', 'carry')
+          : { kind: 'takeEquipment', ...loose, hint: { label, icon: 'carry', available: true } };
+      }
       return {
         kind: 'drop',
-        index: loose,
+        index: loose.index,
         hint: { label: 'Přenést předměty', icon: 'carry', available: true },
       };
+    }
     const object = this.host.pickObject(x, y),
       building = this.host.pickBuilding(x, y);
     if (building && this.host.settlement.canLoadShip(person, building))
