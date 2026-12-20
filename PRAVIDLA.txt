@@ -288,6 +288,7 @@ Pozemní stavby patří na volnou trávu. Přístaviště patří na čtyři
 volná políčka vody. Musí přiléhat k průchozímu písku nebo trávě a
 navazovat na moře.
 Náhled ukazuje zabraná políčka a červeně označuje překážky.
+Bobulový keř lze překrýt půdorysem. Zmizí až po potvrzení platné parcely.
 
 V hotovém přístavišti lze založit stavbu velké lodi. Postavy donesou
 20 dřev, 6 lan a 4 oceli. Stavitel s kladivem ji dokončí za osm dní

@@ -2023,6 +2023,7 @@ export class IslandScene extends Phaser.Scene {
     }
   }
   placeBuilding(kind: Building['kind'], x: number, y: number) {
+    const objects = this.world.objects;
     const building = this.settlement.place(kind, x, y);
     if (!building) {
       this.hooks.message(
@@ -2032,6 +2033,7 @@ export class IslandScene extends Phaser.Scene {
       );
       return false;
     }
+    if (this.world.objects !== objects) this.wildlife.refreshHabitat();
     if (this.selectedPerson?.action === 'build')
       this.settlement.targetBuilding(this.selectedPerson, building);
     this.drawSettlement();

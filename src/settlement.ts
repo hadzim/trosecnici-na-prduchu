@@ -510,13 +510,23 @@ export class Settlement {
       building.animals = [];
     }
     this.buildings.push(building);
-    for (const cell of footprint(kind, x, y)) this.blocked.add(`${cell.x},${cell.y}`);
+    const cells = new Set(footprint(kind, x, y).map(key));
+    const objects = this.world.objects.filter(
+      (object) =>
+        object.category !== 'berries' ||
+        !cells.has(key({ x: Math.round(object.x), y: Math.round(object.y) })),
+    );
+    if (objects.length !== this.world.objects.length) this.world.objects = objects;
+    for (const cell of cells) this.blocked.add(cell);
     return building;
   }
   placementCells(kind: Building['kind'], x: number, y: number) {
     const cells = footprint(kind, x, y);
     if (kind !== 'harbor')
-      return cells.map((cell) => ({ ...cell, valid: this.cellFree(cell.x, cell.y) }));
+      return cells.map((cell) => ({
+        ...cell,
+        valid: this.cellFree(cell.x, cell.y, { clearBushes: true }),
+      }));
     const harbor = { x, y };
     const accessible =
       harborAccess(this.world, this.blocked, harbor).length > 0 &&
@@ -528,7 +538,7 @@ export class Settlement {
         valid:
           accessible &&
           (terrain === 'sea' || terrain === 'shallows') &&
-          this.cellFree(cell.x, cell.y, true),
+          this.cellFree(cell.x, cell.y, { harbor: true, clearBushes: true }),
       };
     });
   }
@@ -718,16 +728,30 @@ export class Settlement {
     this.people.splice(index, 1);
     return true;
   }
-  private cellFree(x: number, y: number, harbor = false) {
+  private cellFree(x: number, y: number, { harbor = false, clearBushes = false } = {}) {
     if (this.people.some((p) => p.towerExit?.x === x && p.towerExit?.y === y)) return false;
-    if (harbor ? this.blocked.has(key({ x, y })) : !buildable(this.world, this.blocked, { x, y }))
+    const cell = { x, y };
+    const onCell = (object: Cell) => Math.round(object.x) === x && Math.round(object.y) === y;
+    const clearBush =
+      clearBushes &&
+      this.world.objects.some((object) => object.category === 'berries' && onCell(object)) &&
+      !this.buildings.some(
+        (building) =>
+          footprint(building.kind, building.x, building.y).some(onCell) ||
+          building.corral?.some(onCell),
+      );
+    if (
+      harbor
+        ? !clearBush && this.blocked.has(key(cell))
+        : !buildable(this.world, this.blocked, cell, clearBush)
+    )
       return false;
     return (
       !this.drops.some(
         (d) =>
           d.items.some((i) => i.quantity > 0) && Math.round(d.x) === x && Math.round(d.y) === y,
       ) &&
-      !this.world.objects.some((o) => Math.round(o.x) === x && Math.round(o.y) === y) &&
+      !this.world.objects.some((o) => onCell(o) && !(clearBush && o.category === 'berries')) &&
       !this.people.some(
         (p) =>
           (Math.round(p.x) === x && Math.round(p.y) === y) ||

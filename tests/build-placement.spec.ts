@@ -80,6 +80,52 @@ test('celý půdorys kontroluje překážky a postavy přicházejí k okraji bud
   expect(result.sheltered).toBe(result.houseId);
 });
 
+test('bobulový keř ustoupí až po potvrzení platného půdorysu', async ({ page }) => {
+  await page.goto('/?mapa=2406&selmy=ne');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
+  const bush = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.setPaused(true);
+    const bush = scene.world.objects.find(
+      (object: any) =>
+        object.category === 'berries' &&
+        scene.settlement.canPlace(object.x - 1, object.y - 1, 'house'),
+    );
+    const x = bush.x - 1;
+    const y = bush.y - 1;
+    const count = scene.wildlife.berries.length;
+    const valid = scene.settlement.placementCells('house', x, y).every((cell: any) => cell.valid);
+    scene.blocked.add(`${x},${y}`);
+    const placedWhileBlocked = scene.placeBuilding('house', x, y);
+    const stillPresent = scene.world.objects.includes(bush);
+    scene.blocked.delete(`${x},${y}`);
+    scene.cameras.main.setZoom(1).centerOn((x - y) * 40, (x + y) * 20 - 1660);
+    scene.startPlacement('house');
+    return { id: bush.id, x: bush.x, y: bush.y, count, valid, placedWhileBlocked, stillPresent };
+  });
+  expect(bush).toMatchObject({ valid: true, placedWhileBlocked: false, stillPresent: true });
+  const point = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const camera = scene.cameras.main;
+    const rect = scene.game.canvas.getBoundingClientRect();
+    return { x: rect.x + camera.width / 2, y: rect.y + camera.height / 2 };
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator('#building-detail h2')).toHaveText('Dům');
+  await expect
+    .poll(() => page.evaluate((id) => (window as any).prduch.sprites.has(id), bush.id))
+    .toBe(false);
+  const placed = await page.evaluate(({ id, x, y }) => {
+    const scene = (window as any).prduch;
+    return {
+      bushGone: !scene.world.objects.some((object: any) => object.id === id),
+      bushCount: scene.wildlife.berries.length,
+      blockedByFoundation: scene.blocked.has(`${x},${y}`),
+    };
+  }, bush);
+  expect(placed).toEqual({ bushGone: true, bushCount: bush.count - 1, blockedByFoundation: true });
+});
+
 for (const mobile of [false, true])
   test(`stavba se vybírá ikonou a umísťuje s náhledem (${mobile ? 'mobil' : 'počítač'})`, async ({
     browser,

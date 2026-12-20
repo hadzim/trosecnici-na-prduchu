@@ -154,9 +154,11 @@ export function walkable(world: World, blocked: Set<string>, cell: Cell, size = 
   );
 }
 /** Buildable land excludes shallow water: foundations need dry ground. */
-export function buildable(world: World, blocked: Set<string>, cell: Cell) {
+export function buildable(world: World, blocked: Set<string>, cell: Cell, clearBush = false) {
   const tile = world.tileAt(cell.x, cell.y);
-  return tile?.terrain === 'grass' && (tile.elevation ?? 0) < 3 && !blocked.has(key(cell));
+  return (
+    tile?.terrain === 'grass' && (tile.elevation ?? 0) < 3 && (clearBush || !blocked.has(key(cell)))
+  );
 }
 export function findPath(
   world: World,

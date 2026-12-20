@@ -237,6 +237,7 @@ export class WildlifeSimulation {
     return agent;
   }
   refreshHabitat() {
+    this.berries = this.world.objects.filter((object) => object.category === 'berries');
     this.waterEdges = this.findWaterEdges();
   }
 
