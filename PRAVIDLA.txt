@@ -373,6 +373,7 @@ Poptávka po dřevu na rozšíření:
   - U více rozšiřitelných stájí se potřeba sčítá a společná zásoba
     dřeva se započítá pouze jednou.
   - Dřevo už odložené jako vstup ve výrobně se na rozšíření nepoužívá.
+  - Výrobny si z běžného skladu berou jen dřevo nad potřebou ohrad.
   - Bez místa na rozšíření stáj tuto poptávku nevytváří.
   - Rozšíření samo neproběhne: hráč musí stisknout tlačítko.
   - Po zaplacení rozšíření se potřeba znovu přepočítá.

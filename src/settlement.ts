@@ -1332,7 +1332,8 @@ export class Settlement {
         } else {
           const limit =
             job.kind === 'tool' ? 1 : goal ? this.missing(goal, kind) : this.free(person);
-          const amount = this.add(person, kind, Math.min(storage!.items[kind] ?? 0, limit));
+          const available = this.logisticsSystem.withdrawableStock(storage!, kind, goal);
+          const amount = this.add(person, kind, Math.min(available, limit));
           storage!.items[kind] = (storage!.items[kind] ?? 0) - amount;
         }
         this.jobs.delete(person.id);

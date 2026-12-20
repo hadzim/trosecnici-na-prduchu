@@ -637,6 +637,65 @@ test('loose reserves only keep automatic settlers outside when they can reach st
   assert.equal(person.sheltered, house.id);
 });
 
+test('a workshop does not send an automatic worker back for reserved corral wood', () => {
+  const world = flatWorld();
+  world.objects.push({ id: 'pine', kind: 'pine', category: 'trees', x: 5, y: 4, variant: 0 });
+  const blocked = new Set(['1,1', '5,4']);
+  const [person] = createSettlers(world, blocked);
+  Object.assign(person, {
+    x: 2,
+    y: 1,
+    path: [],
+    inventory: [{ kind: 'axe', quantity: 1 }],
+    action: 'auto',
+  });
+  const settlement = new Settlement(world, [person], blocked, []);
+  const wreck = settlement.storages[0];
+  wreck.items = { wood: 3 };
+  settlement.setReserveTarget('wood', 0);
+  settlement.setReserveTarget('stone', 0);
+  const stable = settlement.place('stable', 9, 9)!;
+  const kiln = settlement.place('charcoal', 9, 3)!;
+  stable.progress = kiln.progress = 1;
+
+  settlement.update(0, false);
+  assert.equal(wreck.items.wood, 3);
+  assert.equal(settlement.jobs.get(person.id)?.target, 'pine');
+  const inputs = settlement.storages.find((store) => store.id === kiln.id)!;
+  for (let tick = 0; tick < 1600 && inputs.items.wood !== 5; tick++) {
+    advanceSettler(person, 0.1, world);
+    settlement.update(0.1, false);
+    assert.equal(wreck.items.wood, 3);
+  }
+  assert.equal(inputs.items.wood, 5);
+});
+
+test('workers take only surplus wood for a workshop even if they arrive together', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked).slice(0, 2);
+  for (const person of people)
+    Object.assign(person, { x: 4, y: 1, path: [], inventory: [], action: 'carry' });
+  const settlement = new Settlement(world, people, blocked, []);
+  const wreck = settlement.storages[0];
+  wreck.items = { wood: 4 };
+  const stable = settlement.place('stable', 9, 9)!;
+  const kiln = settlement.place('charcoal', 9, 3)!;
+  stable.progress = kiln.progress = 1;
+
+  settlement.update(0, false);
+  assert.equal(settlement.jobs.get(people[0].id)?.goal, kiln.id);
+  const inputs = settlement.storages.find((store) => store.id === kiln.id)!;
+  for (let tick = 0; tick < 300; tick++) {
+    for (const person of people) advanceSettler(person, 0.1, world);
+    settlement.update(0.1, false);
+    assert.ok(wreck.items.wood >= 3);
+  }
+  assert.equal(wreck.items.wood, 3);
+  assert.equal(inputs.items.wood, 1);
+  assert.ok(people.every((person) => !settlement.jobs.has(person.id)));
+});
+
 test('automatic workers fill a custom wood target despite inaccessible logs', () => {
   const world = flatWorld();
   for (const tile of world.tiles) if (tile.x === 8) tile.terrain = 'sea';

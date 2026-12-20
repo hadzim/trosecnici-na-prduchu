@@ -187,7 +187,7 @@ export class LogisticsSystem {
           isFood(product)
             ? [...this.stores(person, true), ...this.stores(person)]
             : this.stores(person)
-        ).filter((s) => (s.items[product] ?? 0) > 0);
+        ).filter((store) => this.withdrawableStock(store, product, building) > 0);
         if ((!ground && !stores.length) || !this.host.canApproach(person, building)) continue;
         if (!this.free(person)) {
           if (this.returnTools(person)) return true;
@@ -221,6 +221,12 @@ export class LogisticsSystem {
         if (this.fetchReserve(person, product)) return true;
     }
     return false;
+  }
+  withdrawableStock(store: Storage, kind: string, goal?: Building) {
+    const stored = store.items[kind] ?? 0;
+    if (stored <= 0 || kind !== 'wood' || !goal || goal.progress < 1 || !isFactory(goal.kind))
+      return stored;
+    return Math.min(stored, Math.max(0, this.host.corralWood - this.host.corralWoodRequired()));
   }
   fetchProductionOutput(person: Settler) {
     if (
