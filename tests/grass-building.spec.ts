@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-test('celý půdorys každé stavby musí být na trávě, ale po písku lze dál chodit', async ({
+test('celý půdorys pevninské stavby musí být na trávě, ale po písku lze dál chodit', async ({
   page,
 }) => {
   await page.goto('/?mapa=2406');
@@ -27,7 +27,7 @@ test('celý půdorys každé stavby musí být na trávě, ale po písku lze dá
     };
     const sim = new Settlement(world, [p], new Set(), []),
       issues: string[] = [];
-    for (const kind of Object.keys(COSTS)) {
+    for (const kind of Object.keys(COSTS).filter((kind) => kind !== 'harbor')) {
       const last = footprint(kind, 2, 2).at(-1),
         tile = world.tileAt(last.x, last.y)!;
       if (!sim.canPlace(2, 2, kind)) issues.push(kind + ': rejects grass');
