@@ -4,6 +4,57 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
 });
 
+test('slévárna přidá pět objednávek najednou a kusy bez surovin počkají', async ({ page }) => {
+  await page.goto('/?mapa=2406&selmy=ne');
+  await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    scene.scene.pause();
+    const foundry = {
+      id: 'batch-foundry',
+      kind: 'foundry',
+      x: 10,
+      y: 10,
+      progress: 1,
+      materials: {},
+    };
+    scene.settlement.buildings.push(foundry);
+    scene.settlement.update(0, false);
+    scene.settlement.storages.find((store: any) => store.id === foundry.id).items = {
+      coal: 2,
+      iron: 2,
+    };
+    scene.inspectBuilding(foundry);
+  });
+
+  const steelBatch = page.getByRole('button', { name: 'Přidat 5 objednávek: Ocel' });
+  await expect(steelBatch).toHaveClass(/is-waiting/);
+  await steelBatch.click();
+  const steel = page.locator('[data-production-count=steel]');
+  await expect(steel).toHaveText('5');
+  const orders = await page.evaluate(() => {
+    const scene = (window as any).prduch;
+    const foundry = scene.settlement.buildings.at(-1);
+    return {
+      waiting: foundry.production.map((job: { waiting: boolean }) => job.waiting),
+      stock: scene.settlement.storages.find((store: any) => store.id === foundry.id).items,
+    };
+  });
+  expect(orders).toEqual({
+    waiting: [false, false, true, true, true],
+    stock: { iron: 0, coal: 0 },
+  });
+
+  await page.locator('[data-produce=steel]').click();
+  await expect(steel).toHaveText('6');
+  await page.locator('[data-cancel-produce=steel]').click();
+  await expect(steel).toHaveText('5');
+  const goldBatch = page.getByRole('button', { name: 'Přidat 5 objednávek: Zlatá cihla' });
+  await goldBatch.click();
+  await goldBatch.click();
+  await expect(page.locator('[data-production-count=goldBrick]')).toHaveText('10');
+});
+
 test('minus cancels waiting orders and returns reserved inputs without overflowing factory slots', async ({
   page,
 }) => {

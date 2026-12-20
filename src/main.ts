@@ -6,6 +6,7 @@ import { actionIcon, buildingIcon, itemIcon } from './icons';
 import { disasterSummary } from './island-disasters';
 import { RESOURCE_KINDS } from './item-types';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
+import { FOUNDRY_ORDER_BATCH } from './production';
 import {
   BUILDING_NAMES,
   CORRAL_COST,
@@ -519,9 +520,14 @@ document.addEventListener('click', (event) => {
     const building = scene.settlement.buildings.find((b) => b.id === train.dataset.trainDonkey);
     if (building) renderBuilding(building);
   }
-  const production = target.closest<HTMLElement>('[data-produce]');
+  const production = target.closest<HTMLElement>('[data-produce], [data-produce-batch]');
   if (production) {
-    scene.settlement.queueProduction(production.dataset.factory!, production.dataset.produce!);
+    const { factory, produce, produceBatch } = production.dataset;
+    scene.settlement.queueProduction(
+      factory!,
+      (produceBatch ?? produce)!,
+      produceBatch ? FOUNDRY_ORDER_BATCH : 1,
+    );
     const b = scene.settlement.buildings.find((b) => b.id === production.dataset.factory);
     if (b) renderFactory(b);
   }

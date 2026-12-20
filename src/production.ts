@@ -1,4 +1,5 @@
 import { days } from './game-time';
+export const FOUNDRY_ORDER_BATCH = 5;
 export const FACTORIES = {
   foundry: 'Slévárna',
   toolshop: 'Výrobna nástrojů',

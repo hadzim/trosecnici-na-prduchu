@@ -3,7 +3,7 @@ import type { IslandScene } from './game';
 import { formatDuration } from './game-time';
 import { buildingIcon, itemIcon } from './icons';
 import type { View } from './panel-state';
-import { RECIPES, factoryInputs, isFactory } from './production';
+import { FOUNDRY_ORDER_BATCH, RECIPES, factoryInputs, isFactory } from './production';
 import { BUILDING_NAMES, ITEMS, type Building } from './settlement';
 import { type World } from './world';
 
@@ -34,7 +34,13 @@ export function createFactoryPanel(context: {
     const count = building.production?.filter((job) => job.item === item).length ?? 0;
     const ready = context.scene.settlement.canProduce(building.id, item);
     const tooltip = ready ? 'Vyrobit' : 'Vyrobit až to půjde. Čeká na suroviny.';
-    return `<div class="production-stepper" role="group" aria-label="Objednávky: ${ITEMS[item]}"><button class="production-button production-minus" data-cancel-produce="${item}" data-factory="${building.id}" aria-label="Odebrat objednávku: ${ITEMS[item]}" title="Odebrat jednu objednávku" ${count ? '' : 'disabled'}>−</button><output data-production-count="${item}" aria-label="Objednáno: ${ITEMS[item]}" aria-live="polite">${count}</output><button class="production-button production-plus${ready ? '' : ' is-waiting'}" data-produce="${item}" data-factory="${building.id}" aria-label="Přidat objednávku: ${ITEMS[item]}" title="${tooltip}">+</button></div>`;
+    const batch = building.kind === 'foundry';
+    const batchReady =
+      batch && context.scene.settlement.canProduce(building.id, item, FOUNDRY_ORDER_BATCH);
+    const batchButton = batch
+      ? `<button class="production-button production-plus production-batch${batchReady ? '' : ' is-waiting'}" data-produce-batch="${item}" data-factory="${building.id}" aria-label="Přidat ${FOUNDRY_ORDER_BATCH} objednávek: ${ITEMS[item]}" title="Objednat ${FOUNDRY_ORDER_BATCH} kusů${batchReady ? '.' : '. Kusy bez surovin počkají ve frontě.'}">+${FOUNDRY_ORDER_BATCH}</button>`
+      : '';
+    return `<div class="production-stepper${batch ? ' has-batch' : ''}" role="group" aria-label="Objednávky: ${ITEMS[item]}"><button class="production-button production-minus" data-cancel-produce="${item}" data-factory="${building.id}" aria-label="Odebrat objednávku: ${ITEMS[item]}" title="Odebrat jednu objednávku" ${count ? '' : 'disabled'}>−</button><output data-production-count="${item}" aria-label="Objednáno: ${ITEMS[item]}" aria-live="polite">${count}</output><button class="production-button production-plus${ready ? '' : ' is-waiting'}" data-produce="${item}" data-factory="${building.id}" aria-label="Přidat objednávku: ${ITEMS[item]}" title="${tooltip}">+</button>${batchButton}</div>`;
   }
   function renderFactory(building: Building) {
     if (!isFactory(building.kind)) return;

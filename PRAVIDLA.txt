@@ -134,6 +134,8 @@ U každého výrobku je uveden recept a ovládání:
   [−]  počet zbývajících objednávek  [+]
 
 Plus přidá jednu objednávku. Lze klikat opakovaně i bez surovin.
+Ve slévárně tlačítko +5 objedná pět kusů oceli nebo zlatých cihel.
+Kusy bez potřebných surovin počkají ve stejné frontě.
 Počet zahrnuje čekající objednávky i právě vyráběný kus.
 Po dokončení jednoho kusu se počet sníží o jednu.
 

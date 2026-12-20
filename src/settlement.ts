@@ -391,14 +391,14 @@ export class Settlement {
       corral.simulation.restore(state);
     }
   }
-  canProduce(id: string, item: string): boolean {
-    return this.productionSystem.canProduce(id, item);
+  canProduce(id: string, item: string, quantity = 1): boolean {
+    return this.productionSystem.canProduce(id, item, quantity);
   }
   canQueueProduction(id: string, item: string): boolean {
     return this.productionSystem.canQueueProduction(id, item);
   }
-  queueProduction(id: string, item: string): boolean {
-    return this.productionSystem.queueProduction(id, item);
+  queueProduction(id: string, item: string, quantity = 1): boolean {
+    return this.productionSystem.queueProduction(id, item, quantity);
   }
   cancelProduction(id: string, item: string): boolean {
     return this.productionSystem.cancelProduction(id, item);

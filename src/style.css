@@ -2198,6 +2198,13 @@ dialog dl {
   font-size: 19px;
   cursor: pointer;
 }
+.production-stepper.has-batch {
+  grid-template-columns: 28px 24px 28px 32px;
+}
+.production-stepper .production-batch {
+  width: 32px;
+  font-size: 13px;
+}
 .production-stepper output {
   text-align: center;
   font-size: 13px;

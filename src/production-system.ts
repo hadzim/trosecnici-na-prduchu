@@ -1,6 +1,7 @@
 import { compareDemand } from './economy';
 import {
   FACTORY_INPUT_CAPACITY,
+  FOUNDRY_ORDER_BATCH,
   factoryEntrance,
   factoryInputs,
   isFactory,
@@ -60,13 +61,13 @@ export class ProductionSystem {
         }
       }
   }
-  canProduce(id: string, item: string) {
+  canProduce(id: string, item: string, quantity = 1) {
     const recipe = RECIPES[item],
       store = this.host.storages.find((s) => s.id === id);
     return (
       this.canQueueProduction(id, item) &&
       !!store &&
-      Object.entries(recipe.inputs).every(([kind, n]) => (store.items[kind] ?? 0) >= n)
+      Object.entries(recipe.inputs).every(([kind, n]) => (store.items[kind] ?? 0) >= n * quantity)
     );
   }
   canQueueProduction(id: string, item: string) {
@@ -74,14 +75,23 @@ export class ProductionSystem {
       recipe = RECIPES[item];
     return !!b && b.progress >= 1 && !!recipe && recipe.building === b.kind;
   }
-  queueProduction(id: string, item: string) {
-    if (!this.canQueueProduction(id, item)) return false;
+  queueProduction(id: string, item: string, quantity = 1) {
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > FOUNDRY_ORDER_BATCH ||
+      !this.canQueueProduction(id, item)
+    )
+      return false;
     const b = this.host.buildings.find((b) => b.id === id)!,
       store = this.host.storages.find((s) => s.id === id)!,
       recipe = RECIPES[item];
-    const ready = this.canProduce(id, item);
-    if (ready) for (const [kind, n] of Object.entries(recipe.inputs)) store.items[kind] -= n;
-    (b.production ??= []).push({ item, remaining: recipe.seconds, waiting: !ready });
+    const jobs = (b.production ??= []);
+    for (let i = 0; i < quantity; i++) {
+      const ready = this.canProduce(id, item);
+      if (ready) for (const [kind, n] of Object.entries(recipe.inputs)) store.items[kind] -= n;
+      jobs.push({ item, remaining: recipe.seconds, waiting: !ready });
+    }
     return true;
   }
   cancelProduction(id: string, item: string) {
