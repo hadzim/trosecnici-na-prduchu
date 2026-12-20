@@ -1152,3 +1152,74 @@ test('a bow hunter follows a moving predator into range and stops when the bow i
   assert.equal(settlement.jobs.has(person.id), false);
   assert.equal(predator.health, health! - 30);
 });
+
+test('hostile herbivores attack a guarded tower and stop attacking when the mode is off', () => {
+  const world = flatWorld();
+  const [guard] = createSettlers(world, new Set(['1,1']));
+  Object.assign(guard, { x: 5, y: 5, tower: 'tower', health: 100 });
+  world.objects.push({ id: 'hare', kind: 'hare', category: 'animals', x: 5, y: 6, variant: 0 });
+  const wildlife = new WildlifeSimulation(world, [guard], new Set(['5,5']), () => [
+    { id: 'tower', x: 5, y: 5, radius: 12 },
+  ]);
+  wildlife.agents[0].think = 10;
+  wildlife.update(1);
+  assert.equal(guard.health, 100);
+  wildlife.setHostileAnimals(true);
+  assert.ok(wildlife.update(1).some((event) => event.type === 'hit' && event.hunter.id === 'hare'));
+  const health = guard.health;
+  assert.ok(health > 0 && health < 100);
+  wildlife.setHostileAnimals(false);
+  wildlife.update(5);
+  assert.equal(guard.health, health);
+});
+
+test('automatic hunters take on wild animals and livestock without spending their equipment', () => {
+  const world = flatWorld();
+  const blocked = new Set(['1,1']);
+  const people = createSettlers(world, blocked).slice(0, 3);
+  const [hunter, second, carrier] = people;
+  for (const person of people)
+    Object.assign(person, {
+      x: 4,
+      y: 5,
+      action: 'auto',
+      inventory: [{ kind: 'wood', quantity: 2 }],
+    });
+  Object.assign(carrier, { kind: 'donkey-carrier', appearance: 'donkey' });
+  const drops: DeathSite[] = [];
+  const settlement = new Settlement(world, people, blocked, drops);
+  const stable = settlement.place('stable', 8, 8)!;
+  stable.progress = 1;
+  stable.animals = [{ id: 'sheep', kind: 'sheep', sex: 'female', health: 25, age: 99 }];
+  settlement.corralSimulation(stable).sync();
+  for (const [id, kind, category, x] of [
+    ['hare', 'hare', 'animals', 5],
+    ['wolf', 'wolf', 'predators', 6],
+  ] as const)
+    world.objects.push({ id, kind, category, x, y: 5, variant: 0, health: 25 });
+  settlement.setAutoHunt(true);
+  settlement.update(0, false);
+  assert.equal(settlement.jobs.get(hunter.id)?.kind, 'hunt');
+  assert.notEqual(settlement.jobs.get(hunter.id)?.target, settlement.jobs.get(second.id)?.target);
+  assert.notEqual(settlement.jobs.get(carrier.id)?.kind, 'hunt');
+  for (
+    let tick = 0;
+    tick < 260 && drops.filter((drop) => drop.items.some((i) => i.kind === 'meat')).length < 3;
+    tick++
+  ) {
+    for (const person of [hunter, second]) advanceSettler(person, 0.1, world);
+    settlement.update(0.1, false);
+  }
+  assert.deepEqual(
+    drops
+      .filter((drop) => drop.items.some((i) => i.kind === 'meat'))
+      .map((drop) => drop.ownerId)
+      .sort(),
+    ['hare', 'sheep', 'wolf'],
+  );
+  assert.deepEqual(stable.animals, []);
+  assert.deepEqual(hunter.inventory, [{ kind: 'wood', quantity: 2 }]);
+  settlement.setAutoHunt(false);
+  assert.equal(hunter.action, 'auto');
+  assert.notEqual(settlement.jobs.get(hunter.id)?.kind, 'hunt');
+});

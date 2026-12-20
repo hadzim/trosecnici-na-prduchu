@@ -7,7 +7,15 @@ import {
 } from './animal-rules';
 import { bodySize } from './body-size';
 import { calendarLifeCycle, days, animalJuvenileAge as juvenileAge, POSTPARTUM } from './game-time';
-import { findPath, isCarrier, terrainSpeed, walkable, type Cell, type Settler } from './settlers';
+import {
+  findPath,
+  findPathToAny,
+  isCarrier,
+  terrainSpeed,
+  walkable,
+  type Cell,
+  type Settler,
+} from './settlers';
 import { blockTowerZones, fleeTower, inTowerZone, type TowerZone } from './tower-defense';
 import {
   BERRY_GROWTH_SECONDS,
@@ -124,6 +132,7 @@ const isWaterTerrain = (terrain: string | undefined) =>
   terrain === 'sea' || terrain === 'shallows' || terrain === 'pond';
 
 export class WildlifeSimulation {
+  hostileAnimals = false;
   agents: WildlifeAgent[];
   private guardZones: TowerZone[] = [];
   private birthSerial = 0;
@@ -232,7 +241,7 @@ export class WildlifeSimulation {
   }
 
   update(dt: number): WildlifeEvent[] {
-    this.guardZones = this.getGuardZones();
+    this.guardZones = this.hostileAnimals ? [] : this.getGuardZones();
     const outside = new Map(
       this.agents
         .filter((a) => a.object.category === 'predators' && !inTowerZone(a.object, this.guardZones))
@@ -246,9 +255,11 @@ export class WildlifeSimulation {
     for (const berry of this.berries)
       if (berry.berries !== undefined)
         berry.berries = Math.min(BERRY_MAX, berry.berries + dt / BERRY_GROWTH_SECONDS);
-    const protectedPeople = this.people.filter(
-      (person) => !person.sheltered && !person.tower && isProtected(person, this.people),
-    );
+    const protectedPeople = this.hostileAnimals
+      ? []
+      : this.people.filter(
+          (person) => !person.sheltered && !person.tower && isProtected(person, this.people),
+        );
     const dangerousGround = new Set(this.blocked);
     for (const person of protectedPeople)
       for (let dy = -3; dy <= 3; dy++)
@@ -266,6 +277,10 @@ export class WildlifeSimulation {
       if (object.ledBy) {
         agent.path = [];
         agent.state = 'wandering';
+        continue;
+      }
+      if (this.hostileAnimals && object.health! > 0) {
+        this.huntPeople(agent, dt, events);
         continue;
       }
       if (fleeTower(agent, this.world, this.blocked, this.guardZones, dt)) continue;
@@ -299,6 +314,61 @@ export class WildlifeSimulation {
       }
     }
     return events;
+  }
+
+  setHostileAnimals(active: boolean) {
+    this.hostileAnimals = active;
+    for (const agent of this.agents) {
+      agent.targetId = null;
+      agent.think = 0;
+      agent.state = 'wandering';
+      agent.path = agent.path.slice(
+        0,
+        Number(!Number.isInteger(agent.object.x) || !Number.isInteger(agent.object.y)),
+      );
+    }
+  }
+
+  private huntPeople(agent: WildlifeAgent, dt: number, events: WildlifeEvent[]) {
+    const object = agent.object;
+    const targets = this.people
+      .filter((person) => person.health > 0 && !person.sheltered)
+      .sort((a, b) => distance(object, a) - distance(object, b));
+    const nearby = targets.find((person) => distance(object, person) <= 1.1);
+    if (nearby) {
+      agent.state = 'attacking';
+      agent.targetId = nearby.id;
+      agent.path = [];
+      this.attackPerson(agent, nearby, events);
+      return;
+    }
+    const destination = agent.path.at(-1);
+    const pursued = targets.find((person) => person.id === agent.targetId);
+    if (destination && pursued && distance(destination, pursued) <= 1.1) {
+      this.move(agent, dt, true);
+      return;
+    }
+    if (agent.think <= 0) {
+      agent.think = 0.9;
+      for (const target of targets) {
+        const { x, y } = rounded(target);
+        const approaches = [
+          { x, y },
+          { x: x + 1, y },
+          { x: x - 1, y },
+          { x, y: y + 1 },
+          { x, y: y - 1 },
+        ];
+        const route = findPathToAny(this.world, this.blocked, object, approaches, bodySize(object));
+        if (!route) continue;
+        agent.state = 'hunting';
+        agent.targetId = target.id;
+        if (route.length) agent.path = route;
+        else this.chaseDown(agent, target, dt, this.blocked);
+        break;
+      }
+    }
+    if (agent.path.length) this.move(agent, dt, true);
   }
 
   /** Zvířata odvedená do stáje už nejsou součástí divočiny. */
@@ -692,11 +762,14 @@ export class WildlifeSimulation {
     const object = agent.object;
     if (
       agent.cooldown > 0 ||
-      !walkable(this.world, this.blocked, rounded(person), bodySize(object))
+      (!(this.hostileAnimals && person.tower) &&
+        !walkable(this.world, this.blocked, rounded(person), bodySize(object)))
     )
       return;
     agent.cooldown = 1.4;
-    person.health = Math.max(0, person.health - DAMAGE[object.kind as WorldPredatorKind]);
+    const damage =
+      DAMAGE[object.kind as WorldPredatorKind] ?? 8 + animalTraits(object.kind).strength * 0.35;
+    person.health = Math.max(0, person.health - damage);
     if (!person.health) person.path = [];
     events.push({ type: person.health ? 'hit' : 'died', hunter: object, victimId: person.id });
   }

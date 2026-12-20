@@ -289,6 +289,7 @@ export class IslandScene extends Phaser.Scene {
       lastArrivalYear: this.simulation.lastArrivalYear,
       islandNumber: this.islandNumber,
       disasters: this.simulation.disasters?.snapshot(),
+      secretModes: this.secretModes,
       people: this.people,
       objects: this.world.objects,
       drops: this.deathSites,
@@ -326,6 +327,7 @@ export class IslandScene extends Phaser.Scene {
     landing?: VoyageLanding,
     highlands = !!this.options.highlands,
   ) {
+    const modes = saved?.secretModes ?? (landing ? this.secretModes : undefined);
     const date = document.querySelector('#game-date');
     this.islandNumber = landing?.islandNumber ?? saved?.islandNumber ?? 1;
     this.calendar.reset();
@@ -415,6 +417,7 @@ export class IslandScene extends Phaser.Scene {
         : undefined,
     );
     if (saved) this.settlement.restore(saved.settlement);
+    this.settlement.autoHunt = modes?.autoHunt ?? false;
     if (landing) {
       const store = this.settlement.storages[0];
       store.items = landing.cargo;
@@ -434,6 +437,7 @@ export class IslandScene extends Phaser.Scene {
       { predators: this.options.predators },
     );
     if (saved) this.wildlife.restore(saved.wildlife);
+    this.wildlife.hostileAnimals = modes?.hostileAnimals ?? false;
     this.syncWildlifeArt();
     this.simulation = new GameSimulation(
       this.world,
@@ -1098,8 +1102,10 @@ export class IslandScene extends Phaser.Scene {
         2 / this.cameras.main.zoom,
         person.health <= 0
           ? 0x879395
-          : isProtected(person, this.people) ||
-              inTowerZone(person, towerZones(this.settlement.buildings, this.people))
+          : person.sheltered ||
+              (!this.wildlife.hostileAnimals &&
+                (isProtected(person, this.people) ||
+                  inTowerZone(person, towerZones(this.settlement.buildings, this.people))))
             ? 0xb9ed96
             : 0xf2a36f,
         0.95,
@@ -1208,6 +1214,15 @@ export class IslandScene extends Phaser.Scene {
   setMotion(paused: boolean) {
     this.motionPaused = paused;
   }
+  get secretModes() {
+    return { hostileAnimals: this.wildlife.hostileAnimals, autoHunt: this.settlement.autoHunt };
+  }
+  toggleSecretMode(mode: keyof IslandScene['secretModes']) {
+    const active = !this.secretModes[mode];
+    if (mode === 'autoHunt') this.settlement.setAutoHunt(active);
+    else this.wildlife.setHostileAnimals(active);
+    return active;
+  }
   get paused() {
     return this.gamePaused;
   }
@@ -1274,6 +1289,7 @@ export class IslandScene extends Phaser.Scene {
   private notifyPeople() {
     const signature = JSON.stringify([
       this.selectedPerson?.id,
+      this.wildlife.hostileAnimals,
       this.selectedPerson && SKILLS.map((skill) => practicedDays(this.selectedPerson!, skill)),
       this.people.map((p) => [
         p.id,
@@ -1505,7 +1521,9 @@ export class IslandScene extends Phaser.Scene {
         ? person.inventory
             .flatMap((item) => Array.from({ length: item.quantity }, () => item.kind))
             .slice(0, 2)
-        : personPieces(person);
+        : this.settlement.autoHunt
+          ? ['bow']
+          : personPieces(person);
     // Keep a single tool in the right hand and cargo in the other one.
     pieces.sort((a, b) => Number(isToolItem(a)) - Number(isToolItem(b)));
     const images = this.heldItems.get(person.id)!,
@@ -1785,7 +1803,7 @@ export class IslandScene extends Phaser.Scene {
         const visual = (this.gamePaused && previous) || advancePersonVisual(person, previous, dt);
         const job = this.settlement.jobs.get(person.id);
         if (job?.kind === 'hunt' && job.working) {
-          const target = this.world.objects.find((object) => object.id === job.target);
+          const target = this.settlement.huntPrey(job.target);
           if (target)
             visual.heading =
               (Math.round(Math.atan2(target.y - person.y, target.x - person.x) / (Math.PI / 4)) +
@@ -1903,7 +1921,9 @@ export class IslandScene extends Phaser.Scene {
                 ? victim.lives === 1
                   ? `${victim.name} ztratil poslední život.`
                   : `${victim.name} se po smrti vrací k lodi.`
-                : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`,
+                : this.wildlife.hostileAnimals
+                  ? `${objectName(event.hunter)} útočí na postavu ${victim.name}!`
+                  : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`,
           );
         }
       }
@@ -2083,9 +2103,13 @@ export class IslandScene extends Phaser.Scene {
       ? this.cameras.main.getWorldPoint(this.placementPointer.x, this.placementPointer.y)
       : null;
     const hovered = this.placementKind === 'tower' && pointer ? toTile(pointer.x, pointer.y) : null;
-    const center = hovered ?? (!this.placementKind ? selected : null),
+    const center = this.wildlife.hostileAnimals
+        ? null
+        : (hovered ?? (!this.placementKind ? selected : null)),
       key = center ? `${center.x},${center.y}` : '';
-    const zones = towerZones(this.settlement.buildings, this.people),
+    const zones = this.wildlife.hostileAnimals
+        ? []
+        : towerZones(this.settlement.buildings, this.people),
       zoom = this.cameras.main.zoom;
     if (center) zones.push({ id: 'tower-preview', x: center.x, y: center.y, radius: TOWER_RADIUS });
     const renderKey = center ? JSON.stringify([this.world.seed, key, zoom, zones]) : '';
@@ -2128,7 +2152,9 @@ export class IslandScene extends Phaser.Scene {
     }
   }
   private drawTowerBoundary() {
-    const zones = towerZones(this.settlement.buildings, this.people),
+    const zones = this.wildlife.hostileAnimals
+        ? []
+        : towerZones(this.settlement.buildings, this.people),
       zoom = this.cameras.main.zoom;
     const key = JSON.stringify([this.world.seed, zoom, zones]);
     if (key === this.towerBoundaryKey) return;

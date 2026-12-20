@@ -712,8 +712,34 @@ $('#clear-selection').addEventListener('click', () => {
   scene.selectObject(null);
   emptyPanel();
 });
+let typedCode = '';
 document.addEventListener('keydown', (event) => {
+  if (
+    event.target instanceof Element &&
+    (event.target.closest('input, textarea, select, [contenteditable]') ||
+      document.querySelector('dialog[open]'))
+  ) {
+    typedCode = '';
+  } else if (
+    event.key.length === 1 &&
+    !event.repeat &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey
+  ) {
+    typedCode = (typedCode + event.key.toLowerCase()).slice(-5);
+    const mode =
+      typedCode === 'iddqd' ? 'hostileAnimals' : typedCode === 'idkfa' ? 'autoHunt' : null;
+    if (mode && $('#map-area').dataset.ready === 'true') {
+      typedCode = '';
+      const active = scene.toggleSecretMode(mode);
+      const name = mode === 'hostileAnimals' ? 'Útok zvířat' : 'Hromadný lov';
+      toast(`${name} · ${active ? 'zapnuto' : 'vypnuto'}`);
+    }
+  }
   if (event.key === 'Escape') {
+    typedCode = '';
     scene.startPlacement(null);
     setSidebar(false);
     scene.selectPerson(null);

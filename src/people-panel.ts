@@ -285,19 +285,22 @@ export function createPeoplePanel(context: {
       actorMaxHealth(person) * 0.7;
     (document.querySelector('#health-meter') as HTMLMeterElement).optimum = actorMaxHealth(person);
     (document.querySelector('#health-meter') as HTMLMeterElement).value = person.health;
-    $('#person-protection').textContent = person.tower
-      ? 'Na strážní věži'
-      : person.sheltered
-        ? person.study
-          ? 'V bezpečí při studiu'
-          : 'V bezpečí uvnitř domu'
-        : person.health <= 0
-          ? 'Za chvíli bude opět u lodi.'
-          : inTowerZone(person, towerZones(context.scene.settlement.buildings, people))
-            ? 'Pod ochranou strážní věže'
-            : isProtected(person, people)
-              ? 'Ve skupince · chráněn před šelmami'
-              : 'Sám · pozor na šelmy!';
+    $('#person-protection').textContent =
+      context.scene.secretModes.hostileAnimals && !person.sheltered && person.health > 0
+        ? 'Zvířata útočí i ve skupině a u věží'
+        : person.tower
+          ? 'Na strážní věži'
+          : person.sheltered
+            ? person.study
+              ? 'V bezpečí při studiu'
+              : 'V bezpečí uvnitř domu'
+            : person.health <= 0
+              ? 'Za chvíli bude opět u lodi.'
+              : inTowerZone(person, towerZones(context.scene.settlement.buildings, people))
+                ? 'Pod ochranou strážní věže'
+                : isProtected(person, people)
+                  ? 'Ve skupince · chráněn před šelmami'
+                  : 'Sám · pozor na šelmy!';
     $('#person-location').textContent =
       `Políčko [${Math.round(person.x) + 1}, ${Math.round(person.y) + 1}]`;
     let bestSkill = SKILLS[0];

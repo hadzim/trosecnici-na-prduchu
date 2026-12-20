@@ -296,6 +296,7 @@ export class Settlement {
     return result;
   }
   jobs = new Map<string, Job>();
+  autoHunt = false;
   released: WorldObject[] = [];
   private clock = 0;
   private nextScan = new Map<string, number>();
@@ -902,9 +903,75 @@ export class Settlement {
     )
       return false;
     this.setAction(person, 'move');
+    this.startHunt(person, animal);
+    return true;
+  }
+  private startHunt(person: Settler, animal: WorldObject) {
     this.jobs.set(person.id, { kind: 'hunt', target: animal.id, progress: BOW_SHOT_SECONDS });
     person.workStatus = `Loví · ${objectName(animal)}`;
-    return true;
+  }
+  setAutoHunt(active: boolean) {
+    this.autoHunt = active;
+    for (const person of this.people) {
+      if (isCarrier(person) || person.health <= 0) continue;
+      if (active || this.jobs.get(person.id)?.kind === 'hunt') {
+        this.setAction(person, person.action ?? 'move');
+      } else if (person.workStatus === 'Rozhlíží se po kořisti') {
+        person.workStatus = undefined;
+      }
+    }
+  }
+  private *livestockTargets() {
+    for (const building of this.buildings)
+      for (const animal of building.animals ?? [])
+        if (animal.x !== undefined && animal.y !== undefined)
+          yield { building, animal: animal as WorldObject };
+  }
+  huntPrey(id: string) {
+    return (
+      this.world.objects.find((object) => object.id === id) ??
+      (this.autoHunt
+        ? [...this.livestockTargets()].find(({ animal }) => animal.id === id)?.animal
+        : undefined)
+    );
+  }
+  private chooseAutoHunt(person: Settler) {
+    this.nextScan.set(person.id, this.clock + 1);
+    const claimed = new Set(
+      [...this.jobs.values()].filter((job) => job.kind === 'hunt').map((job) => job.target),
+    );
+    const targets = [
+      ...this.world.objects.filter(isHuntTarget),
+      ...[...this.livestockTargets()].map(({ animal }) => animal).filter(isHuntTarget),
+    ].sort(
+      (a, b) =>
+        Number(claimed.has(a.id)) - Number(claimed.has(b.id)) || dist(person, a) - dist(person, b),
+    );
+    for (const target of targets) {
+      if (dist(person, target) > BOW_RANGE) {
+        const path = this.huntPath(person, target);
+        if (!path) continue;
+        person.path = path;
+      }
+      this.startHunt(person, target);
+      return;
+    }
+    person.workStatus = 'Rozhlíží se po kořisti';
+  }
+  private huntPath(person: Settler, animal: WorldObject) {
+    const moving = !Number.isInteger(person.x) || !Number.isInteger(person.y);
+    const start = moving ? person.path[0] : person;
+    if (!start) return null;
+    const goals: Cell[] = [];
+    const centerX = Math.round(animal.x),
+      centerY = Math.round(animal.y);
+    for (let dy = -BOW_RANGE; dy <= BOW_RANGE; dy++)
+      for (let dx = -BOW_RANGE; dx <= BOW_RANGE; dx++) {
+        const cell = { x: centerX + dx, y: centerY + dy };
+        if (dist(cell, animal) <= BOW_RANGE) goals.push(cell);
+      }
+    const path = findPathToAny(this.world, this.blocked, start, goals, person.size);
+    return path && (moving ? [start, ...path] : path);
   }
   private advanceHunt(
     person: Settler,
@@ -913,7 +980,7 @@ export class Settlement {
     dt: number,
     onShot?: BowShot,
   ) {
-    if (!isHuntTarget(animal) || !hasBow(person)) {
+    if (!isHuntTarget(animal) || (!this.autoHunt && !hasBow(person))) {
       this.cancelJob(person);
       person.workStatus = undefined;
       return;
@@ -924,17 +991,8 @@ export class Settlement {
       person.workStatus = 'Blíží se ke kořisti';
       const destination = person.path.at(-1);
       if (destination && dist(destination, animal) <= BOW_RANGE) return;
-      const start = moving ? person.path[0] : person;
-      const goals: Cell[] = [];
-      const centerX = Math.round(animal.x),
-        centerY = Math.round(animal.y);
-      for (let dy = -BOW_RANGE; dy <= BOW_RANGE; dy++)
-        for (let dx = -BOW_RANGE; dx <= BOW_RANGE; dx++) {
-          const cell = { x: centerX + dx, y: centerY + dy };
-          if (dist(cell, animal) <= BOW_RANGE) goals.push(cell);
-        }
-      const path = start && findPathToAny(this.world, this.blocked, start, goals, person.size);
-      if (path) person.path = moving ? [start, ...path] : path;
+      const path = this.huntPath(person, animal);
+      if (path) person.path = path;
       else {
         this.cancelJob(person);
         person.workStatus = 'Ke kořisti není cesta';
@@ -958,6 +1016,14 @@ export class Settlement {
     );
     if (animal.health === 0) {
       this.world.objects = this.world.objects.filter((object) => object !== animal);
+      if (this.autoHunt)
+        for (const entry of this.livestockTargets()) {
+          if (entry.animal !== animal) continue;
+          const building = entry.building;
+          building.animals = building.animals!.filter((resident) => resident.id !== animal.id);
+          if (building.donkeyTraining?.animalId === animal.id) building.donkeyTraining = undefined;
+          break;
+        }
       this.dropItems(
         { x: Math.round(animal.x), y: Math.round(animal.y) },
         [{ kind: 'meat', quantity: 3 }],
@@ -1142,6 +1208,22 @@ export class Settlement {
         this.jobs.delete(person.id);
         this.resourceTargets.delete(person.id);
         person.study = undefined;
+        continue;
+      }
+      if (this.autoHunt && !isCarrier(person)) {
+        let hunt = this.jobs.get(person.id);
+        if (person.tower || person.sheltered || (hunt && hunt.kind !== 'hunt')) {
+          this.setAction(person, person.action ?? 'move');
+          hunt = undefined;
+        }
+        if (!hunt && this.clock >= (this.nextScan.get(person.id) ?? 0)) {
+          this.chooseAutoHunt(person);
+          hunt = this.jobs.get(person.id);
+        }
+        if (hunt) {
+          hunt.working = false;
+          this.advanceHunt(person, hunt, this.huntPrey(hunt.target), dt, onShot);
+        }
         continue;
       }
       if (person.tower) {

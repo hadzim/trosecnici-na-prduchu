@@ -25,6 +25,7 @@ export interface GameSave {
   lastArrivalYear?: number;
   islandNumber?: number;
   disasters?: DisasterSnapshot;
+  secretModes?: { hostileAnimals: boolean; autoHunt: boolean };
   people: Settler[];
   objects: WorldObject[];
   drops: DeathSite[];
@@ -309,6 +310,13 @@ export function parseSave(source: string): GameSave {
     typeof value.options.predators !== 'boolean' ||
     !optional(value.options.campaign, (option) => option === true) ||
     !optional(value.options.highlands, (option) => option === true) ||
+    !optional(
+      value.secretModes,
+      (modes) =>
+        record(modes) &&
+        typeof modes.hostileAnimals === 'boolean' &&
+        typeof modes.autoHunt === 'boolean',
+    ) ||
     !optional(value.islandNumber, (index) => number(index) && natural(index) && index >= 1) ||
     !optional(
       value.disasters,

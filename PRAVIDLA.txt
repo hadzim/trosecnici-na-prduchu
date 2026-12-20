@@ -569,3 +569,18 @@ odemkne kácení a nošení. Po uložení dvou dřev ve vraku se odemkne
 těžba kamene. Jeden kámen ve vraku odemkne stavění a dům. Po schování
 dvou panáčků do stejného domu se odemkne skladiště. Dokončení skladiště
 zpřístupní ostatní akce a budovy. Uložená hra si pamatuje etapu kampaně.
+
+TAJNÉ REŽIMY
+------------
+
+Hesla se píší přímo při hraní mimo textová pole a otevřená dialogová okna.
+Stejné heslo režim zase vypne. Oba režimy lze zapnout současně a ukládají
+se s hrou.
+
+iddqd: Volně žijící zvířata všech druhů útočí na obyvatele. Skupiny
+a strážní věže je neodradí. Úkryt v domě a oplocení ohrad dál chrání.
+
+idkfa: Trosečníci dočasně přeruší svou práci a loví zvířata všech druhů
+včetně šelem a zvířat v ohradách. Pro tento režim má každý dočasný luk,
+který nezabírá místo v inventáři. Po vypnutí se postavy vrátí ke svým
+pracovním režimům. Oslíci nosiči dál nosí předměty.
