@@ -106,3 +106,109 @@ test('use the animal panel to shoot, then tame the queen without a stable', asyn
   await expect(page.locator('#campaign-objective')).toContainText('kamarádkou');
   await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=5');
 });
+
+for (const [id, kind, product, inputs] of [
+  [5, 'smithy', 'poisonArrow', { wood: 1, poison: 1 }],
+  [6, 'tailor', 'quiver', { snakeSkin: 1 }],
+] as const) {
+  test(
+    'mission ' + id + ' can be launched, gather a resource and order ' + product,
+    async ({ page }) => {
+      await page.goto('/?vyprava=' + id);
+      await expect(page.locator('[data-mission="' + id + '"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      for (const hero of [0, 2, 7, 9]) await page.locator('[data-crew="' + hero + '"]').click();
+      await page.locator('#embark').click();
+      await page.waitForSelector('[data-ready=true]', { timeout: 40000 });
+      await page.evaluate(() => {
+        (window as any).prduch.scene.pause();
+      });
+      await page.locator('[data-find-kind]').click();
+      await page.locator('[data-guardian]').first().click();
+      const got = await page.evaluate(
+        async ({ kind, inputs, id }) => {
+          const s = (window as any).prduch,
+            st = s.settlement;
+          for (let i = 0; i < 350; i++) {
+            st.update(0.25, false);
+            s.people.forEach((p: any) => s.simulation.advancePerson(p, 0.25));
+          }
+          const { inventoryTotals } = await import('/src/inventory.ts' as string);
+          const stock = inventoryTotals(s.people, st.storages, s.deathSites, st.buildings);
+          const tile = s.world.tiles.find((t: any) => st.canPlace(t.x, t.y, kind));
+          const b = st.place(kind, tile.x, tile.y);
+          b.progress = 1;
+          st.update(0, false);
+          st.storages.find((store: any) => store.id === b.id).items = inputs;
+          s.drawSettlement();
+          s.inspectBuilding(b);
+          return stock[id === 5 ? 'poison' : 'snakeSkin']?.total;
+        },
+        { kind, inputs, id },
+      );
+      expect(got).toBeGreaterThan(0);
+      await page.locator('[data-produce="' + product + '"]').click();
+      await expect(page.locator('#campaign-objective a')).toHaveCount(0);
+      await page.evaluate(async () => {
+        const s = (window as any).prduch;
+        s.settlement.update(20, false);
+        s.hooks.settlement(s.settlement);
+        const { parseSave } = await import('/src/game-save.ts' as string);
+        parseSave(JSON.stringify(s.snapshot()));
+      });
+      await expect(page.locator('#campaign-objective a')).toHaveAttribute(
+        'href',
+        '?vyprava=' + (id + 1),
+      );
+    },
+  );
+}
+test('ice island ends only after all enemies and restores the friendly bear and used ammunition', async ({
+  page,
+}) => {
+  await page.goto('/?mapa=2412&kampan=1&mise=7&parta=0,1,2,3');
+  await page.waitForSelector('[data-ready=true]', { timeout: 40000 });
+  await page.evaluate(() => {
+    (window as any).prduch.scene.pause();
+  });
+  for (const [index, kind] of ['bandit', 'bandit', 'bandit', 'polarBear', 'wizard'].entries()) {
+    await page.locator('[data-find-kind="' + kind + '"]').click();
+    await expect(page.locator('#object-detail')).not.toContainText('Březost');
+    if (kind === 'wizard') {
+      await expect(page.locator('#campaign-objective a')).toHaveCount(0);
+      for (let i = 0; i < 4; i++) await page.locator('[data-guardian]').nth(i).click();
+    } else await page.locator('[data-guardian]').nth(index).click();
+    if (index < 3) continue;
+    await page.evaluate(() => {
+      const s = (window as any).prduch;
+      for (let i = 0; i < 500; i++) {
+        s.settlement.update(0.2, false);
+        s.people.forEach((p: any) => s.simulation.advancePerson(p, 0.2));
+        s.wildlife.update(0.2);
+      }
+      s.hooks.settlement(s.settlement);
+    });
+  }
+  await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=');
+  await page.locator('#map-info-button').click();
+  await page.locator('#save-game').click();
+  await page.locator('#back-to-start').click();
+  await page.locator('#continue-game').click();
+  await expect(page.locator('#campaign-objective')).toContainText('Kouzlo je zlomené', {
+    timeout: 40000,
+  });
+  const state = await page.evaluate(() => {
+    const s = (window as any).prduch;
+    return [
+      s.people
+        .flatMap((p: any) => p.equipment)
+        .filter((i: any) => i.kind === 'poisonArrow')
+        .reduce((n: number, i: any) => n + i.quantity, 0),
+      !!s.world.objects.find((o: any) => o.kind === 'polarBear')?.tamedBy,
+      s.settlement.iceEnemies.length,
+    ];
+  });
+  expect(state).toEqual([12, true, 0]);
+});

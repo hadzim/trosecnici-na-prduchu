@@ -13,6 +13,7 @@ import { generateWorld } from '../../src/world';
 import { WildlifeSimulation } from '../../src/wildlife';
 import { advanceSettler, createSettlers, key, type DeathSite } from '../../src/settlers';
 import { Settlement, type BuildingKind } from '../../src/settlement';
+import { inventoryTotals } from '../../src/inventory';
 import { days } from '../../src/game-time';
 
 function mission(id: MissionId, crew = [2, 4, 7, 9]) {
@@ -25,6 +26,7 @@ function mission(id: MissionId, crew = [2, 4, 7, 9]) {
   const drops: DeathSite[] = [];
   const campaign = new Campaign(0, id);
   const s = new Settlement(world, people, blocked, drops, campaign);
+  if (id === 6 || id === 7) equipArchers(people, s.storages[0].items, id);
   const wildlife = new WildlifeSimulation(world, people, blocked, () => [], {
     immigrants: immigrants(id),
   });
@@ -172,4 +174,105 @@ test('queen survives hunting, requires guards defeated and an actual rope, then 
   assert.equal(s.storages[0].items.rope, 2);
   wildlife.update(0.2);
   assert.equal(s.cobraCount, 0);
+});
+
+test('a smithy on Stone Island receives mined crystals, and only the finished arrow wins', () => {
+  const { s, place, tick, people, campaign, drops, world } = mission(5);
+  const crystals = world.objects.filter((o) => o.kind === 'poison');
+  assert.ok(crystals.length > 0);
+  const b = place('smithy');
+  for (const p of people) s.setAction(p, 'auto');
+  for (let i = 0; i < 180 && b.progress < 1; i++) tick(5);
+  assert.equal(b.progress, 1);
+  tick(1);
+  assert.ok(s.queueProduction(b.id, 'poisonArrow'));
+  assert.ok(!campaign.complete);
+  for (let i = 0; i < 80 && !campaign.complete; i++) tick(5);
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.storages, people.map((p) => [p.action, p.inventory, p.workStatus])]),
+  );
+  assert.ok(crystals.some((o) => (o.ore ?? 0) < 10));
+  // A nearby porter may already have picked it up by the end of the tick.
+  assert.equal(inventoryTotals(people, s.storages, drops, s.buildings).poisonArrow?.total, 1);
+});
+test('hunt a snake and carry its skin to the tailor for a real quiver', () => {
+  const { s, place, tick, people, campaign, drops, world } = mission(6);
+  const snake = world.objects.find((o) => o.kind === 'snake')!;
+  assert.ok(!s.canPlace(1, 1, 'harbor'));
+  const b = place('tailor');
+  assert.ok(s.hunt(people[0], snake));
+  tick(70);
+  assert.ok(!world.objects.includes(snake));
+  assert.ok(drops.some((d) => d.ownerId === snake.id && d.items[0]?.kind === 'snakeSkin'));
+  for (const p of people) s.setAction(p, 'auto');
+  for (let i = 0; i < 180 && b.progress < 1; i++) tick(5);
+  tick(1);
+  assert.equal(b.progress, 1);
+  assert.ok(s.queueProduction(b.id, 'quiver'));
+  assert.ok(!campaign.complete);
+  for (let i = 0; i < 80 && !campaign.complete; i++) tick(5);
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.storages, people.map((p) => [p.action, p.inventory, p.workStatus])]),
+  );
+  assert.equal(inventoryTotals(people, s.storages, drops, s.buildings).quiver?.total, 1);
+});
+test('a quiver carries five arrows, reloads from storage, and drops its contents when taken off', () => {
+  const { s, people, tick, drops } = mission(6);
+  const person = people[0];
+  s.dropHeld(person, 'arrow');
+  s.storages[0].items.quiver = 1;
+  assert.ok(s.takeEquipment(person, 'quiver'));
+  tick(8);
+  assert.ok(s.equip(person, 'quiver'));
+  s.storages[0].items.poisonArrow = 7;
+  assert.ok(s.takeEquipment(person, 'poisonArrow'));
+  tick(8);
+  assert.equal(person.equipment?.find((i) => i.kind === 'poisonArrow')?.quantity, 5);
+  assert.equal(person.inventory.length, 1);
+  assert.equal(s.storages[0].items.poisonArrow, 2);
+  assert.ok(s.unequip(person, 'quiver'));
+  assert.equal(person.equipment?.length, 0);
+  assert.ok(drops.some((d) => d.items.some((i) => i.kind === 'poisonArrow' && i.quantity === 5)));
+});
+test('heroes rescue the enchanted bear and defeat the ice camp, even with live enemies', () => {
+  const { s, people, campaign, world, wildlife } = mission(7, [0, 1, 2, 3]);
+  const bear = world.objects.find((o) => o.kind === 'polarBear')!,
+    wizard = world.objects.find((o) => o.kind === 'wizard')!;
+  const bandits = world.objects.filter((o) => o.kind === 'bandit');
+  assert.equal(bandits.length, 3);
+  assert.ok(people.every((p) => p.health === 100));
+  const ammo = people[0].equipment!.find((i) => i.kind === 'poisonArrow')!;
+  ammo.kind = 'arrow';
+  assert.equal(s.hunt(people[0], bear), false);
+  assert.equal(s.hunt(people[0], wizard), false);
+  assert.ok(s.hunt(people[0], bandits[0]));
+  ammo.kind = 'poisonArrow';
+  for (const [index, p] of people.entries()) assert.ok(s.hunt(p, [...bandits, bear][index]));
+  let sent = false;
+  for (let i = 0; i < 800 && !campaign.complete; i++) {
+    s.update(0.2, false);
+    for (const p of people) advanceSettler(p, 0.2, world);
+    wildlife.update(0.2);
+    if (!sent && s.iceEnemies.length === 1) {
+      assert.ok(!campaign.complete);
+      assert.ok(bear.tamedBy);
+      assert.equal(s.hunt(people[0], bear), false);
+      for (const p of people) assert.ok(s.hunt(p, wizard));
+      sent = true;
+    }
+  }
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.iceEnemies, people.map((p) => [p.health, p.workStatus, p.equipment])]),
+  );
+  assert.ok(world.objects.includes(bear));
+  assert.equal(s.iceEnemies.length, 0);
+  assert.equal(
+    people
+      .flatMap((p) => p.equipment ?? [])
+      .reduce((n, i) => n + (i.kind === 'poisonArrow' ? i.quantity : 0), 0),
+    12,
+  );
 });
