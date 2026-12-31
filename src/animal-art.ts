@@ -6,6 +6,10 @@ import type { WildlifeAgent } from './wildlife';
 import type { WorldObject } from './world';
 
 type Style =
+  | 'wizard'
+  | 'bandit'
+  | 'polarBear'
+  | 'polarBear-free'
   | 'camel'
   | 'fennec'
   | 'vulture'
@@ -157,6 +161,15 @@ const ANATOMY: Record<string, Anatomy> = {
     pale: 0xd4d8c6,
     dark: 0x5b7280,
   },
+  polarBear: {
+    length: 53,
+    width: 34,
+    height: 34,
+    leg: 22,
+    fur: 0xf4f8ff,
+    pale: 0xe1e9fa,
+    dark: 0x788fac,
+  },
   bear: {
     length: 47,
     width: 29,
@@ -236,13 +249,52 @@ function vulture(m: Model, phase: number, settle: number) {
   for (const s of [-1, 1]) m.ellipsoid([16, s * 6, z + 20], [3, 3, 3], 0x231b1c);
   return m;
 }
+function iceFighter(m: Model, wizard: boolean, phase: number, bob: number) {
+  const coat = wizard ? 0x704392 : 0x983e35,
+    trim = wizard ? 0xffce68 : 0xc2bbb2;
+  for (const s of [-1, 1]) {
+    const stride = s * Math.sin(phase) * 10,
+      lift = Math.max(0, s * Math.sin(phase)) * 6;
+    m.rod([0, s * 7, 30], [stride, s * 7, 6 + lift], 9, 10, 0x303141);
+    m.block([stride + 2, s * 7, 5 + lift], [14, 11, 8], 0x472e35);
+    m.rod([0, s * 13, 52 + bob], [9, s * 18, 37 + bob], 10, 10, coat);
+    m.ellipsoid([9, s * 18, 37 + bob], [10, 10, 10], 0xe8a355);
+  }
+  m.block([0, 0, 42 + bob], [23, 28, 30], coat, 0.45);
+  m.block([0, 0, 32 + bob], [24, 29, 6], 0x362438);
+  m.block([12, 0, 32 + bob], [4, 9, 6], trim);
+  m.ellipsoid([0, 0, 68 + bob], [32, 33, 34], 0xf4bc63);
+  m.ellipsoid([-4, 0, 74 + bob], [33, 36, 31], wizard ? 0xdddbea : 0x342632);
+  if (wizard) {
+    m.block([0, 0, 20 + bob], [27, 38, 28], coat, 0.42, 0, 0.24);
+    m.block([0, 0, 9 + bob], [28, 39, 5], trim);
+    m.ellipsoid([13, 0, 52 + bob], [12, 24, 29], 0xfff8ea);
+    m.block([0, 0, 82 + bob], [42, 47, 5], coat, 0.6);
+    for (let i = 0; i < 5; i++)
+      m.block(
+        [-i * 1.6, 0, 87 + i * 5 + bob],
+        [32 - i * 6, 33 - i * 6, 6],
+        i === 0 ? trim : coat,
+        0.6,
+      );
+    m.rod([10, 18, 4 + bob], [10, 18, 78 + bob], 5, 5, 0x6a4836);
+    m.ellipsoid([10, 18, 83 + bob], [14, 14, 19], 0x48ceff);
+  } else {
+    m.block([0, 0, 82 + bob], [34, 36, 8], coat, 0.52);
+    m.block([10, 0, 60 + bob], [15, 29, 12], 0x392937, 0.56);
+    m.rod([10, 18, 32 + bob], [14, 18, 65 + bob], 5, 4, 0xe6edf2);
+    m.block([10, 18, 42 + bob], [5, 18, 4], 0xe7a244);
+  }
+  for (const s of [-1, 1]) m.ellipsoid([15, s * 6, 70 + bob], [4, 4, 5], 0x302339);
+  return m;
+}
 function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const kind = style.split('-')[0],
     a = ANATOMY[kind],
     m = new Model(direction);
   const deer = kind === 'deer',
     sheep = kind === 'sheep',
-    bear = kind === 'bear',
+    bear = kind === 'bear' || kind === 'polarBear',
     wolf = kind === 'wolf',
     boar = kind === 'boar',
     hare = kind === 'hare';
@@ -258,6 +310,8 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const bob = moving ? Math.cos(phase * 2) * (running ? 2.4 : 0.7) : 0;
   if (kind === 'snake' || kind === 'queen' || kind === 'cobra')
     return serpent(m, kind, phase, settle);
+  if (kind === 'wizard' || kind === 'bandit')
+    return iceFighter(m, kind === 'wizard', moving ? phase : 0, bob);
   if (kind === 'vulture') return vulture(m, phase, settle);
   const drop = a.leg * 0.83 * settle,
     z = a.leg + a.height / 2 - drop + bob;
@@ -350,6 +404,10 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     B([-4, 0, 8], [30, 11, 6], a.dark, 0.5);
     B([17, 0, 5], [16, 23, 24], a.pale, 0.4);
     B([18, 0, 10], [11, 19, 17], a.fur, 0.4);
+  }
+  if (style === 'polarBear') {
+    for (const s of [-1, 1]) B([13, 15 * s, 7], [9, 9, 19], 0xac52ce, 0.45);
+    B([14, 0, 17], [9, 11, 18], 0xdf78ff, 0.42);
   }
   if (bear) B([9, 0, 9], [25, 27, 24], a.fur, 0.5);
   const neckRise = equine
@@ -491,6 +549,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
 
 export function animalStyle(object: WorldObject): Style {
   const young = (object.age ?? juvenileAge(object.kind)) < juvenileAge(object.kind);
+  if (object.kind === 'polarBear' && object.tamedBy) return 'polarBear-free';
   if (object.kind === 'deer' && (young || object.sex === 'female')) return 'deer-female';
   if (object.kind === 'sheep' && !young && object.sex === 'male') return 'sheep-male';
   return object.kind as Style;
@@ -563,11 +622,17 @@ export function carrierCargoOffset(index: number, visual?: AnimalVisual) {
 
 export function createAnimalTextures(scene: Phaser.Scene, mission?: number) {
   const styles: Style[] =
-    mission === 3
-      ? ['camel', 'vulture', 'fennec', 'snake']
-      : mission === 4
-        ? ['jaguar', 'tiger', 'snake', 'cobra', 'queen']
-        : STYLES;
+    mission === 7
+      ? ['bandit', 'wizard', 'polarBear', 'polarBear-free']
+      : mission === 6
+        ? ['boar', 'snake', 'hare']
+        : mission === 5
+          ? ['wolf', 'hare']
+          : mission === 3
+            ? ['camel', 'vulture', 'fennec', 'snake']
+            : mission === 4
+              ? ['jaguar', 'tiger', 'snake', 'cobra', 'queen']
+              : STYLES;
   for (const style of styles) {
     const texture = scene.textures.createCanvas(`animal-${style}`, WIDTH * 9, HEIGHT * 10)!;
     const context = texture.context;

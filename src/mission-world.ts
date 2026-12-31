@@ -17,6 +17,9 @@ export function immigrants(id?: MissionId): AnimalKind[] | undefined {
   if (id === 1) return ISLAND_KINDS.filter((k) => k !== 'jaguar' && k !== 'tiger');
   if (id === 3) return ['snake', 'fennec', 'camel', 'vulture'];
   if (id === 4) return ['snake', 'tiger', 'jaguar'];
+  if (id === 5) return ['hare', 'wolf'];
+  if (id === 6) return ['snake', 'boar', 'hare'];
+  if (id === 7) return [];
 }
 const distance = (a: Cell, b: Cell) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -26,12 +29,12 @@ export function shapeIsland(world: World, id: MissionId) {
     world.objects = world.objects.filter((o) => o.kind !== 'jaguar' && o.kind !== 'tiger');
     return;
   }
-  if (id !== 3 && id !== 4) return;
+  if (id === 2) return;
   const wreck = world.objects.find((o) => o.kind === 'wreck')!;
   const random = randomFrom(world.seed + id);
   const grass = world.tiles.filter((t) => t.terrain === 'grass');
   const score = (cell: Cell) =>
-    id === 3
+    id === 3 || id === 5 || id === 6
       ? Math.abs(distance(cell, wreck) - 10)
       : distance(cell, { x: MAP_SIZE / 2, y: MAP_SIZE / 2 });
   const center =
@@ -80,6 +83,58 @@ export function shapeIsland(world: World, id: MissionId) {
         ? { trunkHeight: kind === 'cactus' ? 0.25 : kind === 'palm' ? 2.4 : 2.7 }
         : {}),
     });
+  }
+  if (id >= 5) {
+    // Keep a clearing for the workshops or the last battle. Never flood existing objects.
+    const empty = grass.filter(
+      (t) => !taken.has(key(t)) && distance(t, center) > 6 && distance(t, wreck) > 6,
+    );
+    for (const t of empty) {
+      const ridge = Math.sin(t.x * 0.43 + t.y * 0.12) + Math.cos(t.y * 0.38);
+      if (id === 6 && ridge > 0.95) {
+        t.terrain = 'shallows';
+        continue;
+      }
+      if (id === 5 && ridge > 1.3 && random() < 0.5) put(t, 'stone', 'rocks');
+      else if (random() < (id === 5 ? 0.06 : id === 6 ? 0.15 : 0.12))
+        put(t, id === 6 ? 'jungleTree' : 'pine', 'trees');
+    }
+    const scatter = (kind: Species, category: Category, count: number) => {
+      const cells = empty.filter((t) => t.terrain === 'grass' && !taken.has(key(t)));
+      for (let i = 0; i < count && cells.length; i++)
+        put(cells.splice(Math.floor(random() * cells.length), 1)[0], kind, category);
+    };
+    if (id !== 7) {
+      for (const [x, y, kind] of [
+        [-5, -3, 'pine'],
+        [4, 3, 'pine'],
+        [5, -2, 'stone'],
+        [-4, 3, 'stone'],
+        [0, -5, 'stone'],
+      ] as const)
+        put({ x: center.x + x, y: center.y + y }, kind, kind === 'stone' ? 'rocks' : 'trees');
+      scatter('hare', 'animals', 10);
+    }
+    if (id === 5) {
+      put({ x: center.x + 4, y: center.y + 1 }, 'poison', 'minerals');
+      scatter('poison', 'minerals', 9);
+      scatter('wolf', 'predators', 2);
+    } else if (id === 6) {
+      put({ x: center.x + 4, y: center.y - 4 }, 'snake', 'predators');
+      scatter('boar', 'animals', 6);
+      scatter('snake', 'predators', 12);
+    } else {
+      put(center, 'wizard', 'predators');
+      put({ x: center.x - 2, y: center.y + 2 }, 'polarBear', 'predators');
+      for (const [x, y] of [
+        [-4, -2],
+        [3, 2],
+        [0, 5],
+      ])
+        put({ x: center.x + x, y: center.y + y }, 'bandit', 'predators');
+      scatter('poison', 'minerals', 7);
+    }
+    return;
   }
   const adjacentPond = (t: Tile) =>
     [

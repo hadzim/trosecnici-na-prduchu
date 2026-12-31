@@ -57,14 +57,21 @@ function shadow(g: G, x: number, y: number, width: number) {
   g.fillEllipse(x + 3, y, width, width * 0.36);
 }
 
-function pine(g: G, variant: number) {
+function pine(g: G, variant: number, snow = false) {
   const x = 80,
     bottom = 151;
   shadow(g, x, bottom - 4, 53);
   brick(g, x, bottom - 32, 13, 9, 29, 0xb2874b, 0x87613c, 0x684d34);
-  const colors = variant === 1 ? [0x93bd61, 0x5b9650, 0x3c774c] : [0x79ab57, 0x4f8e4d, 0x34724a];
-  for (let i = 0; i < 3; i++)
+  const colors = snow
+    ? [0xb3ded9, 0x37857c, 0x28666c]
+    : variant === 1
+      ? [0x93bd61, 0x5b9650, 0x3c774c]
+      : [0x79ab57, 0x4f8e4d, 0x34724a];
+  for (let i = 0; i < 3; i++) {
     brick(g, x, bottom - 47 - i * 22, 65 - i * 16, 34 - i * 8, 24, colors[0], colors[1], colors[2]);
+    if (snow)
+      brick(g, x, bottom - 53 - i * 22, 66 - i * 16, 35 - i * 8, 9, 0xf7fcff, 0xd7e9f4, 0xaaceda);
+  }
 }
 
 function oak(g: G, variant: number) {
@@ -188,7 +195,8 @@ function rock(g: G, kind: Species, variant: number, count = MINERAL_MAX) {
       iron: [0xd69466, 0x996547, 0xb67c53],
       coal: [0x586365, 0x303f43, 0x405052],
       gold: [0xf8da78, 0xd29b45, 0xe9b650],
-    }[kind as 'iron' | 'coal' | 'gold'];
+      poison: [0xffc7ff, 0x7622a5, 0xb14cef],
+    }[kind as 'iron' | 'coal' | 'gold' | 'poison'];
     const spots = [
       [-24, -20],
       [-14, -18],
@@ -202,7 +210,24 @@ function rock(g: G, kind: Species, variant: number, count = MINERAL_MAX) {
       [29, -16],
     ];
     for (const [dx, dy] of spots.slice(0, count)) {
-      brick(g, x + dx, y + dy - 2, 6, 4, 4, c[0], c[1], c[2]);
+      if (kind === 'poison') {
+        const h = dy < -40 ? 21 : 10;
+        brick(g, x + dx, y + dy - h, 9, 6, h, c[0], c[1], c[2]);
+        poly(
+          g,
+          [
+            x + dx - 5,
+            y + dy - h,
+            x + dx,
+            y + dy - h - 9,
+            x + dx + 5,
+            y + dy - h,
+            x + dx,
+            y + dy - h + 3,
+          ],
+          0xf092ff,
+        );
+      } else brick(g, x + dx, y + dy - 2, 6, 4, 4, c[0], c[1], c[2]);
     }
   }
 }
@@ -242,14 +267,14 @@ export function createArt(scene: Phaser.Scene, mission?: number) {
   g.generateTexture('material-stone', 24, 24);
   g.clear();
   const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'wreck'];
-  if (mission === 3 || mission === 4) kinds.push('palm', 'cactus', 'jungleTree');
+  if (mission === 3 || mission === 4 || mission === 6) kinds.push('palm', 'cactus', 'jungleTree');
   for (const kind of kinds) {
     const variants = kind === 'berries' ? BERRY_MAX + 1 : 3;
     for (let variant = 0; variant < variants; variant++) {
       g.clear();
       if (kind === 'palm' || kind === 'cactus' || kind === 'jungleTree')
         tropicalTree(g, kind, variant);
-      else if (kind === 'pine') pine(g, variant);
+      else if (kind === 'pine') pine(g, variant, mission === 7);
       else if (kind === 'oak') oak(g, variant);
       else if (kind === 'berries') berries(g, variant);
       else if (kind === 'wreck') wreck(g);
@@ -257,7 +282,9 @@ export function createArt(scene: Phaser.Scene, mission?: number) {
       g.generateTexture(`${kind}-${variant}`, 160, 172);
     }
   }
-  for (const kind of ['iron', 'coal', 'gold'] as const)
+  const minerals: Species[] = ['iron', 'coal', 'gold'];
+  if (mission === 5 || mission === 7) minerals.push('poison');
+  for (const kind of minerals)
     for (let variant = 0; variant < 3; variant++)
       for (let count = 0; count <= MINERAL_MAX; count++) {
         g.clear();

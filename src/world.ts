@@ -20,9 +20,20 @@ export const BERRY_HUNGER = 13;
 export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
 export type Category =
   'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
-export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar' | 'snake' | 'cobra' | 'queen';
+export type PredatorKind =
+  | 'wolf'
+  | 'bear'
+  | 'tiger'
+  | 'jaguar'
+  | 'snake'
+  | 'cobra'
+  | 'queen'
+  | 'polarBear'
+  | 'wizard'
+  | 'bandit';
 export const ANIMAL_ADULT_AGE = JUVENILE;
 export type Species =
+  | 'poison'
   | 'palm'
   | 'cactus'
   | 'jungleTree'
@@ -90,6 +101,7 @@ const ANIMAL_NAMES: Partial<Record<Species, { male: string; female: string; baby
   jaguar: { male: 'Jaguár', female: 'Samice jaguára', baby: 'Mládě jaguára' },
 };
 export function objectName(object: WorldObject) {
+  if (object.kind === 'polarBear' && object.tamedBy) return 'Vysvobozený lední medvěd';
   if (object.kind === 'queen' && object.tamedBy) return 'Ochočená královská kobra';
   const names = ANIMAL_NAMES[object.kind];
   if (!names) return SPECIES[object.kind].name;
@@ -114,6 +126,31 @@ export const SPECIES: Record<
   Species,
   { name: string; icon: string; description: string; resource: string }
 > = {
+  poison: {
+    name: 'Jedové krystaly',
+    icon: '🔮',
+    description:
+      'Ve skále září fialové krystaly s kouzelným jedem. Pošli sem někoho s krumpáčem. V kovárně z jednoho jedu a jednoho dřeva vyrobíš otrávený šíp.',
+    resource: 'Jed do kovárny',
+  },
+  wizard: {
+    name: 'Ledový čaroděj',
+    icon: '🧙',
+    description: 'Z jeho hole srší ledová jiskra. Zasáhnou ho jen otrávené šípy.',
+    resource: 'Pán ledového ostrova',
+  },
+  bandit: {
+    name: 'Loupežník',
+    icon: '⚔️',
+    description: 'Hlídá mýtinu pro čaroděje. Porazíš ho i obyčejným šípem.',
+    resource: 'Strážce mýtiny',
+  },
+  polarBear: {
+    name: 'Očarovaný lední medvěd',
+    icon: '🐻‍❄️',
+    description: 'Fialové krystaly ho drží v zajetí. Rozbij je otrávenými šípy a získáš kamaráda.',
+    resource: 'Ledové kouzlo',
+  },
   camel: {
     name: 'Velbloud',
     icon: '🐪',

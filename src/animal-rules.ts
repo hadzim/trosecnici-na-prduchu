@@ -63,6 +63,9 @@ export const ANIMAL_TRAITS: Record<AnimalKind, AnimalTraits> = {
   fennec: { ...tropical, speed: 3.1, shyness: 80, maxHealth: 28, strength: 10 },
   vulture: { ...tropical, speed: 1.8, walkSpeed: 0.46, maxHealth: 38 },
   snake: { ...tropical, shyness: 0, strength: 38, maxHealth: 30 },
+  bandit: { ...guardian, maxHealth: 60, speed: 2.6 },
+  wizard: { ...guardian, maxHealth: 240, speed: 1.6 },
+  polarBear: { ...guardian, maxHealth: 180, speed: 2.7 },
   cobra: guardian,
   queen: { ...guardian, maxHealth: 100 },
   horse: {
@@ -236,14 +239,21 @@ export const ANIMAL_KINDS: AnimalKind[] = [
   'snake',
   'cobra',
   'queen',
+  'wizard',
+  'polarBear',
+  'bandit',
 ];
 
 export function isAnimalKind(kind: Species): kind is AnimalKind {
   return (ANIMAL_KINDS as string[]).includes(kind);
 }
 
+export const iceGuard = (kind: Species) =>
+  kind === 'wizard' || kind === 'bandit' || kind === 'polarBear';
+export const enchanted = (kind: Species) => kind === 'wizard' || kind === 'polarBear';
 export function isPredatorKind(kind: Species): kind is PredatorKind {
   return (
+    iceGuard(kind) ||
     kind === 'snake' ||
     kind === 'cobra' ||
     kind === 'queen' ||

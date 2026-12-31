@@ -1,5 +1,6 @@
 import {
   ISLAND_KINDS,
+  iceGuard,
   HERBIVORE_KINDS,
   isPredatorKind,
   animalTraits as rawAnimalTraits,
@@ -135,6 +136,9 @@ const DAMAGE: Record<WorldPredatorKind, number> = {
   snake: 12,
   cobra: 16,
   queen: 0,
+  wizard: 16,
+  bandit: 10,
+  polarBear: 18,
 };
 const isWaterTerrain = (terrain: string | undefined) =>
   terrain === 'sea' || terrain === 'shallows' || terrain === 'pond';
@@ -284,6 +288,23 @@ export class WildlifeSimulation {
 
     for (const agent of this.agents) {
       const object = agent.object;
+      if (iceGuard(object.kind)) {
+        const friend = object.tamedBy && this.people.find((p) => p.id === object.tamedBy);
+        if (friend) this.followFriend(agent, friend, dt);
+        else if (
+          !object.tamedBy &&
+          this.people.some(
+            (p) => p.health > 0 && !p.tower && !p.sheltered && distance(p, object) < 6,
+          )
+        ) {
+          this.huntPeople(agent, dt, events, object, 6);
+        } else {
+          agent.path = [];
+          agent.targetId = null;
+          agent.state = 'wandering';
+        }
+        continue;
+      }
       if (object.kind === 'queen' || object.kind === 'cobra') {
         this.protectQueen(agent, dt, events);
         continue;
@@ -356,10 +377,13 @@ export class WildlifeSimulation {
       this.huntPeople(agent, dt, events, queen);
       return;
     }
-    const home = friend ?? queen;
+    this.followFriend(agent, friend ?? queen, dt, friend ? 1.6 : 2.5);
+  }
+  private followFriend(agent: WildlifeAgent, home: Cell, dt: number, radius = 1.6) {
+    const o = agent.object;
     agent.state = 'wandering';
     agent.targetId = null;
-    if (distance(o, home) <= (friend ? 1.6 : 2.5)) {
+    if (distance(o, home) <= radius) {
       agent.path = [];
       return;
     }
@@ -370,14 +394,20 @@ export class WildlifeSimulation {
     this.move(agent, dt, false);
   }
 
-  private huntPeople(agent: WildlifeAgent, dt: number, events: WildlifeEvent[], center?: Cell) {
+  private huntPeople(
+    agent: WildlifeAgent,
+    dt: number,
+    events: WildlifeEvent[],
+    center?: Cell,
+    range = 4.5,
+  ) {
     const object = agent.object;
     const targets = this.people
       .filter(
         (person) =>
           person.health > 0 &&
           !person.sheltered &&
-          (!center || (!person.tower && distance(person, center) <= 4.5)),
+          (!center || (!person.tower && distance(person, center) <= range)),
       )
       .sort((a, b) => distance(object, a) - distance(object, b));
     const nearby = targets.find((person) => distance(object, person) <= 1.1);
@@ -477,7 +507,7 @@ export class WildlifeSimulation {
   private advanceNeeds(agent: WildlifeAgent, dt: number) {
     const object = agent.object;
     if (object.health! <= 0) return;
-    if (object.kind === 'cobra' || object.kind === 'queen') {
+    if (iceGuard(object.kind) || object.kind === 'cobra' || object.kind === 'queen') {
       agent.cooldown = Math.max(0, agent.cooldown - dt);
       agent.think = Math.max(0, agent.think - dt);
       return;
@@ -1168,7 +1198,12 @@ export class WildlifeSimulation {
   }
 
   private canMate(agent: WildlifeAgent) {
-    if (agent.object.ledBy || agent.object.kind === 'cobra' || agent.object.kind === 'queen')
+    if (
+      agent.object.ledBy ||
+      iceGuard(agent.object.kind) ||
+      agent.object.kind === 'cobra' ||
+      agent.object.kind === 'queen'
+    )
       return false;
     if (this.habitat.canBreed?.(agent.object) === false) return false;
     const object = agent.object,
