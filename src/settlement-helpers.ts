@@ -54,6 +54,7 @@ export function isHuntTarget(
 ): object is WorldObject & { category: 'animals' | 'predators' } {
   return (
     !!object &&
+    object.kind !== 'queen' &&
     (object.category === 'animals' || object.category === 'predators') &&
     !object.ledBy &&
     (object.health ?? 1) > 0
@@ -71,7 +72,8 @@ export const matches = (action: WorkAction, object: WorldObject) =>
           : action === 'hunt'
             ? false
             : action === 'catch'
-              ? object.category === 'animals' && canTame(object.kind)
+              ? (object.kind === 'queen' && !object.tamedBy) ||
+                (object.category === 'animals' && canTame(object.kind))
               : action === 'mine'
                 ? object.category === 'minerals'
                 : false;

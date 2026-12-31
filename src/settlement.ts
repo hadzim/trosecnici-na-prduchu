@@ -335,7 +335,7 @@ export class Settlement {
       wreckStore.items.arrow = 6;
       wreckStore.items.sword = 1;
       if (campaign.mission === 4) {
-        wreckStore.items.crossbow = 1;
+        wreckStore.items.crossbow = 3;
         wreckStore.items.arrow = 10;
       }
     }
@@ -952,8 +952,13 @@ export class Settlement {
         : 'Budova je plná.';
     return null;
   }
+  get cobraCount() {
+    return this.world.objects.filter((o) => o.kind === 'cobra' && (o.health ?? 1) > 0).length;
+  }
   target(person: Settler, object: WorldObject) {
     if (isCarrier(person)) return false;
+    if (object.kind === 'queen' && (this.campaign?.mission !== 4 || this.cobraCount > 0))
+      return false;
     const action = person.action ?? 'move';
     if (!this.allowsAction(action) || !matches(action, object)) return false;
     this.setAction(person, action);
@@ -1256,6 +1261,7 @@ export class Settlement {
     return this.logisticsSystem.returnTools(person, keep);
   }
   private resourceAction(object: WorldObject, person: Settler): WorkAction {
+    if (object.kind === 'queen') return 'catch';
     if (object.category === 'animals') return person.action === 'catch' ? 'catch' : 'hunt';
     if (object.category === 'berries') return 'gather';
     return object.category === 'trees' ? 'chop' : object.category === 'rocks' ? 'stone' : 'mine';
@@ -1668,6 +1674,19 @@ export class Settlement {
             continue;
           }
           if (action === 'catch') {
+            if (object!.kind === 'queen') {
+              if (
+                this.campaign?.mission === 4 &&
+                !this.cobraCount &&
+                !object!.tamedBy &&
+                this.has(person, 'rope')
+              ) {
+                object!.tamedBy = person.id;
+                this.campaign.complete = true;
+              }
+              this.setAction(person, 'move');
+              continue;
+            }
             const captured = this.capture(person, object!);
             this.jobs.delete(person.id);
             this.nextScan.set(person.id, 0);

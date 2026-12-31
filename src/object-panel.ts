@@ -1,4 +1,5 @@
 import { animalTraits as rawAnimalTraits } from './animal-rules';
+import { missionAnimalActions } from './mission-panel';
 import type { IslandScene } from './game';
 import { calendarLifeCycle, formatDuration } from './game-time';
 import { MINERAL_MAX, mineralRemaining } from './minerals';
@@ -43,6 +44,13 @@ export function createObjectPanel(context: {
     } else {
       $('#context-content').innerHTML =
         `<section id="object-detail"><div class="selection-title"><span>${info.icon}</span><h2>${objectName(object)}</h2></div><p id="selection-coordinate" class="section-hint">[${Math.round(object.x) + 1}, ${Math.round(object.y) + 1}]</p><p class="selection-description">${info.description}</p>${object.category === 'berries' ? `<p class="health-status">Bobule <strong id="berry-count"></strong></p><meter id="berry-meter" min="0" max="${BERRY_MAX}" low="3" high="7" optimum="10" aria-label="Počet bobulí"></meter>` : ''}<span class="resource-tag">${info.resource}</span></section>`;
+    }
+    if (
+      context.scene.settlement.campaign?.mission === 4 &&
+      (object.kind === 'cobra' || object.kind === 'queen')
+    ) {
+      $('#tab-stav').insertAdjacentHTML('afterbegin', '<div id="mission-animal-actions"></div>');
+      missionAnimalActions(context.scene, object);
     }
     if (object.category === 'minerals')
       $('#object-detail').insertAdjacentHTML(

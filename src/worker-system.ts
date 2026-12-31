@@ -189,7 +189,12 @@ export class WorkerSystem {
         return;
       }
     }
-    if (effective === 'catch' && !this.host.captureStable(person)) {
+    const preferredQueen =
+      effective === 'catch' &&
+      this.host.world.objects.find(
+        (o) => o.kind === 'queen' && o.id === this.host.resourceTargets.get(person.id),
+      );
+    if (effective === 'catch' && !preferredQueen && !this.host.captureStable(person)) {
       person.workStatus = 'Čeká na volnou ohradu ve stáji';
       return;
     }
@@ -276,7 +281,8 @@ export class WorkerSystem {
   }
   resourceCandidates(person: Settler, action: WorkAction, product?: string) {
     const objects = this.host.world.objects.filter(
-      (o) => matches(action, o) && (!product || resourceProduct(o) === product),
+      (o) =>
+        o.kind !== 'queen' && matches(action, o) && (!product || resourceProduct(o) === product),
     );
     if (action !== 'chop') {
       const demand = this.host.demand;

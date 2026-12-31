@@ -158,6 +158,16 @@ export class ContextCommands {
       if (object || building)
         return blocked('Tuto akci oslík neumí', 'Oslík nosič umí pouze nosit předměty.', 'carry');
     } else {
+      if (object?.kind === 'queen') {
+        if (object.tamedBy) return blocked('Královská kobra', 'Už je tvoje kamarádka.', 'catch');
+        if (this.host.settlement.cobraCount)
+          return blocked('Ochočit královnu', 'Nejdřív přemoz strážkyně.', 'catch');
+        return {
+          kind: 'catch',
+          object,
+          hint: this.toolHint('Ochočit královnu', 'catch', 'rope', 'lano', objectName(object)),
+        };
+      }
       if (object?.ledBy)
         return blocked('Zvíře už někdo vede', 'Zvíře právě míří do stáje.', 'catch');
       if (object?.category === 'animals' && person.action === 'catch') {

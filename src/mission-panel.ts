@@ -3,8 +3,35 @@ import { demolitionControls } from './demolition-controls';
 import type { IslandScene } from './game';
 import { buildingIcon, itemIcon } from './icons';
 import { mineProducts } from './missions';
+import { hasBow } from './tower-defense';
+import type { WorldObject } from './world';
 import { actorMaxHealth, isCarrier } from './settlers';
 
+export function missionAnimalActions(scene: IslandScene, object: WorldObject) {
+  const panel = document.querySelector<HTMLElement>('#mission-animal-actions');
+  if (!panel) return;
+  const queen = object.kind === 'queen';
+  const actions = scene.people
+    .filter((p) => !isCarrier(p) && p.health > 0)
+    .map((person) => {
+      const ready =
+        queen ||
+        (hasBow(person) && person.inventory.some((i) => i.kind === 'arrow' && i.quantity > 0));
+      const job = scene.settlement.jobs.get(person.id);
+      const aiming = job?.kind === 'hunt';
+      return `<button class="person-stop" data-guardian="${object.id}" data-hero="${person.id}" ${!ready || aiming ? 'disabled' : ''}>${person.name} · ${queen ? 'Ochočit lanem' : aiming ? 'Míří' : ready ? 'Vystřelit' : 'Chybí výzbroj'}</button>`;
+    })
+    .join('');
+  const html = object.tamedBy
+    ? '<p>Královna je tvoje kamarádka!</p>'
+    : queen && scene.settlement.cobraCount
+      ? '<p>Nejdřív přemoz strážkyně. Klikni na některou z červených kober.</p>'
+      : actions;
+  if (panel.dataset.stamp !== html) {
+    panel.innerHTML = html;
+    panel.dataset.stamp = html;
+  }
+}
 export const missionBlurb: Record<string, string> = {
   mine: 'Těží kámen a jeden druh rudy podle místa.',
   herbalist: 'Vyléčí dva trosečníky během jednoho dne.',
