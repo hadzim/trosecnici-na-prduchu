@@ -90,6 +90,76 @@ const BERRY_SPOTS: [number, number][] = [
   [-10, -27],
   [18, -27],
 ];
+function tropicalTree(g: G, kind: Species, v: number) {
+  const y = 151;
+  shadow(g, 80, y, 58);
+  if (kind === 'cactus') {
+    for (const [x, h] of [
+      [80, 70],
+      [58, 42],
+      [103, 54],
+    ]) {
+      const foot = x === 80 ? y : y - 20;
+      g.lineStyle(x === 80 ? 19 : 12, 0x357953)
+        .lineBetween(80, foot, x, foot)
+        .lineBetween(x, foot, x, y - h);
+      g.fillStyle(0x357953).fillCircle(x, y - h, x === 80 ? 9 : 6);
+      g.lineStyle(4, 0x8abe58).lineBetween(x - 3, foot - 2, x - 3, y - h);
+      g.fillStyle(0xff9371).fillCircle(x, y - h - 7, 4);
+    }
+    return;
+  }
+  const top = kind === 'palm' ? 52 + v * 5 : 34 + v * 4;
+  for (let i = 0; i < 9; i++) {
+    const step = (y - top) / 9;
+    brick(
+      g,
+      80 + Math.sin(i * 0.42) * 6,
+      y - (i + 1) * step,
+      kind === 'palm' ? 17 : 27,
+      10,
+      step + 1,
+      0x977448,
+      0x925c37,
+      0x66442e,
+    );
+  }
+  if (kind === 'palm') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 + 0.3 * v,
+        x = Math.cos(a) * 67,
+        dy = Math.sin(a) * 31;
+      poly(
+        g,
+        [
+          80,
+          top,
+          80 + x * 0.54 - 7,
+          top + dy * 0.5 - 21,
+          80 + x,
+          top + dy + 13,
+          80 + x * 0.44 + 8,
+          top + dy * 0.45 - 2,
+        ],
+        i % 2 ? 0x387c45 : 0x61a448,
+      );
+      g.lineStyle(1.6, 0x98c550).lineBetween(80, top, 80 + x * 0.55, top + dy * 0.5 - 12);
+    }
+    for (const dx of [-7, 6]) g.fillStyle(0x815439).fillCircle(81 + dx, top + 6, 7);
+  } else {
+    for (const dx of [-36, 34, 0]) {
+      g.lineStyle(10, 0x754028).lineBetween(84, top + 58, 80 + dx, top + 13);
+      g.lineStyle(3, 0x406132).lineBetween(80 + dx, top + 14, 80 + dx, top + 68 + v * 5);
+    }
+    for (let i = 0; i < 11; i++) {
+      const x = 80 + Math.sin(i * 2.4) * 43,
+        ty = top + 20 + Math.cos(i * 2.4) * 18;
+      brick(g, x, ty, 58, 27, 17, 0x549841, 0x235c39, 0x347142);
+    }
+    brick(g, 82, top - 5, 82, 38, 19, 0x77ae46, 0x307343, 0x4c9340);
+    for (const dx of [-38, 33]) g.fillStyle(0xe89542).fillCircle(80 + dx, top + 45, 4);
+  }
+}
 function berries(g: G, count: number) {
   const x = 80,
     y = 149;
@@ -156,7 +226,7 @@ function wreck(g: G) {
   brick(g, x + 45, y + 21, 25, 16, 5, 0xc9a270, 0x927249, 0x84633e);
 }
 
-export function createArt(scene: Phaser.Scene) {
+export function createArt(scene: Phaser.Scene, mission?: number) {
   const g = scene.make.graphics({ x: 0, y: 0 });
   g.lineStyle(9, 0xa37542);
   g.lineBetween(6, 17, 18, 7);
@@ -172,11 +242,14 @@ export function createArt(scene: Phaser.Scene) {
   g.generateTexture('material-stone', 24, 24);
   g.clear();
   const kinds: Species[] = ['pine', 'oak', 'berries', 'stone', 'iron', 'coal', 'gold', 'wreck'];
+  if (mission === 3 || mission === 4) kinds.push('palm', 'cactus', 'jungleTree');
   for (const kind of kinds) {
     const variants = kind === 'berries' ? BERRY_MAX + 1 : 3;
     for (let variant = 0; variant < variants; variant++) {
       g.clear();
-      if (kind === 'pine') pine(g, variant);
+      if (kind === 'palm' || kind === 'cactus' || kind === 'jungleTree')
+        tropicalTree(g, kind, variant);
+      else if (kind === 'pine') pine(g, variant);
       else if (kind === 'oak') oak(g, variant);
       else if (kind === 'berries') berries(g, variant);
       else if (kind === 'wreck') wreck(g);
@@ -192,7 +265,7 @@ export function createArt(scene: Phaser.Scene) {
         g.generateTexture(`mineral-${kind}-${variant}-${count}`, 160, 172);
       }
   g.destroy();
-  createAnimalTextures(scene);
+  createAnimalTextures(scene, mission);
 }
 
 export { brick, poly };

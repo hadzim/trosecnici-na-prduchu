@@ -1,7 +1,8 @@
 import type { Species } from './world';
 
-export type HerbivoreKind = 'sheep' | 'boar' | 'deer' | 'hare' | 'horse' | 'donkey';
-export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
+export type HerbivoreKind =
+  'camel' | 'fennec' | 'vulture' | 'sheep' | 'boar' | 'deer' | 'hare' | 'horse' | 'donkey';
+export type PredatorKind = import('./world').PredatorKind;
 export type AnimalKind = HerbivoreKind | PredatorKind;
 
 /** Immutable traits shared by every animal of one species. */
@@ -34,7 +35,36 @@ export interface AnimalTraits {
   capacity: number;
 }
 
+const tropical = {
+  gestation: 90,
+  juvenile: 150,
+  breedRecovery: 260,
+  speed: 2.4,
+  walkSpeed: 0.68,
+  shyness: 40,
+  endurance: 120,
+  strength: 22,
+  maxHealth: 54,
+  hungerRate: 0.24,
+  thirstRate: 0.15,
+  sight: 8,
+  capacity: 10,
+};
+const guardian = {
+  ...tropical,
+  hungerRate: 0,
+  thirstRate: 0,
+  capacity: 0,
+  shyness: 0,
+  maxHealth: 30,
+};
 export const ANIMAL_TRAITS: Record<AnimalKind, AnimalTraits> = {
+  camel: { ...tropical, speed: 2.8, strength: 42, maxHealth: 88, thirstRate: 0.06 },
+  fennec: { ...tropical, speed: 3.1, shyness: 80, maxHealth: 28, strength: 10 },
+  vulture: { ...tropical, speed: 1.8, walkSpeed: 0.46, maxHealth: 38 },
+  snake: { ...tropical, shyness: 0, strength: 38, maxHealth: 30 },
+  cobra: guardian,
+  queen: { ...guardian, maxHealth: 100 },
   horse: {
     gestation: 100,
     juvenile: 160,
@@ -197,14 +227,28 @@ export const HERBIVORE_KINDS: HerbivoreKind[] = [
 ];
 export const canTame = (kind: Species) => kind === 'sheep' || kind === 'horse' || kind === 'donkey';
 export const PREDATOR_KINDS: PredatorKind[] = ['wolf', 'bear', 'tiger', 'jaguar'];
-export const ANIMAL_KINDS: AnimalKind[] = [...HERBIVORE_KINDS, ...PREDATOR_KINDS];
+export const ISLAND_KINDS: AnimalKind[] = [...HERBIVORE_KINDS, ...PREDATOR_KINDS];
+export const ANIMAL_KINDS: AnimalKind[] = [
+  ...ISLAND_KINDS,
+  'camel',
+  'fennec',
+  'vulture',
+  'snake',
+  'cobra',
+  'queen',
+];
 
 export function isAnimalKind(kind: Species): kind is AnimalKind {
   return (ANIMAL_KINDS as string[]).includes(kind);
 }
 
 export function isPredatorKind(kind: Species): kind is PredatorKind {
-  return (PREDATOR_KINDS as string[]).includes(kind);
+  return (
+    kind === 'snake' ||
+    kind === 'cobra' ||
+    kind === 'queen' ||
+    (PREDATOR_KINDS as string[]).includes(kind)
+  );
 }
 
 export function animalTraits(kind: Species): AnimalTraits {

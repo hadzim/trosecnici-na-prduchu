@@ -62,6 +62,18 @@ export const isMissionBuilding = (kind: BuildingKind) =>
 export function mineProducts(cell: { x: number; y: number }) {
   return ['stone', ['gold', 'coal', 'iron'][(cell.x + cell.y) % 3]];
 }
+/** Transfer initial gear once at landing. Loading a save must not reissue ammunition. */
+export function equipArchers(people: Settler[], items: Record<string, number>) {
+  for (const person of people.slice(0, 3)) {
+    for (const item of person.inventory) items[item.kind] = (items[item.kind] ?? 0) + item.quantity;
+    person.inventory = [
+      { kind: 'crossbow', quantity: 1 },
+      { kind: 'arrow', quantity: 1 },
+    ];
+    items.crossbow--;
+    items.arrow--;
+  }
+}
 export function prepareCrew(people: Settler[], crew: number[]) {
   return crew.map((index) => people[index]);
 }

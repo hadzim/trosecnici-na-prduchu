@@ -20,6 +20,12 @@ export function fitsUnderTree(world: World, cell: { x: number; y: number }, size
 }
 /** Metres; gameplay clearance stays constant throughout an animal's lifetime. */
 export const BODY_SIZES: Record<string, number> = {
+  camel: 1.9,
+  fennec: 0.4,
+  vulture: 0.7,
+  snake: 0.25,
+  cobra: 0.6,
+  queen: 0.9,
   horse: 1.8,
   donkey: 1.4,
   hare: 0.3,

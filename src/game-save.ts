@@ -108,6 +108,7 @@ const object = (value: unknown) =>
     'predators',
     'landmarks',
   ]) &&
+  optional(value.tamedBy, id) &&
   natural(value.variant);
 const animal = (value: unknown) =>
   record(value) &&

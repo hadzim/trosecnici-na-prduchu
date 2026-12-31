@@ -1,5 +1,5 @@
 import {
-  ANIMAL_KINDS,
+  ISLAND_KINDS,
   HERBIVORE_KINDS,
   isPredatorKind,
   animalTraits as rawAnimalTraits,
@@ -127,7 +127,15 @@ const NEIGHBOURS: [number, number][] = [
   [0, -1],
 ];
 const EIGHT_WAYS: [number, number][] = [...NEIGHBOURS, [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const DAMAGE: Record<WorldPredatorKind, number> = { wolf: 18, bear: 28, tiger: 22, jaguar: 20 };
+const DAMAGE: Record<WorldPredatorKind, number> = {
+  wolf: 18,
+  bear: 28,
+  tiger: 22,
+  jaguar: 20,
+  snake: 12,
+  cobra: 16,
+  queen: 0,
+};
 const isWaterTerrain = (terrain: string | undefined) =>
   terrain === 'sea' || terrain === 'shallows' || terrain === 'pond';
 
@@ -150,6 +158,7 @@ export class WildlifeSimulation {
     private getGuardZones: () => TowerZone[] = () => [],
     private habitat: {
       immigration?: boolean;
+      immigrants?: AnimalKind[];
       predators?: boolean;
       capacity?: () => number;
       idPrefix?: string;
@@ -275,6 +284,10 @@ export class WildlifeSimulation {
 
     for (const agent of this.agents) {
       const object = agent.object;
+      if (object.kind === 'queen' || object.kind === 'cobra') {
+        this.protectQueen(agent, dt, events);
+        continue;
+      }
       if (object.ledBy) {
         agent.path = [];
         agent.state = 'wandering';
@@ -330,10 +343,42 @@ export class WildlifeSimulation {
     }
   }
 
-  private huntPeople(agent: WildlifeAgent, dt: number, events: WildlifeEvent[]) {
+  private protectQueen(agent: WildlifeAgent, dt: number, events: WildlifeEvent[]) {
+    const o = agent.object;
+    const queen = this.agents.find((a) => a.object.kind === 'queen')?.object;
+    if (!queen || o.health! <= 0) return;
+    const friend = queen.tamedBy ? this.people.find((p) => p.id === queen.tamedBy) : undefined;
+    if (o.kind === 'queen' && !friend) return;
+    if (
+      o.kind === 'cobra' &&
+      this.people.some((p) => p.health > 0 && !p.tower && !p.sheltered && distance(p, queen) <= 4.5)
+    ) {
+      this.huntPeople(agent, dt, events, queen);
+      return;
+    }
+    const home = friend ?? queen;
+    agent.state = 'wandering';
+    agent.targetId = null;
+    if (distance(o, home) <= (friend ? 1.6 : 2.5)) {
+      agent.path = [];
+      return;
+    }
+    if (agent.think <= 0) {
+      agent.think = 1;
+      agent.path = findPath(this.world, this.blocked, o, rounded(home), bodySize(o)) ?? [];
+    }
+    this.move(agent, dt, false);
+  }
+
+  private huntPeople(agent: WildlifeAgent, dt: number, events: WildlifeEvent[], center?: Cell) {
     const object = agent.object;
     const targets = this.people
-      .filter((person) => person.health > 0 && !person.sheltered)
+      .filter(
+        (person) =>
+          person.health > 0 &&
+          !person.sheltered &&
+          (!center || (!person.tower && distance(person, center) <= 4.5)),
+      )
       .sort((a, b) => distance(object, a) - distance(object, b));
     const nearby = targets.find((person) => distance(object, person) <= 1.1);
     if (nearby) {
@@ -432,6 +477,11 @@ export class WildlifeSimulation {
   private advanceNeeds(agent: WildlifeAgent, dt: number) {
     const object = agent.object;
     if (object.health! <= 0) return;
+    if (object.kind === 'cobra' || object.kind === 'queen') {
+      agent.cooldown = Math.max(0, agent.cooldown - dt);
+      agent.think = Math.max(0, agent.think - dt);
+      return;
+    }
     const traits = animalTraits(object.kind),
       predator = isPredatorKind(object.kind);
     object.age = Math.min(juvenileAge(object.kind), (object.age ?? 0) + dt);
@@ -1118,7 +1168,8 @@ export class WildlifeSimulation {
   }
 
   private canMate(agent: WildlifeAgent) {
-    if (agent.object.ledBy) return false;
+    if (agent.object.ledBy || agent.object.kind === 'cobra' || agent.object.kind === 'queen')
+      return false;
     if (this.habitat.canBreed?.(agent.object) === false) return false;
     const object = agent.object,
       traits = animalTraits(object.kind);
@@ -1242,7 +1293,7 @@ export class WildlifeSimulation {
 
   /** Druh nikdy nevyhyne: když zůstane méně než pár, dorazí z okolí noví jedinci. */
   private immigrate(events: WildlifeEvent[]) {
-    for (const kind of ANIMAL_KINDS) {
+    for (const kind of this.habitat.immigrants ?? ISLAND_KINDS) {
       if (this.habitat.predators === false && isPredatorKind(kind)) continue;
       const count = this.populations.get(kind) ?? 0;
       if (count >= 2) {

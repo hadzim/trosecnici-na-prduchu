@@ -6,6 +6,12 @@ import type { WildlifeAgent } from './wildlife';
 import type { WorldObject } from './world';
 
 type Style =
+  | 'camel'
+  | 'fennec'
+  | 'vulture'
+  | 'snake'
+  | 'cobra'
+  | 'queen'
   | 'sheep'
   | 'sheep-male'
   | 'deer'
@@ -70,6 +76,24 @@ interface Anatomy {
   dark: number;
 }
 const ANATOMY: Record<string, Anatomy> = {
+  camel: {
+    length: 47,
+    width: 23,
+    height: 25,
+    leg: 30,
+    fur: 0xc9894a,
+    pale: 0xf8d690,
+    dark: 0x81502c,
+  },
+  fennec: {
+    length: 24,
+    width: 13,
+    height: 14,
+    leg: 10,
+    fur: 0xf2bd72,
+    pale: 0xffe6bc,
+    dark: 0xb76f3d,
+  },
   horse: {
     length: 46,
     width: 23,
@@ -162,6 +186,56 @@ const ANATOMY: Record<string, Anatomy> = {
   },
 };
 
+function serpent(m: Model, kind: string, phase: number, settle: number) {
+  const queen = kind === 'queen',
+    cobra = kind !== 'snake';
+  const skin = queen ? 0x336d54 : cobra ? 0x843d2e : 0x567138;
+  const accent = queen ? 0xf9cb48 : cobra ? 0xf8984c : 0xb7d15c;
+  const radius = queen ? 13 : cobra ? 10 : 7;
+  let previous: V = [-34, 0, 3];
+  for (let i = 1; i <= 13; i++) {
+    const next: V = [-34 + 4 * i, Math.sin(i * 0.68 + phase) * 10, 3 + i * 0.3];
+    const thickness = radius * (0.21 + 0.068 * i);
+    m.rod(previous, next, thickness, thickness, i % 3 === 0 ? accent : skin);
+    previous = next;
+  }
+  const neck = (queen ? 58 : cobra ? 39 : 13) * (1 - settle * 0.6);
+  const head: V = [19, previous[1], neck];
+  m.rod(previous, head, radius, radius, skin);
+  if (cobra) {
+    m.ellipsoid(add(head, [-3, 0, -10]), [11, queen ? 39 : 28, queen ? 37 : 27], skin);
+    for (const s of [-1, 1])
+      m.ellipsoid(add(head, [1, s * (queen ? 12 : 9), -9]), [5, 7, 13], accent);
+  }
+  m.block(head, [radius * 1.6, radius * 1.65, radius], skin, 0.55);
+  for (const s of [-1, 1]) {
+    m.ellipsoid(add(head, [radius * 0.65, radius * 0.61 * s, 2]), [4, 4, 4], 0xffda4c);
+    m.ellipsoid(add(head, [radius * 0.72, radius * 0.65 * s, 2]), [2, 2, 3], 0x181616);
+    m.rod(add(head, [radius * 0.6, 0, -1]), add(head, [radius + 7, s * 3, -4]), 1.4, 1.4, 0xe34f53);
+  }
+  if (queen) {
+    m.block(add(head, [0, 0, 9]), [18, 25, 7], accent);
+    for (const y of [-10, 0, 10]) m.block(add(head, [0, y, 15]), [16, 5, 8], accent);
+    m.block(add(head, [10, 0, 10]), [3, 5, 5], 0xdd3429);
+  }
+  return m;
+}
+function vulture(m: Model, phase: number, settle: number) {
+  for (const s of [-1, 1]) {
+    const x = Math.sin(phase) * 5 * s;
+    m.rod([0, s * 5, 14], [x, s * 5, 2], 3, 3, 0xf5bd59);
+    m.block([x + 2, s * 5, 2], [9, 4, 3], 0xd29339);
+  }
+  const z = 21 - settle * 7;
+  m.ellipsoid([0, 0, z], [28, 20, 26], 0x5a4136);
+  for (const s of [-1, 1]) m.block([-6, s * 10, z], [27, 6, 15], 0x312c33, 0.5, -0.4);
+  m.ellipsoid([7, 0, z + 9], [18, 23, 11], 0xffeac3);
+  m.rod([7, 0, z + 9], [12, 0, z + 20], 8, 8, 0xd78f77);
+  m.ellipsoid([13, 0, z + 19], [15, 14, 14], 0xd99576);
+  m.block([21, 0, z + 17], [10, 8, 7], 0xe9a749, 0.3, -0.25);
+  for (const s of [-1, 1]) m.ellipsoid([16, s * 6, z + 20], [3, 3, 3], 0x231b1c);
+  return m;
+}
 function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const kind = style.split('-')[0],
     a = ANATOMY[kind],
@@ -172,7 +246,7 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     wolf = kind === 'wolf',
     boar = kind === 'boar',
     hare = kind === 'hare';
-  const equine = kind === 'horse' || kind === 'donkey',
+  const equine = kind === 'horse' || kind === 'donkey' || kind === 'camel',
     donkey = kind === 'donkey';
   const cat = kind === 'tiger' || kind === 'jaguar',
     moving = pose === 'walk' || pose === 'run',
@@ -182,6 +256,9 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   const settle = rest * rest * (3 - 2 * rest),
     closed = rest > 0.6;
   const bob = moving ? Math.cos(phase * 2) * (running ? 2.4 : 0.7) : 0;
+  if (kind === 'snake' || kind === 'queen' || kind === 'cobra')
+    return serpent(m, kind, phase, settle);
+  if (kind === 'vulture') return vulture(m, phase, settle);
   const drop = a.leg * 0.83 * settle,
     z = a.leg + a.height / 2 - drop + bob;
   const body: V = [0, 0, z];
@@ -225,6 +302,10 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
   B([0, 0, 0], [a.length, a.width, a.height]);
   B([-a.length * 0.27, 0, 0.6], [a.length * 0.42, a.width * 0.98, a.height * 0.95], a.fur, 0.55);
   B([a.length * 0.29, 0, 1], [a.length * 0.35, a.width * 0.96, a.height * 1.06], a.fur, 0.45);
+  if (kind === 'camel') {
+    m.ellipsoid(add(body, [-5, 0, 12]), [27, 21, 26], a.fur);
+    B([-5, 0, 24], [13, 10, 5], a.dark);
+  }
   if (style === 'donkey-carrier') {
     B([-2, 0, a.height / 2 + 2], [25, a.width + 3, 4], 0x738a65, 0.2);
     for (const side of [-1, 1]) {
@@ -245,9 +326,10 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
     m.bone(middle, tip, donkey ? 3 : 6, donkey ? 3 : 6, a.dark);
     B([-5, 0, a.height / 2 + 0.5], [26, donkey ? 3 : 5, 3], a.dark, 0.2);
     if (donkey) B([5, 0, a.height / 2 + 1], [4, a.width, 2], a.dark, 0.2);
-  } else if (cat || wolf) {
+  } else if (cat || wolf || kind === 'fennec') {
     const middle: V = [-a.length / 2 - 12, 0, z + (wolf ? -3 : 6) + wag];
     const tip: V = [-a.length / 2 - 22, 0, z + (wolf ? -9 : 13) + wag];
+    if (kind === 'fennec') m.rod(tailStart, tip, 8, 8, a.pale);
     m.bone(tailStart, middle, wolf ? 7 : 3.5, wolf ? 7 : 3.5, a.fur);
     m.bone(middle, tip, wolf ? 5 : 3, wolf ? 5 : 3, wolf ? a.pale : a.dark);
   } else
@@ -325,6 +407,10 @@ function animal(style: Style, direction: number, pose: Pose, frame: number) {
       boar ? 0xb18a75 : 0x394746,
     );
   for (const side of [-1, 1]) {
+    if (kind === 'fennec') {
+      H([-2, side * 7, 14], [7, 10, 20], a.fur, 0.3, -0.1);
+      H([2, side * 7, 14], [1, 6, 15], 0xef9981);
+    }
     const earHeight = donkey
       ? 22
       : equine
@@ -475,8 +561,14 @@ export function carrierCargoOffset(index: number, visual?: AnimalVisual) {
   };
 }
 
-export function createAnimalTextures(scene: Phaser.Scene) {
-  for (const style of STYLES) {
+export function createAnimalTextures(scene: Phaser.Scene, mission?: number) {
+  const styles: Style[] =
+    mission === 3
+      ? ['camel', 'vulture', 'fennec', 'snake']
+      : mission === 4
+        ? ['jaguar', 'tiger', 'snake', 'cobra', 'queen']
+        : STYLES;
+  for (const style of styles) {
     const texture = scene.textures.createCanvas(`animal-${style}`, WIDTH * 9, HEIGHT * 10)!;
     const context = texture.context;
     let index = 0;

@@ -20,9 +20,15 @@ export const BERRY_HUNGER = 13;
 export type Terrain = 'sea' | 'shallows' | 'sand' | 'grass' | 'pond';
 export type Category =
   'trees' | 'berries' | 'rocks' | 'minerals' | 'animals' | 'predators' | 'landmarks';
-export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar';
+export type PredatorKind = 'wolf' | 'bear' | 'tiger' | 'jaguar' | 'snake' | 'cobra' | 'queen';
 export const ANIMAL_ADULT_AGE = JUVENILE;
 export type Species =
+  | 'palm'
+  | 'cactus'
+  | 'jungleTree'
+  | 'camel'
+  | 'fennec'
+  | 'vulture'
   | 'pine'
   | 'oak'
   | 'berries'
@@ -46,6 +52,7 @@ export interface Tile {
   elevation?: number;
 }
 export interface WorldObject {
+  tamedBy?: string;
   ore?: number;
   size?: number;
   trunkHeight?: number;
@@ -83,6 +90,7 @@ const ANIMAL_NAMES: Partial<Record<Species, { male: string; female: string; baby
   jaguar: { male: 'Jaguár', female: 'Samice jaguára', baby: 'Mládě jaguára' },
 };
 export function objectName(object: WorldObject) {
+  if (object.kind === 'queen' && object.tamedBy) return 'Ochočená královská kobra';
   const names = ANIMAL_NAMES[object.kind];
   if (!names) return SPECIES[object.kind].name;
   const adultAge = juvenileAge(object.kind);
@@ -106,6 +114,61 @@ export const SPECIES: Record<
   Species,
   { name: string; icon: string; description: string; resource: string }
 > = {
+  camel: {
+    name: 'Velbloud',
+    icon: '🐪',
+    description: 'Dlouhé nohy ho nesou přes horké duny. Když zahlédne oázu, přijde se napít.',
+    resource: 'Zvíře z pouště',
+  },
+  fennec: {
+    name: 'Fenek',
+    icon: '🦊',
+    description: 'Malá pouštní liška slyší obříma ušima i tiché šustění v písku.',
+    resource: 'Zvíře z pouště',
+  },
+  vulture: {
+    name: 'Sup',
+    icon: '🦅',
+    description: 'Na zemi trochu poskakuje. Od kaktusu ke kaktusu se rozhlíží po něčem k snědku.',
+    resource: 'Zvíře z pouště',
+  },
+  snake: {
+    name: 'Had',
+    icon: '🐍',
+    description: 'Tichý lovec se proplétá pískem i listím. Drž se s kamarády.',
+    resource: 'Nebezpečný had',
+  },
+  cobra: {
+    name: 'Kobra strážkyně',
+    icon: '🐍',
+    description: 'Střeží královnu a zažene i celou skupinu. Drž se dál a použij kuš se šípem.',
+    resource: 'Strážce královny',
+  },
+  queen: {
+    name: 'Královská kobra',
+    icon: '👑',
+    description:
+      'Důvěřuje jen tomu, kdo přemůže strážkyně a přijde s lanem. Ochočíš ji i bez stáje.',
+    resource: 'Královna džungle',
+  },
+  palm: {
+    name: 'Palma',
+    icon: '🌴',
+    description: 'I v písku dokáže vyrůst vysoká palma. Kmen se hodí na stavbu.',
+    resource: 'Dřevo',
+  },
+  cactus: {
+    name: 'Kaktus',
+    icon: '🌵',
+    description: 'Pozor na ostny. Po rozsekání se dá použít i jeho dřevnatý vnitřek.',
+    resource: 'Dřevo',
+  },
+  jungleTree: {
+    name: 'Pralesní strom',
+    icon: '🌳',
+    description: 'Pod korunami vysokých stromů vedou stezky hluboko do džungle.',
+    resource: 'Dřevo',
+  },
   horse: {
     name: 'Kůň',
     icon: '🐎',

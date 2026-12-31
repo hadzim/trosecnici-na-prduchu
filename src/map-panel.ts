@@ -1,3 +1,4 @@
+import { MISSIONS } from './missions';
 import type { IslandScene } from './game';
 import { datedDisasterSummary } from './island-disasters';
 import type { View } from './panel-state';
@@ -19,6 +20,7 @@ export function createMapPanel(context: {
     const land = context.world.tiles.filter(
       (t) => t.terrain === 'grass' || t.terrain === 'sand',
     ).length;
+    const mission = context.scene.settlement.campaign?.mission;
     const buildings = context.scene.settlement.buildings;
     const lastDisaster = context.scene.lastDisaster;
     const rows = [
@@ -48,7 +50,7 @@ export function createMapPanel(context: {
     const stamp = JSON.stringify([rows, lastDisaster]);
     if (document.querySelector<HTMLElement>('#map-detail')?.dataset.stamp === stamp) return;
     $('#context-content').innerHTML =
-      `<section id="map-detail"><h2>${context.world.highlands ? 'Hornatý ostrov' : 'Ostrov Prduch'}</h2><p class="section-hint">Přehled tohoto ostrova</p>${lastDisaster ? `<p class="section-hint">${datedDisasterSummary(lastDisaster)}</p>` : ''}<div class="storage-items">${rows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
+      `<section id="map-detail"><h2>${mission ? MISSIONS[mission].name : context.world.highlands ? 'Hornatý ostrov' : 'Ostrov Prduch'}</h2><p class="section-hint">Přehled tohoto ostrova</p>${lastDisaster ? `<p class="section-hint">${datedDisasterSummary(lastDisaster)}</p>` : ''}<div class="storage-items">${rows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
     $('#map-detail').dataset.stamp = stamp;
     $('#map-detail').insertAdjacentHTML(
       'beforeend',
