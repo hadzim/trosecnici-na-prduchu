@@ -599,7 +599,8 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    Během dne obnoví celé zdraví. Uzdravená postava vyjde ven sama.
 
    Důl stojí 3 dřeva a 2 kameny. Podle polohy nabízí vedle kamene
-   zlato, uhlí nebo železo. U jména horníka klikni na surovinu.
+   zlato, uhlí nebo železo. Při výběru místa vidíš obě suroviny
+   u kurzoru. Po dostavění klikni na surovinu u jména horníka.
    Každý den vytěží jeden kus před vchod. Těžbu ukončíš tlačítkem
    Zastavit nebo novým pokynem.
 

@@ -10,6 +10,14 @@ test('map, four different crew members, finished village and save', async ({ pag
   await expect(page.locator('[data-crew="1"]')).toBeDisabled();
   await page.locator('#embark').click();
   await page.waitForSelector('[data-ready=true]', { timeout: 30000 });
+  await page.locator('#inventory-button').click();
+  await expect(page.locator('.inventory-entry[data-item=arrow]')).toBeVisible();
+  await expect(page.locator('.inventory-entry[data-item=crossbow]')).toBeVisible();
+  await page.locator('#build-menu-button').click();
+  await page.locator('[data-build-kind=mine]').click();
+  await page.locator('#map-area canvas').first().hover();
+  await expect(page.locator('#hover-label')).toHaveText(/Důl · Kámen \+ (Zlato|Železo|Uhlí)/);
+  await page.keyboard.press('Escape');
   const result = await page.evaluate(() => {
     const s = (window as any).prduch;
     s.scene.pause();

@@ -12,10 +12,10 @@ import { createArt, createPersonTextures, drawFoundation, drawTower, poly } from
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
 import { shapeIsland, immigrants } from './mission-world';
-import { prepareCrew, equipArchers } from './missions';
+import { prepareCrew, equipArchers, mineProducts } from './missions';
 import { Campaign, FINAL_CAMPAIGN_STEP } from './campaign';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
-import { buildingName, constructionWork } from './definitions';
+import { buildingName, constructionWork, ITEMS } from './definitions';
 import { corralFenceEdges, wateringCells } from './corral-layout';
 import { drawFactory, factoryArtHeight } from './factory-art';
 import type { GameOptions } from './game-options';
@@ -696,7 +696,20 @@ export class IslandScene extends Phaser.Scene {
         return;
       }
       const previous = this.pointers.get(event.pointerId);
-      if (this.placementKind && !previous) canvas.style.cursor = 'crosshair';
+      if (this.placementKind && !previous) {
+        canvas.style.cursor = 'crosshair';
+        if (this.placementKind === 'mine') {
+          const point = this.cameras.main.getWorldPoint(pos.x, pos.y);
+          const tile = toTile(point.x, point.y);
+          const label = this.world.tileAt(tile.x, tile.y)
+            ? 'Důl · ' +
+              mineProducts(tile)
+                .map((kind) => ITEMS[kind])
+                .join(' + ')
+            : null;
+          this.hooks.hover(label, pos.x, pos.y);
+        }
+      }
       if (previous) {
         const before = [...this.pointers.values()].slice(0, 2);
         this.pointers.set(event.pointerId, pos);

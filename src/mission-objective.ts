@@ -42,7 +42,7 @@ export function renderMission(objective: HTMLElement, scene: IslandScene, id: Mi
     .join('');
   const hint =
     id === 1
-      ? 'Vyznač stavby na trávě a přístav u břehu ve vodě. V seznamu postav zapni Automatiku.'
+      ? 'Vyznač stavby na trávě a přístav u břehu ve vodě. U každé postavy zapni Automatiku.'
       : id === 3
         ? 'Stav na trávě u oázy. Slévárna vyrobí ocel ze železa a uhlí. Do kovárny pošli 2 dřeva, lano a ocel. Objednej kuš tlačítkem +.'
         : guards
