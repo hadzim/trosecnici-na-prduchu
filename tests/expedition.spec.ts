@@ -51,3 +51,50 @@ test('map, four different crew members, finished village and save', async ({ pag
   await page.locator('#campaign-objective a').click();
   await expect(page.locator('[data-mission="2"]')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('desert crossbow completes after production, not at order time', async ({ page }) => {
+  await page.goto('/?mapa=2408&kampan=1&mise=3&parta=2,4,7,9');
+  await page.waitForSelector('[data-ready=true]', { timeout: 30000 });
+  await page.evaluate(() => {
+    const s = (window as any).prduch;
+    s.scene.pause();
+    const st = s.settlement;
+    const t = s.world.tiles.find((t: any) => st.canPlace(t.x, t.y, 'smithy'));
+    const b = st.place('smithy', t.x, t.y);
+    b.progress = 1;
+    st.update(0, false);
+    st.storages.find((store: any) => store.id === b.id).items = { wood: 2, steel: 1, rope: 1 };
+    s.inspectBuilding(b);
+  });
+  await page.locator('[data-produce="crossbow"]').click();
+  await expect(page.locator('#campaign-objective a')).toHaveCount(0);
+  await page.evaluate(() => {
+    const s = (window as any).prduch;
+    s.settlement.update(31, false);
+    s.hooks.settlement(s.settlement);
+  });
+  await expect(page.locator('#campaign-objective a')).toContainText('Džungle');
+});
+
+test('use the animal panel to shoot, then tame the queen without a stable', async ({ page }) => {
+  await page.goto('/?mapa=2409&kampan=1&mise=4&parta=2,4,7,9');
+  await page.waitForSelector('[data-ready=true]', { timeout: 30000 });
+  for (const [index, kind] of ['cobra', 'cobra', 'cobra', 'queen'].entries()) {
+    await page.evaluate((kind) => {
+      const s = (window as any).prduch;
+      s.scene.pause();
+      s.selectObject(s.world.objects.find((o: any) => o.kind === kind));
+    }, kind);
+    await page.locator('[data-guardian]').nth(index).click();
+    await page.evaluate(() => {
+      const s = (window as any).prduch;
+      for (let i = 0; i < 400; i++) {
+        s.settlement.update(0.25, false);
+        s.people.forEach((p: any) => s.simulation.advancePerson(p, 0.25));
+      }
+      s.hooks.settlement(s.settlement);
+    });
+  }
+  await expect(page.locator('#campaign-objective')).toContainText('kamarádkou');
+  await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=');
+});

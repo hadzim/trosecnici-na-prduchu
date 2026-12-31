@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Campaign } from '../../src/campaign';
+import {
+  equipArchers,
+  MISSIONS,
+  prepareCrew,
+  mineProducts,
+  type MissionId,
+} from '../../src/missions';
+import { shapeIsland, immigrants } from '../../src/mission-world';
+import { generateWorld } from '../../src/world';
+import { WildlifeSimulation } from '../../src/wildlife';
+import { advanceSettler, createSettlers, key, type DeathSite } from '../../src/settlers';
+import { Settlement, type BuildingKind } from '../../src/settlement';
+import { days } from '../../src/game-time';
+
+function mission(id: MissionId, crew = [2, 4, 7, 9]) {
+  const world = generateWorld(MISSIONS[id].seed);
+  shapeIsland(world, id);
+  const blocked = new Set(
+    world.objects.filter((o) => o.category !== 'predators' && o.category !== 'animals').map(key),
+  );
+  const people = prepareCrew(createSettlers(world, blocked), crew);
+  const drops: DeathSite[] = [];
+  const campaign = new Campaign(0, id);
+  const s = new Settlement(world, people, blocked, drops, campaign);
+  const wildlife = new WildlifeSimulation(world, people, blocked, () => [], {
+    immigrants: immigrants(id),
+  });
+  function tick(time: number) {
+    for (let i = 0; i < time * 4; i++) {
+      s.update(0.25, false);
+      people.forEach((p) => advanceSettler(p, 0.25, world));
+    }
+  }
+  const wreck = world.objects.find((o) => o.kind === 'wreck')!;
+  const byDistance = [...world.tiles].sort(
+    (a, b) => Math.hypot(a.x - wreck.x, a.y - wreck.y) - Math.hypot(b.x - wreck.x, b.y - wreck.y),
+  );
+  function place(kind: BuildingKind) {
+    const t = byDistance.find((t) => s.canPlace(t.x, t.y, kind))!;
+    assert.ok(t, 'site for ' + kind);
+    return s.place(kind, t.x, t.y)!;
+  }
+  return { s, place, tick, people, drops, world, campaign, wildlife };
+}
+
+test('Prduch has no big cats even after immigration and completed services work', () => {
+  const { s, place, tick, people, drops, wildlife, world } = mission(1);
+  wildlife.update(days(5));
+  assert.deepEqual(
+    [...new Set(world.objects.filter((o) => o.category === 'predators').map((o) => o.kind))].sort(),
+    ['bear', 'wolf'],
+  );
+  const herb = place('herbalist'),
+    mine = place('mine'),
+    armory = place('armory');
+  herb.progress = mine.progress = armory.progress = 1;
+  s.update(0, false);
+  const [patient, miner, student] = people;
+  patient.health = 1;
+  assert.ok(s.missionWork(patient, herb));
+  assert.ok(!s.missionWork(miner, mine, 'wood'));
+  const product = mineProducts(mine)[1];
+  assert.ok(s.missionWork(miner, mine, product));
+  assert.ok(!s.missionWork(student, armory));
+  s.setAction(people[3], 'carry');
+  tick(55);
+  assert.equal(patient.health, 100);
+  assert.ok(drops.some((d) => d.ownerId === mine.id));
+  assert.ok(s.missionWork(student, armory));
+  tick(45);
+  assert.equal(student.warrior, true);
+  assert.equal(s.storages.find((st) => st.id === armory.id)!.items.sword, 0);
+});
+
+test('four automatic workers can build the whole village from the initial load', () => {
+  const { s, place, tick, people, campaign } = mission(1, [0, 1, 2, 3]);
+  const sites = ['house', 'house', 'herbalist', 'armory', 'school', 'mine', 'harbor'] as const;
+  for (const kind of sites) place(kind);
+  for (const p of people) s.setAction(p, 'auto');
+  for (let second = 0; second < 1500 && !campaign.complete; second += 10) tick(10);
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.storages, s.buildings, people.map((p) => [p.workStatus, p.inventory])]),
+  );
+});
+
+test('the oasis supplies enough material to construct both workshops and forge the crossbow', () => {
+  const { s, people, world, place, campaign, tick, drops } = mission(3);
+  assert.ok(
+    world.tiles.filter((t) => t.terrain === 'sand').length >
+      world.tiles.filter((t) => t.terrain === 'grass').length * 3,
+  );
+  assert.deepEqual(
+    [
+      ...new Set(
+        world.objects
+          .filter((o) => o.category === 'animals' || o.category === 'predators')
+          .map((o) => o.kind),
+      ),
+    ].sort(),
+    ['camel', 'fennec', 'snake', 'vulture'],
+  );
+  const foundry = place('foundry'),
+    smithy = place('smithy');
+  for (const p of people) s.setAction(p, 'auto');
+  let steel = false,
+    ordered = false;
+  for (let second = 0; second < 1200 && !campaign.complete; second += 5) {
+    tick(5);
+    if (!steel && foundry.progress === 1) steel = s.queueProduction(foundry.id, 'steel');
+    if (!ordered && smithy.progress === 1) ordered = s.queueProduction(smithy.id, 'crossbow');
+  }
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.storages, s.buildings, people.map((p) => [p.workStatus, p.inventory])]),
+  );
+  assert.ok(drops.some((d) => d.ownerId === smithy.id));
+});
+
+test('the three equipped explorers can defeat the guards even with wildlife moving', () => {
+  const { world, campaign, s, people, wildlife } = mission(4, [0, 1, 2, 3]);
+  const queen = world.objects.find((o) => o.kind === 'queen')!;
+  const guards = world.objects.filter((o) => o.kind === 'cobra');
+  equipArchers(people, s.storages[0].items);
+  for (const [index, g] of guards.entries()) assert.ok(s.hunt(people[index], g));
+  let taming = false;
+  for (let i = 0; i < 900 && !campaign.complete; i++) {
+    s.update(0.2, false);
+    for (const p of people) advanceSettler(p, 0.2, world);
+    wildlife.update(0.2);
+    if (!s.cobraCount && !taming) {
+      s.setAction(people[3], 'catch');
+      taming = s.target(people[3], queen);
+    }
+  }
+  assert.ok(
+    campaign.complete,
+    JSON.stringify([s.cobraCount, people.map((p) => [p.health, p.workStatus, p.inventory])]),
+  );
+});
+
+test('queen survives hunting, requires guards defeated and an actual rope, then follows her friend', () => {
+  const { world, campaign, s, tick, people, wildlife } = mission(4);
+  const queen = world.objects.find((o) => o.kind === 'queen')!;
+  const guards = world.objects.filter((o) => o.kind === 'cobra');
+  const friend = people[3];
+  assert.equal(guards.length, 3);
+  s.setAction(friend, 'catch');
+  assert.equal(s.target(friend, queen), false);
+  for (const [index, g] of guards.entries()) {
+    const p = people[index];
+    assert.ok(s.takeEquipment(p, 'crossbow'));
+    tick(6);
+    assert.equal(s.hunt(p, g), false);
+    assert.ok(s.takeEquipment(p, 'arrow'));
+    tick(6);
+    assert.equal(s.hunt(p, queen), false);
+    assert.ok(s.hunt(p, g));
+    tick(120);
+    assert.equal(world.objects.includes(g), false);
+    assert.deepEqual(p.inventory, [{ kind: 'crossbow', quantity: 1 }]);
+  }
+  assert.ok(s.target(friend, queen));
+  tick(4);
+  assert.ok(friend.inventory.some((i) => i.kind === 'rope'));
+  tick(116);
+  assert.ok(campaign.complete);
+  assert.equal(queen.tamedBy, friend.id);
+  assert.equal(s.storages[0].items.rope, 2);
+  wildlife.update(0.2);
+  assert.equal(s.cobraCount, 0);
+});

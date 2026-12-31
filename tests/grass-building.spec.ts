@@ -25,7 +25,9 @@ test('celý půdorys pevninské stavby musí být na trávě, ale po písku lze 
       tiles,
       tileAt: (x: number, y: number) => tiles.find((t) => t.x === x && t.y === y),
     };
-    const sim = new Settlement(world, [p], new Set(), []),
+    // Include buildings exclusive to the expedition in this terrain check.
+    const { Campaign } = await import('/src/campaign.ts' as string);
+    const sim = new Settlement(world, [p], new Set(), [], new Campaign(0, 1)),
       issues: string[] = [];
     for (const kind of Object.keys(COSTS).filter((kind) => kind !== 'harbor')) {
       const last = footprint(kind, 2, 2).at(-1),
