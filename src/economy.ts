@@ -13,6 +13,8 @@ export const ITEM_PRIORITY: Record<string, number> = {
   sword: 4,
   shield: 4,
   bow: 4,
+  arrow: 4,
+  crossbow: 4,
   armor: 4,
   iron: 5,
   coal: 5,

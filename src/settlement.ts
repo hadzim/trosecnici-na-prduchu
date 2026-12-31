@@ -15,6 +15,7 @@ import { facesOpenSea, harborAccess, harborShore, VOYAGE_SUPPLIES } from './harb
 import { storageStock } from './inventory';
 import { isResource } from './item-types';
 import { LogisticsSystem, type LogisticsSystemHost } from './logistics-system';
+import { isMissionBuilding, mineProducts } from './missions';
 import { extractMineral, MINERAL_MINING_SECONDS } from './minerals';
 import { factoryEntrance, factoryInputs, isFactory, RECIPES } from './production';
 import { ProductionSystem } from './production-system';
@@ -112,6 +113,9 @@ export class Settlement {
       },
       get demand() {
         return owner.demand;
+      },
+      produced: (item: string) => {
+        if (owner.campaign?.mission === 3 && item === 'crossbow') owner.campaign.complete = true;
       },
       dropItems: (...args: Parameters<StableSystemHost['dropItems']>) => owner.dropItems(...args),
       clean: (...args: Parameters<EquipmentSystemHost['clean']>) => owner.clean(...args),
@@ -325,6 +329,16 @@ export class Settlement {
       capacity: 10,
       items: { axe: 2, pickaxe: 2, hammer: 2, rope: 2, bow: 1 },
     });
+    if (campaign?.mission) {
+      const wreckStore = this.storages[0];
+      wreckStore.capacity = 30;
+      wreckStore.items.arrow = 6;
+      wreckStore.items.sword = 1;
+      if (campaign.mission === 4) {
+        wreckStore.items.crossbow = 1;
+        wreckStore.items.arrow = 10;
+      }
+    }
   }
 
   private updateProduction(dt: number): void {
@@ -392,13 +406,18 @@ export class Settlement {
     }
   }
   canProduce(id: string, item: string, quantity = 1): boolean {
-    return this.productionSystem.canProduce(id, item, quantity);
+    return (
+      this.canQueueProduction(id, item) && this.productionSystem.canProduce(id, item, quantity)
+    );
   }
   canQueueProduction(id: string, item: string): boolean {
+    if (!this.campaign?.mission && (item === 'arrow' || item === 'crossbow')) return false;
     return this.productionSystem.canQueueProduction(id, item);
   }
   queueProduction(id: string, item: string, quantity = 1): boolean {
-    return this.productionSystem.queueProduction(id, item, quantity);
+    return (
+      this.canQueueProduction(id, item) && this.productionSystem.queueProduction(id, item, quantity)
+    );
   }
   cancelProduction(id: string, item: string): boolean {
     return this.productionSystem.cancelProduction(id, item);
@@ -549,7 +568,7 @@ export class Settlement {
     return this.campaign?.allowsAction(action) ?? true;
   }
   allowsBuilding(kind: Building['kind']) {
-    return this.campaign?.allowsBuilding(kind) ?? true;
+    return this.campaign?.allowsBuilding(kind) ?? !isMissionBuilding(kind);
   }
   private spendWarehouseStock(cost: Record<string, number>) {
     const storages = this.storages.filter((s) => !s.factory);
@@ -593,6 +612,7 @@ export class Settlement {
     return true;
   }
   startShip(id: string) {
+    if (this.campaign?.mission) return false;
     const harbor = this.buildings.find(
       (b) => b.id === id && b.kind === 'harbor' && b.progress >= 1,
     );
@@ -849,6 +869,31 @@ export class Settlement {
     this.setAction(person, 'move');
     return this.assign(person, 'shelter', building.id, building);
   }
+  missionWork(person: Settler, building: Building, product?: string) {
+    if (
+      !this.campaign?.mission ||
+      !this.buildings.includes(building) ||
+      building.progress < 1 ||
+      isCarrier(person) ||
+      person.health <= 0
+    )
+      return false;
+    if (building.kind === 'herbalist') return this.enter(person, building);
+    if (building.kind === 'mine') {
+      if (!product || !mineProducts(building).includes(product)) return false;
+    } else if (building.kind === 'armory') {
+      const swords = this.storages.find((s) => s.id === building.id)?.items.sword ?? 0;
+      const training = [...this.jobs.values()].filter(
+        (j) => j.kind === 'train' && j.target === building.id,
+      ).length;
+      if (person.warrior || swords <= training) return false;
+    } else return false;
+    this.setAction(person, 'move');
+    if (!this.assign(person, building.kind === 'mine' ? 'extract' : 'train', building.id, building))
+      return false;
+    this.jobs.get(person.id)!.item = product;
+    return true;
+  }
   schoolStudents(building: Building) {
     return this.people.filter((person) => {
       const job = this.jobs.get(person.id);
@@ -888,7 +933,7 @@ export class Settlement {
     if (person.tower === building.id) return 'Postava už tuto věž obsazuje.';
     if (person.health <= 0) return 'Postava se právě vrací k lodi.';
     if (building.progress < 1) return 'Budova ještě není dokončená.';
-    if (building.kind !== 'house' && building.kind !== 'tower')
+    if (building.kind !== 'house' && building.kind !== 'herbalist' && building.kind !== 'tower')
       return 'Do této budovy nelze vstoupit.';
     if (building.kind === 'tower' && !hasBow(person))
       return 'Pro obsazení věže musí mít postava luk v ruce.';
@@ -904,7 +949,7 @@ export class Settlement {
     )
       return building.kind === 'tower'
         ? 'Věž je obsazená. Pojme jednoho lučištníka.'
-        : 'Dům je plný.';
+        : 'Budova je plná.';
     return null;
   }
   target(person: Settler, object: WorldObject) {
@@ -921,6 +966,7 @@ export class Settlement {
       isCarrier(person) ||
       person.health <= 0 ||
       !hasBow(person) ||
+      (this.campaign?.mission && !this.has(person, 'arrow')) ||
       !this.allowsAction('hunt') ||
       !isHuntTarget(animal) ||
       !this.world.objects.includes(animal)
@@ -1004,7 +1050,11 @@ export class Settlement {
     dt: number,
     onShot?: BowShot,
   ) {
-    if (!isHuntTarget(animal) || (!this.autoHunt && !hasBow(person))) {
+    if (
+      !isHuntTarget(animal) ||
+      (!this.autoHunt &&
+        (!hasBow(person) || (this.campaign?.mission && !this.has(person, 'arrow'))))
+    ) {
       this.cancelJob(person);
       person.workStatus = undefined;
       return;
@@ -1028,16 +1078,20 @@ export class Settlement {
       return;
     }
     person.path = [];
-    person.workStatus = 'Míří lukem';
+    person.workStatus = this.has(person, 'crossbow') ? 'Míří kuší' : 'Míří lukem';
     job.working = true;
     job.progress -= workTime(person, 'hunt', job.progress, dt);
     if (job.progress > 0) return;
 
     job.progress = BOW_SHOT_SECONDS;
-    animal.health = Math.max(
-      0,
-      (animal.health ?? animalTraits(animal.kind).maxHealth) - BOW_DAMAGE,
-    );
+    if (this.campaign?.mission && !this.autoHunt) {
+      person.inventory.find((i) => i.kind === 'arrow' && i.quantity > 0)!.quantity--;
+      this.clean(person);
+      this.cancelJob(person);
+      person.workStatus = 'Vystřelil poslední šíp';
+    }
+    const damage = (this.has(person, 'crossbow') ? 90 : BOW_DAMAGE) * (person.warrior ? 2 : 1);
+    animal.health = Math.max(0, (animal.health ?? animalTraits(animal.kind).maxHealth) - damage);
     if (animal.health === 0) {
       this.world.objects = this.world.objects.filter((object) => object !== animal);
       if (this.autoHunt)
@@ -1264,6 +1318,12 @@ export class Settlement {
           continue;
         }
         const maximum = actorMaxHealth(person);
+        if (house?.kind === 'herbalist') {
+          person.health = Math.min(maximum, person.health + (dt * maximum) / days(1));
+          person.workStatus = 'Léčí se v bylinkářství';
+          if (person.health >= maximum) this.setAction(person, 'move');
+          continue;
+        }
         if (house?.kind === 'house' && house.progress >= 1 && person.health < maximum) {
           person.health = Math.min(
             maximum,
@@ -1396,6 +1456,41 @@ export class Settlement {
         if (!this.approach(person, target)) this.cancelJob(person);
         continue;
       }
+      if (job.kind === 'extract' || job.kind === 'train') {
+        const mining = job.kind === 'extract';
+        if (
+          !building ||
+          building.progress < 1 ||
+          (mining
+            ? building.kind !== 'mine' || !mineProducts(building).includes(job.item!)
+            : building.kind !== 'armory' || !storage?.items.sword)
+        ) {
+          this.cancelJob(person);
+          continue;
+        }
+        job.progress = workProgress(person, mining ? 'mine' : 'hunt', job.progress, days(1), dt);
+        job.working = true;
+        person.workStatus =
+          (mining ? 'Těží v dole' : 'Cvičí se v boji') +
+          ' · ' +
+          Math.round(job.progress * 100) +
+          ' %';
+        if (job.progress >= 1) {
+          if (mining) {
+            this.dropItems(
+              factoryEntrance(building),
+              [{ kind: job.item!, quantity: 1 }],
+              building.id,
+            );
+            job.progress = 0;
+          } else {
+            storage!.items.sword--;
+            person.warrior = true;
+            this.setAction(person, 'move');
+          }
+        }
+        continue;
+      }
       if (job.kind === 'equip') {
         if (job.source === 'storage') storage!.items.armor--;
         else {
@@ -1488,7 +1583,7 @@ export class Settlement {
             person.path = [];
             person.action = 'move';
           } else {
-            if (person.action !== 'auto') {
+            if (building!.kind !== 'herbalist' && person.action !== 'auto') {
               this.putDown(person, () => true);
               person.action = 'move';
             }

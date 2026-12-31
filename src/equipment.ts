@@ -1,5 +1,5 @@
 import type { InventoryItem, Settler } from './settlers';
-export const EQUIPMENT_KINDS = ['sword', 'shield', 'bow', 'armor'] as const;
+export const EQUIPMENT_KINDS = ['sword', 'shield', 'bow', 'arrow', 'crossbow', 'armor'] as const;
 export const isEquipment = (kind: string) => (EQUIPMENT_KINDS as readonly string[]).includes(kind);
 export function startingEquipment(appearance: string): InventoryItem[] {
   return appearance === 'armor'

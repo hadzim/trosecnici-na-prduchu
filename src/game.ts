@@ -11,6 +11,7 @@ import { animalTraits as rawAnimalTraits } from './animal-rules';
 import { createArt, createPersonTextures, drawFoundation, drawTower, poly } from './art';
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
+import { prepareCrew } from './missions';
 import { Campaign, FINAL_CAMPAIGN_STEP } from './campaign';
 import { ContextCommands, type CursorCommandHint } from './context-commands';
 import { buildingName, constructionWork } from './definitions';
@@ -284,6 +285,7 @@ export class IslandScene extends Phaser.Scene {
       seed: this.world.seed,
       options: this.options,
       campaignStep: this.settlement.campaign?.step,
+      missionComplete: this.settlement.campaign?.complete,
       elapsed: this.calendar.elapsed,
       simulationTime: this.simulationTime,
       lastArrivalYear: this.simulation.lastArrivalYear,
@@ -375,6 +377,10 @@ export class IslandScene extends Phaser.Scene {
     this.selection.clear();
     this.hooks.hover(null);
     this.world = landing?.world ?? generateWorld(seed, saved ? !!saved.disasters : highlands);
+    if (this.options.mission === 1)
+      this.world.objects = this.world.objects.filter(
+        (o) => o.kind !== 'jaguar' && o.kind !== 'tiger',
+      );
     for (const tile of this.world.tiles)
       if (tile.elevation === 3) this.blocked.add(`${tile.x},${tile.y}`);
     if (saved) {
@@ -403,6 +409,7 @@ export class IslandScene extends Phaser.Scene {
     } else if (landing) this.people = landing.people;
     else {
       this.people = createSettlers(this.world, this.blocked);
+      if (this.options.crew) this.people = prepareCrew(this.people, this.options.crew);
       for (const person of this.people) person.lives = this.options.lives;
     }
     this.settlement = new Settlement(
@@ -413,6 +420,8 @@ export class IslandScene extends Phaser.Scene {
       this.options.campaign
         ? new Campaign(
             landing?.campaignStep ?? saved?.campaignStep ?? (highlands ? FINAL_CAMPAIGN_STEP : 0),
+            this.options.mission,
+            saved?.missionComplete,
           )
         : undefined,
     );
@@ -434,7 +443,7 @@ export class IslandScene extends Phaser.Scene {
       this.people,
       this.blocked,
       () => towerZones(this.settlement.buildings, this.people),
-      { predators: this.options.predators },
+      { predators: this.options.predators, immigration: !this.options.mission },
     );
     if (saved) this.wildlife.restore(saved.wildlife);
     this.wildlife.hostileAnimals = modes?.hostileAnimals ?? false;
@@ -462,6 +471,10 @@ export class IslandScene extends Phaser.Scene {
     this.resetWaves();
     this.drawMinimapBase();
     this.fit();
+    if (this.options.mission && this.people.length) {
+      this.selectPerson(this.people[0].id, true);
+      this.selectPerson(null);
+    }
     this.hooks.ready(this.world);
     this.hooks.select(null);
     this.hooks.settlement(this.settlement);
@@ -834,7 +847,10 @@ export class IslandScene extends Phaser.Scene {
                     ? harborArtHeight(b)
                     : b.kind === 'market'
                       ? marketArtHeight(b.progress)
-                      : isFactory(b.kind) || b.kind === 'school'
+                      : isFactory(b.kind) ||
+                          b.kind === 'school' ||
+                          b.kind === 'mine' ||
+                          b.kind === 'herbalist'
                         ? factoryArtHeight(
                             b.kind === 'school' && b.upgraded ? 'academy' : b.kind,
                             b.progress,
@@ -2245,7 +2261,7 @@ export class IslandScene extends Phaser.Scene {
         drawHarbor(g, b);
         continue;
       }
-      if (isFactory(b.kind) || b.kind === 'school') {
+      if (isFactory(b.kind) || b.kind === 'school' || b.kind === 'mine' || b.kind === 'herbalist') {
         drawFactory(g, b.kind === 'school' && b.upgraded ? 'academy' : b.kind, b.progress);
         continue;
       }

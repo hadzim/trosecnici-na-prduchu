@@ -770,7 +770,7 @@ export class WildlifeSimulation {
     agent.cooldown = 1.4;
     const damage =
       DAMAGE[object.kind as WorldPredatorKind] ?? 8 + animalTraits(object.kind).strength * 0.35;
-    person.health = Math.max(0, person.health - damage);
+    person.health = Math.max(0, person.health - (person.warrior ? damage / 2 : damage));
     if (!person.health) person.path = [];
     events.push({ type: person.health ? 'hit' : 'died', hunter: object, victimId: person.id });
   }

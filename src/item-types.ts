@@ -16,6 +16,8 @@ export const ITEM_IDS = [
   'sword',
   'shield',
   'bow',
+  'arrow',
+  'crossbow',
   'armor',
 ] as const;
 export type ItemKind = (typeof ITEM_IDS)[number];

@@ -1,5 +1,6 @@
 import { createGame, type MapHooks } from './game';
 import './disaster-effects.css';
+import { renderMission } from './mission-objective';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, SAVE_KEY } from './game-save';
 import { actionIcon, buildingIcon, itemIcon } from './icons';
@@ -391,6 +392,11 @@ function renderCampaign() {
   const campaign = scene.settlement.campaign;
   if (!campaign) return;
   const objective = $('#campaign-objective');
+  if (campaign.mission) {
+    $('#new-island').hidden = true;
+    renderMission(objective, scene, campaign.mission);
+    return;
+  }
   if (objective.dataset.step === String(campaign.step)) return;
   objective.dataset.step = String(campaign.step);
   objective.querySelector('h2')!.textContent = campaign.objective.title;
@@ -454,6 +460,18 @@ $('#context-content').addEventListener('change', (event) => {
   input.value = String(scene.settlement.reserveTargets[kind] ?? 0);
 });
 document.addEventListener('click', (event) => {
+  const work = (event.target as Element).closest<HTMLElement>('[data-mission-work]');
+  if (work) {
+    const person = scene.people.find((p) => p.id === work.dataset.missionWork);
+    const building = scene.settlement.buildings.find((b) => b.id === work.dataset.site);
+    if (person && building) {
+      if (work.dataset.product === 'stop') scene.settlement.setAction(person, 'move');
+      else if (!scene.settlement.missionWork(person, building, work.dataset.product))
+        toast('Zkontroluj cestu k budově a volná místa.');
+      renderBuilding(building);
+    }
+    return;
+  }
   if ((event.target as Element).closest('#save-game, #export-game')) {
     const saved = scene.snapshot();
     const json = JSON.stringify(saved);

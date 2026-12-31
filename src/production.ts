@@ -1,6 +1,7 @@
 import { days } from './game-time';
 export const FOUNDRY_ORDER_BATCH = 5;
 export const FACTORIES = {
+  armory: 'Zbrojírna',
   foundry: 'Slévárna',
   toolshop: 'Výrobna nástrojů',
   smithy: 'Kovárna',
@@ -24,9 +25,12 @@ export const RECIPES: Record<string, Recipe> = {
   sword: { building: 'smithy', inputs: { steel: 2, wood: 1 }, seconds: days(2) },
   shield: { building: 'smithy', inputs: { wood: 2, steel: 1, rope: 1 }, seconds: days(2) },
   bow: { building: 'smithy', inputs: { wood: 2, rope: 1 }, seconds: days(1) },
+  arrow: { building: 'smithy', inputs: { wood: 1 }, seconds: days(0.25) },
+  crossbow: { building: 'smithy', inputs: { wood: 2, rope: 1, steel: 1 }, seconds: days(2) },
   armor: { building: 'smithy', inputs: { steel: 3, rope: 1 }, seconds: days(2) },
 };
 const FACTORY_INPUTS: Record<FactoryKind, readonly string[]> = {
+  armory: ['sword'],
   foundry: ['iron', 'coal', 'gold'],
   toolshop: ['wood', 'steel'],
   smithy: ['rope', 'wood', 'steel'],

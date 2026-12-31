@@ -21,6 +21,10 @@ const itemPaths: Record<string, string> = {
   shield: '<path d="m4 5 8-3 8 3-2 12-6 5-6-5Z" fill="#5086aa" stroke="#c5d7dc" stroke-width="2"/>',
   armor:
     '<path d="m2 6 6-4 4 4 4-4 6 4-3 6-3-2 1 11H7l1-11-3 2Z" fill="#abc0cc" stroke="#e1e9e5"/>',
+  arrow:
+    '<path d="M4 20 18 6" stroke="#e5b477" stroke-width="2"/><path d="M11 5 22 2 19 13z" fill="#d8e3f0"/><path d="M2 22v-6l6-6v6h6l-6 6z" fill="#ef8556"/>',
+  crossbow:
+    '<path d="M12 23V4M2 12Q12 3 22 12" fill="none" stroke="#cf9562" stroke-width="3"/><path d="M2 12 12 18 22 12" fill="none" stroke="#ffdead"/><path d="M8 6 12 0 16 6" fill="#bfd1e5"/>',
   bow: '<path d="M7 2q20 10 0 20V2" fill="none" stroke="#b58a54" stroke-width="2"/>',
 
   rope: '<circle cx="12" cy="12" r="7" fill="none" stroke="#c9a46a" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="none" stroke="#8b6a43" stroke-width="2"/><path d="M18 8c2 1 3 3 3 5" fill="none" stroke="#b08a55" stroke-width="2.5"/>',
@@ -61,6 +65,11 @@ const buildingPaths = {
     '<path d="m3 36 14-7 11 5-15 9Z" fill="#c6a472"/><path d="m3 36 10 7 15-9v4l-15 9L3 40Z" fill="#876444"/><path d="M5 41v5m8-1v3m14-11v7" stroke="#58422e" stroke-width="2"/><path d="m12 29 18-9 13-1-3 10-19 10-8-4Z" fill="#8c563c"/><path d="m12 29 18-9 13-1-9 8-15 7Z" fill="#d2a772"/><path d="M25 29V5" stroke="#684631" stroke-width="2"/><path d="M27 6 39 17l-12 6Z" fill="#f3e8c1"/><path d="m23 9-8 17 8-1Z" fill="#d8caa6"/>',
   charcoal:
     '<path d="m3 34 21-10 21 10-21 11Z" fill="#a49275"/><path d="m7 30 3-13 9-7 12 1 8 8 3 12-10 8H16Z" fill="#866d56"/><path d="m10 17 9-7 12 1 8 8-14 5Z" fill="#b79b7c"/><path d="M20 14V8h10v7l-4 3Z" fill="#655246"/><path d="M20 38V28l8-4 7 3v10Z" fill="#3e2e29"/><path d="m23 35 6-5 3 4-4 3Z" fill="#dc7648"/>',
+  herbalist:
+    '<path d="M5 22h38v20H5" fill="#f3d9a1"/><path d="M1 22 24 3 47 22" fill="#6ba358"/><path d="M24 24v16m-8-8h16" stroke="#589449" stroke-width="5"/>',
+  armory:
+    '<path d="M5 42V7h9v8h6V7h8v8h6V7h9v35" fill="#879ca0"/><path d="M15 20h18v10l-9 9-9-9" fill="#bf5134"/><path d="M24 22v12m-5-8h10" stroke="#ffe0a6" stroke-width="2"/>',
+  mine: '<path d="M2 42 8 15 24 4 41 16 46 42" fill="#808b91"/><path d="M12 42V20h24v22" stroke="#ae7444" stroke-width="4" fill="#29262c"/><path d="M21 25l-4 18m10-18 4 18" stroke="#e0bc79" stroke-width="2"/>',
   school:
     '<path d="m6 22 18 9v14L6 36Z" fill="#c6a575"/><path d="m24 31 18-9v14l-18 9Z" fill="#ead7ad"/><path d="m4 20 18-13 22 12-20 11Z" fill="#618775"/><path d="m4 20 20 10 20-11v4L24 34 4 24Z" fill="#446b60"/><path d="m9 29 7 4v5l-7-4Zm25 2 5-3v5l-5 3Z" fill="#8caeac"/><path d="m26 35 6-3v9l-6 3Z" fill="#84573c"/>',
   academy:

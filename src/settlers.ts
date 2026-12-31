@@ -46,6 +46,7 @@ export const APPEARANCES = [
 ] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 export interface Settler extends Cell {
+  warrior?: true;
   lives?: number;
   waitingForAnimal?: boolean;
   kind?: 'donkey-carrier';
@@ -71,7 +72,7 @@ export interface Settler extends Cell {
 export const isCarrier = (person: Pick<Settler, 'kind'>) => person.kind === 'donkey-carrier';
 export const actorMaxHealth = (person: Pick<Settler, 'kind' | 'equipment'>) =>
   isCarrier(person) ? 75 : equipped(person, 'armor') ? 300 : 100;
-const SETTLER_PROFILES = [
+export const SETTLER_PROFILES = [
   {
     name: 'Jáchym',
     appearance: 'ninja',
@@ -279,23 +280,24 @@ export function landingCells(
 export function createSettlers(world: World, blocked: Set<string>): Settler[] {
   const cells = landingCells(world, blocked, SETTLER_PROFILES.length);
   if (!cells) throw new Error('Na ostrově chybí místo pro celou posádku.');
-  return SETTLER_PROFILES.map((profile, i) => {
-    const items = startingEquipment(profile.appearance);
-    const person: Settler = {
-      ...profile,
-      size: 1.5,
-      id: `settler-${i}`,
-      x: cells[i].x,
-      y: cells[i].y,
-      spawn: { x: cells[i].x, y: cells[i].y },
-      inventory: items.filter((item) => item.kind !== 'armor'),
-      equipment: items.filter((item) => item.kind === 'armor'),
-      path: [],
-      health: 0,
-    };
-    person.health = actorMaxHealth(person);
-    return person;
-  });
+  return cells.map((cell, i) => createSettler(i, cell));
+}
+export function createSettler(i: number, cell: Cell): Settler {
+  const profile = SETTLER_PROFILES[i];
+  const items = startingEquipment(profile.appearance);
+  const person: Settler = {
+    ...profile,
+    size: 1.5,
+    id: `settler-${i}`,
+    ...cell,
+    spawn: { ...cell },
+    inventory: items.filter((item) => item.kind !== 'armor'),
+    equipment: items.filter((item) => item.kind === 'armor'),
+    path: [],
+    health: 0,
+  };
+  person.health = actorMaxHealth(person);
+  return person;
 }
 export function terrainSpeed(world: Pick<World, 'tileAt'> | undefined, position: Cell) {
   const terrain = world?.tileAt(Math.round(position.x), Math.round(position.y))?.terrain;

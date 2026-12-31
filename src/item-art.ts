@@ -16,6 +16,8 @@ export const ITEM_KINDS = [
     'sword',
     'shield',
     'bow',
+    'crossbow',
+    'arrow',
     'armor',
     'rope',
     ...TOOL_KINDS,
@@ -38,6 +40,14 @@ function smallItem(g: G, kind: string) {
   } else if (kind === 'shield') {
     poly(g, [9, 7, 24, 2, 39, 7, 36, 25, 24, 37, 12, 25], 0xc5d7dc);
     poly(g, [14, 10, 24, 6, 34, 10, 31, 24, 24, 31, 17, 24], 0x5086aa);
+  } else if (kind === 'arrow' || kind === 'crossbow') {
+    g.lineStyle(kind === 'arrow' ? 3 : 6, 0xc1894e).lineBetween(24, 36, 24, 7);
+    poly(g, [18, 12, 24, 0, 30, 12], 0xf1f6fc);
+    if (kind === 'arrow') poly(g, [17, 37, 17, 28, 24, 23, 31, 28, 31, 37, 24, 32], 0xd45030);
+    else {
+      g.lineStyle(4, 0x684228).lineBetween(6, 21, 24, 13).lineBetween(24, 13, 42, 21);
+      g.lineStyle(1, 0xf5dfaa).lineBetween(6, 21, 24, 29).lineBetween(24, 29, 42, 21);
+    }
   } else if (kind === 'bow') {
     g.lineStyle(3, 0xb58a54);
     g.beginPath();

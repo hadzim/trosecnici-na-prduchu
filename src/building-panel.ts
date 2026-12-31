@@ -1,3 +1,5 @@
+import { missionPanel, missionBlurb } from './mission-panel';
+import { isMissionBuilding } from './missions';
 import { demolitionControls } from './demolition-controls';
 import { corralCapacity } from './corral-layout';
 import { buildingCapacity, CAPACITY_UPGRADES, isUpgradeable } from './definitions';
@@ -102,6 +104,11 @@ export function createBuildingPanel(context: {
       )}</div>${work ? '<p class="section-hint">Suroviny musí donést postavy. Vylepšení dokončí trosečník s akcí Stavět.</p>' : ''}</div>`;
   }
   function renderBuilding(building: Building) {
+    if (isMissionBuilding(building.kind) && building.progress >= 1) {
+      context.view = { kind: 'building', id: building.id };
+      missionPanel(context.scene, building);
+      return;
+    }
     if (building.kind === 'school' && building.progress >= 1) {
       context.view = { kind: 'building', id: building.id };
       renderSchool(
@@ -230,8 +237,9 @@ export function createBuildingPanel(context: {
             kind === 'stable' ? '3 × 2 + 2 × 2' : `${FOOTPRINTS[kind]} × ${FOOTPRINTS[kind]}`;
           const stone =
             COSTS[kind].stone === 1 ? 'kámen' : COSTS[kind].stone < 5 ? 'kameny' : 'kamenů';
-          const blurb =
-            kind === 'house'
+          const blurb = isMissionBuilding(kind)
+            ? missionBlurb[kind]
+            : kind === 'house'
               ? `Úkryt pro ${buildingCapacity('house')} trosečníky`
               : kind === 'warehouse'
                 ? `Kapacita ${buildingCapacity('warehouse')} předmětů`
@@ -242,7 +250,9 @@ export function createBuildingPanel(context: {
                     : kind === 'school'
                       ? 'Studium dovedností pro dva trosečníky'
                       : kind === 'harbor'
-                        ? 'Stavba velké lodi u moře'
+                        ? context.scene.settlement.campaign?.mission
+                          ? 'Přístav pro další výpravu'
+                          : 'Stavba velké lodi u moře'
                         : kind === 'tower'
                           ? 'Strážní ochoz se žlutou vlajkou'
                           : isFactory(kind)

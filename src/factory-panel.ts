@@ -46,7 +46,10 @@ export function createFactoryPanel(context: {
     if (!isFactory(building.kind)) return;
     const settlement = context.scene.settlement;
     const store = settlement.storages.find((s) => s.id === building.id);
-    const recipes = Object.entries(RECIPES).filter(([, r]) => r.building === building.kind);
+    const recipes = Object.entries(RECIPES).filter(
+      ([item, r]) =>
+        r.building === building.kind && settlement.canQueueProduction(building.id, item),
+    );
     const stamp = JSON.stringify([
       building.id,
       store?.items,

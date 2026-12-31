@@ -44,6 +44,7 @@ export class GameSimulation {
     if (this.settlement.terrainRevision !== terrainRevision) this.wildlife.refreshHabitat();
     const nextYear = this.lastArrivalYear + 1;
     if (
+      !this.settlement.campaign?.mission &&
       this.calendar.elapsed >= nextYear * SECONDS_PER_YEAR &&
       this.calendar.elapsed >= this.nextArrivalCheck
     ) {

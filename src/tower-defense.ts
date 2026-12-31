@@ -15,7 +15,7 @@ export function towerCoverage(world: World, center: Cell) {
   );
 }
 export const hasBow = (person: Settler) =>
-  person.inventory.some((i) => i.kind === 'bow' && i.quantity > 0);
+  person.inventory.some((i) => (i.kind === 'bow' || i.kind === 'crossbow') && i.quantity > 0);
 export function towerZones(buildings: Building[], people: Settler[]): TowerZone[] {
   return buildings
     .filter((b) => b.kind === 'tower' && b.progress >= 1)

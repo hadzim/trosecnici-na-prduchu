@@ -36,6 +36,8 @@ export const ITEMS: Record<string, string> = {
   sword: 'Meč',
   shield: 'Štít',
   bow: 'Luk',
+  arrow: 'Šíp',
+  crossbow: 'Kuš',
   armor: 'Brnění',
 } satisfies Record<ItemKind, string>;
 export type BuildingKind =
@@ -46,9 +48,14 @@ export type BuildingKind =
   | 'school'
   | 'tower'
   | 'stable'
+  | 'herbalist'
+  | 'mine'
   | 'harbor'
   | FactoryKind;
 export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
+  herbalist: { wood: 2, stone: 1 },
+  mine: { wood: 3, stone: 2 },
+  armory: { wood: 3, stone: 3 },
   house: { wood: 2, stone: 1 },
   warehouse: { wood: 3, stone: 2 },
   pantry: { wood: 3, stone: 2 },
@@ -63,6 +70,8 @@ export const COSTS: Record<BuildingKind, { wood: number; stone: number }> = {
   harbor: { wood: 6, stone: 4 },
 };
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
+  herbalist: 'Bylinkářství',
+  mine: 'Důl',
   house: 'Dům',
   warehouse: 'Skladiště',
   pantry: 'Spižírna',
@@ -74,6 +83,9 @@ export const BUILDING_NAMES: Record<BuildingKind, string> = {
   ...FACTORIES,
 };
 export const FOOTPRINTS: Record<BuildingKind, number> = {
+  herbalist: 3,
+  mine: 3,
+  armory: 3,
   house: 2,
   warehouse: 3,
   pantry: 2,
@@ -215,6 +227,8 @@ export function demolitionRefund(building: Building): InventoryItem[] {
 }
 export interface Job {
   kind:
+    | 'extract'
+    | 'train'
     | 'resource'
     | 'terrain'
     | 'hunt'

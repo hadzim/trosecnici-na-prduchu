@@ -12,6 +12,7 @@ import { type Cell, type InventoryItem } from './settlers';
 import { Building, FOOTPRINTS, Storage } from './definitions';
 
 export interface ProductionSystemHost {
+  produced?(item: string): void;
   buildings: Building[];
   storages: Storage[];
   demand: Record<string, number>;
@@ -57,6 +58,7 @@ export class ProductionSystem {
         if (current.remaining === 0) {
           const position = factoryEntrance(building);
           this.host.dropItems(position, [{ kind: current.item, quantity: 1 }], building.id);
+          this.host.produced?.(current.item);
           building.production.shift();
         }
       }

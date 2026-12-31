@@ -18,10 +18,12 @@ export function harborPanel(building: Building, settlement: Settlement) {
   const summary =
     building.progress < 1
       ? `<h3>Stavba přístaviště · ${Math.round(building.progress * 100)} %</h3>${cargoRows(COSTS.harbor, building.materials)}`
-      : !ship
-        ? `<h3>Velká loď</h3>${cargoRows(SHIP_COST, {})}<button type="button" class="person-stop" data-start-ship="${building.id}">Založit stavbu lodi</button>`
-        : ship.progress < 1
-          ? `<h3>Stavba lodi · ${Math.round(ship.progress * 100)} %</h3>${cargoRows(SHIP_COST, ship.materials)}<p class="section-hint">Po dodání materiálu se do stavby pustí postava s kladivem.</p>`
-          : `<h3>Zásoby na cestu</h3>${cargoRows(VOYAGE_SUPPLIES, building.shipCargo ?? {})}<p class="section-hint">Loď zásobují postavy v režimu Automatika nebo Nosit předměty.</p><button type="button" class="person-stop" data-depart="${building.id}" ${settlement.canDepart(building) ? '' : 'disabled'}>Opustit ostrov</button>`;
+      : settlement.campaign?.mission
+        ? '<p>Přístav je připravený. Po dokončení vesnice vyplujete za dalším dobrodružstvím.</p>'
+        : !ship
+          ? `<h3>Velká loď</h3>${cargoRows(SHIP_COST, {})}<button type="button" class="person-stop" data-start-ship="${building.id}">Založit stavbu lodi</button>`
+          : ship.progress < 1
+            ? `<h3>Stavba lodi · ${Math.round(ship.progress * 100)} %</h3>${cargoRows(SHIP_COST, ship.materials)}<p class="section-hint">Po dodání materiálu se do stavby pustí postava s kladivem.</p>`
+            : `<h3>Zásoby na cestu</h3>${cargoRows(VOYAGE_SUPPLIES, building.shipCargo ?? {})}<p class="section-hint">Loď zásobují postavy v režimu Automatika nebo Nosit předměty.</p><button type="button" class="person-stop" data-depart="${building.id}" ${settlement.canDepart(building) ? '' : 'disabled'}>Opustit ostrov</button>`;
   return `<section id="building-detail" class="harbor-detail"><h2 class="building-heading">${buildingIcon('harbor')}Přístaviště</h2>${summary}${demolitionControls(building, true)}</section>`;
 }

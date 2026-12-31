@@ -2,6 +2,7 @@ import type { BuildingKind } from './definitions';
 import type { Settlement } from './settlement';
 import type { Settler, WorkAction } from './settlers';
 
+import { isMissionBuilding, VILLAGE, type MissionId } from './missions';
 const steps = [
   { title: 'Rozhlédni se po ostrově', task: 'Vyber panáčka a pošli ho o políčko dál.' },
   { title: 'Dřevo na přístřešek', task: 'Pokácej strom a doprav do vraku alespoň 2 kusy dřeva.' },
@@ -29,21 +30,40 @@ const buildingUnlocks: Partial<Record<BuildingKind, number>> = { house: 3, wareh
 export const FINAL_CAMPAIGN_STEP = steps.length - 1;
 
 export class Campaign {
-  constructor(public step = 0) {}
+  constructor(
+    public step = 0,
+    readonly mission?: MissionId,
+    public complete = false,
+  ) {}
+  goals(settlement: Settlement) {
+    return Object.entries(VILLAGE).map(([kind, needed]) => ({
+      kind: kind as BuildingKind,
+      needed,
+      built: settlement.buildings.filter((b) => b.kind === kind && b.progress >= 1).length,
+    }));
+  }
 
   get objective() {
     return steps[this.step];
   }
 
   allowsAction(action: WorkAction) {
+    if (this.mission) return this.mission !== 2;
     return this.step >= (actionUnlocks[action] ?? FINAL_CAMPAIGN_STEP);
   }
 
   allowsBuilding(kind: BuildingKind) {
+    if (this.mission) return this.mission !== 2 && (kind !== 'harbor' || this.mission === 1);
+    if (isMissionBuilding(kind)) return false;
     return this.step >= (buildingUnlocks[kind] ?? FINAL_CAMPAIGN_STEP);
   }
 
   advance(people: Settler[], settlement: Settlement) {
+    if (this.mission) {
+      if (this.mission === 1 && !this.complete)
+        this.complete = this.goals(settlement).every((g) => g.built >= g.needed);
+      return;
+    }
     const finished = (kind: BuildingKind) =>
       settlement.buildings.filter((b) => b.kind === kind && b.progress >= 1);
     let done = false;

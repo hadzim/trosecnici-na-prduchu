@@ -7,7 +7,8 @@ import { SECONDS_PER_YEAR } from './game-time';
 import { DISASTER_NAMES, type DisasterSnapshot } from './island-disasters';
 import { RECIPES } from './production';
 import type { Settlement } from './settlement';
-import { APPEARANCES, type DeathSite, type Settler } from './settlers';
+import { missionId, validCrew } from './missions';
+import { APPEARANCES, SETTLER_PROFILES, type DeathSite, type Settler } from './settlers';
 import { MAX_PRACTICE, SKILLS } from './skills';
 import type { WildlifeSnapshot } from './wildlife';
 import { MAP_SIZE, SPECIES, type WorldObject } from './world';
@@ -20,6 +21,7 @@ export interface GameSave {
   seed: number;
   options: GameOptions;
   campaignStep?: number;
+  missionComplete?: boolean;
   elapsed: number;
   simulationTime: number;
   lastArrivalYear?: number;
@@ -89,6 +91,7 @@ const person = (value: unknown) =>
           member(skill, SKILLS) && number(seconds) && seconds >= 0 && seconds <= MAX_PRACTICE,
       ),
   ) &&
+  optional(value.warrior, (v) => v === true) &&
   optional(value.study, (skill) => member(skill, SKILLS)) &&
   optional(value.equipment, inventory);
 const object = (value: unknown) =>
@@ -237,6 +240,8 @@ function settlement(value: unknown) {
         id(job.target) &&
         number(job.progress) &&
         member(job.kind, [
+          'train',
+          'extract',
           'resource',
           'terrain',
           'hunt',
@@ -309,6 +314,15 @@ export function parseSave(source: string): GameSave {
     !record(value.options) ||
     typeof value.options.predators !== 'boolean' ||
     !optional(value.options.campaign, (option) => option === true) ||
+    (value.options.mission !== undefined &&
+      (!value.options.campaign ||
+        !missionId(value.options.mission) ||
+        !validCrew(
+          value.options.crew,
+          missionId(value.options.mission)!,
+          SETTLER_PROFILES.length,
+        ))) ||
+    !optional(value.missionComplete, (v) => typeof v === 'boolean') ||
     !optional(value.options.highlands, (option) => option === true) ||
     !optional(
       value.secretModes,

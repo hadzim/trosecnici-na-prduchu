@@ -1,5 +1,7 @@
 import './style.css';
 import './start.css';
+import { openChart } from './mission-menu';
+import { missionId, missionUrl } from './missions';
 import { parseSeed } from './game-options';
 import { launch, parseSave, readLocalSave, SAVE_LIMIT, type GameSave } from './game-save';
 
@@ -7,6 +9,9 @@ function begin(saved?: GameSave) {
   if (saved) {
     launch.save = saved;
     const url = new URL(location.href);
+    url.search = saved.options.mission
+      ? missionUrl(saved.options.mission, saved.options.crew!)
+      : '';
     url.searchParams.set('mapa', String(saved.seed));
     url.searchParams.set('zivoty', String(saved.options.lives ?? 'nekonecno'));
     url.searchParams.set('selmy', saved.options.predators ? 'ano' : 'ne');
@@ -35,7 +40,9 @@ if (parseSeed(params.get('mapa')) !== null) {
   }
   map.value = String(seed);
   menu.hidden = false;
-  document.querySelector('#start-campaign')!.addEventListener('click', () => {
+  document.querySelector('#start-campaign')!.addEventListener('click', () => openChart());
+  if (params.has('vyprava')) openChart(missionId(Number(params.get('vyprava'))));
+  document.querySelector('#start-tutorial')!.addEventListener('click', () => {
     location.assign('?mapa=2406&kampan=1');
   });
   const resume = document.querySelector<HTMLButtonElement>('#continue-game')!;

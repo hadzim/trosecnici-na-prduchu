@@ -239,7 +239,8 @@ export class LogisticsSystem {
       this.host.buildings
         .filter(
           (building) =>
-            building.progress >= 1 && (building.kind === 'market' || isFactory(building.kind)),
+            building.progress >= 1 &&
+            (building.kind === 'market' || building.kind === 'mine' || isFactory(building.kind)),
         )
         .map((building) => [building.id, building.kind]),
     );

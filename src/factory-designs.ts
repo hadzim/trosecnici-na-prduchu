@@ -763,6 +763,69 @@ export function charcoalKilnMesh() {
   return m;
 }
 
+export function expeditionMesh(kind: 'herbalist' | 'mine' | 'armory') {
+  const m = new Mesh();
+  ground(m);
+  if (kind === 'mine') {
+    for (let i = 0; i < 4; i++) {
+      const inset = i * 0.26;
+      m.box(
+        0.1 + inset,
+        0.08 + inset,
+        0.14 + i * 0.52,
+        2.8 - inset * 2,
+        2.2 - inset * 2,
+        0.55,
+        [0x777777, 0x93938b, 0x888781, 0xa9a498][i],
+      );
+    }
+    for (const x of [0.3, 2.18]) m.box(x, 1.4, 0.15, 0.55, 1, 0.81, 0x747778);
+    m.box(0.99, 1.71, 0.14, 1.03, 0.61, 1.1, 0x28252c);
+    for (const x of [0.85, 2]) m.box(x, 2.3, 0.14, 0.16, 0.17, 1.22, WOOD);
+    m.box(0.72, 2.3, 1.28, 1.59, 0.22, 0.21, LIGHT);
+    for (let i = 0; i < 4; i++) m.box(0.97, 2.34 + i * 0.18, 0.14, 1, 0.1, 0.07, DARK);
+    for (const x of [1.18, 1.8]) m.box(x, 2.3, 0.21, 0.065, 0.69, 0.07, IRON);
+    for (const x of [0.84, 2.01]) m.box(x, 2.51, 0.85, 0.16, 0.13, 0.24, 0xffca56);
+  } else if (kind === 'armory') {
+    masonry(m, 0.22, 0.22, 0.14, 2.56, 2, 1.66, 0x899897);
+    m.box(0.18, 0.18, 1.8, 2.64, 2.08, 0.12, IRON);
+    for (const y of [0.2, 1.98])
+      for (let i = 0; i < 5; i++) m.box(0.2 + i * 0.57, y, 1.92, 0.31, 0.26, 0.33, 0xabb7b0);
+    for (const x of [0.2, 2.48])
+      for (let i = 0; i < 2; i++) m.box(x, 0.83 + i * 0.6, 1.92, 0.3, 0.3, 0.33, 0xabb7b0);
+    doors(m, 1.04, 2.23, 0.14, 0.92, 1.2);
+    for (const x of [0.49, 2.16]) {
+      m.box(x, 2.28, 0.72, 0.36, 0.06, 0.99, 0xad4935);
+      m.box(x + 0.15, 2.36, 0.87, 0.06, 0.05, 0.67, 0xffda73);
+      m.box(x + 0.04, 2.36, 1.28, 0.28, 0.05, 0.06, 0xffda73);
+    }
+    for (const y of [0.7, 1.4]) m.box(2.8, y, 0.78, 0.04, 0.16, 0.67, 0x233541);
+  } else {
+    masonry(m, 0.43, 0.32, 0.14, 2.13, 1.76, 1.46, 0xf2dfa8);
+    gable(m, 0.28, 0.16, 2.46, 2.12, 1.57, 0.79, 0x41865b, 'y');
+    doors(m, 1.14, 2.08, 0.14, 0.72, 1.04);
+    windowX(m, 2.57, 0.8, 0.68);
+    for (const x of [0.58, 1.98]) windowY(m, x, 2.1, 0.68, 0.44, 0.49);
+    m.box(1.43, 2.31, 1.36, 0.15, 0.04, 0.55, 0xdafb96);
+    m.box(1.24, 2.32, 1.56, 0.54, 0.04, 0.14, 0xdafb96);
+    for (const x of [0.19, 2.19]) {
+      m.box(x, 2.34, 0.14, 0.66, 0.37, 0.24, WOOD);
+      for (let i = 0; i < 4; i++) {
+        m.box(x + 0.15 * i, 2.36, 0.38, 0.16, 0.26, 0.2 + (i % 2) * 0.1, 0x529441);
+        m.box(
+          x + 0.15 * i,
+          2.46,
+          0.57 + (i % 2) * 0.1,
+          0.12,
+          0.1,
+          0.09,
+          i % 2 ? 0xf66b64 : 0xffe98a,
+        );
+      }
+    }
+  }
+  return m;
+}
 export function schoolMesh(academy: boolean) {
   const m = new Mesh();
   ground(m);

@@ -206,6 +206,12 @@ export class ContextCommands {
           : blocked('Sbírat bobule', 'Na keři právě nejsou zralé bobule.', 'gather');
       if (isHuntTarget(object)) {
         const label = object.category === 'predators' ? 'Ulovit šelmu' : 'Ulovit zvíře';
+        if (
+          hasBow(person) &&
+          this.host.settlement.campaign?.mission &&
+          !person.inventory.some((i) => i.kind === 'arrow' && i.quantity > 0)
+        )
+          return blocked(label, 'Vezmi do druhé ruky šíp.', 'hunt');
         return hasBow(person)
           ? {
               kind: 'hunt',
@@ -217,7 +223,7 @@ export class ContextCommands {
                 detail: objectName(object),
               },
             }
-          : blocked(label, 'Trosečník musí mít v ruce luk.', 'hunt');
+          : blocked(label, 'Trosečník musí mít v ruce luk nebo kuš.', 'hunt');
       }
       if (
         building &&
@@ -235,8 +241,17 @@ export class ContextCommands {
             BUILDING_NAMES[building.kind],
           ),
         };
-      if (building?.kind === 'tower' || building?.kind === 'house') {
-        const label = building.kind === 'tower' ? 'Obsadit věž' : 'Schovat se do domu',
+      if (
+        building?.kind === 'tower' ||
+        building?.kind === 'house' ||
+        building?.kind === 'herbalist'
+      ) {
+        const label =
+            building.kind === 'tower'
+              ? 'Obsadit věž'
+              : building.kind === 'herbalist'
+                ? 'Léčit se'
+                : 'Schovat se do domu',
           reason = this.host.settlement.entryBlockReason(person, building);
         return reason
           ? blocked(label, reason, building.kind)

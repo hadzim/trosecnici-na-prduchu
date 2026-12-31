@@ -4,7 +4,7 @@ test('campaign unlocks actions and buildings in order and resumes at its saved s
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Kampaň/ }).click();
+  await page.getByRole('button', { name: /Návod/ }).click();
   await expect(page.locator('#map-area')).toHaveAttribute('data-ready', 'true', { timeout: 30000 });
   const objective = page.locator('#campaign-objective');
   await expect(objective).toHaveAttribute('data-step', '0');

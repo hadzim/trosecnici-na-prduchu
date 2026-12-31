@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" preserveAspectRatio="none">
+<defs>
+<pattern id="sea" width="95" height="48" patternUnits="userSpaceOnUse"><path d="M8 22q6 5 12 0t12 0m18 18q5 4 10 0t10 0" fill="none" stroke="#90d5d9" stroke-width="2" opacity=".32"/></pattern>
+<g id="isle"><path d="M-89 6l41-31 31-4 30-22 56 24 6 16 28 18-34 25-35-1-40 23-39-21-26-2z" stroke="#73ced1" stroke-width="23" stroke-linejoin="round"/><path d="M-89 6l41-31 31-4 30-22 56 24 6 16 28 18-34 25-35-1-40 23-39-21-26-2z" stroke="#fbd58b" stroke-width="10" stroke-linejoin="round"/></g>
+<g id="tree"><path d="M-3 0h6v-18h-6" fill="#765238"/><path d="M0-57l-17 42 17 6 17-6z" fill="#215844"/><path d="M0-57v48l17-6z" fill="#3f8653"/><path d="M0-57l-10 21 10 4 10-4z" fill="#85ba60"/></g>
+<g id="palm"><path d="M0 0Q-9-33 3-46" fill="none" stroke="#825634" stroke-width="6"/><path d="M2-46q-24-9-30 15l24-10-7 21 15-20 18 18-6-19 20 9q-5-21-24-16l8-10q-12-3-16 12" fill="#22694b"/></g>
+</defs>
+<rect width="900" height="300" fill="#277e8a"/><rect width="900" height="300" fill="url(#sea)"/>
+<path d="M115 183Q156 103 285 79T455 160Q499 221 607 85T762 204L790 58" stroke="#f9ecba" stroke-width="4" fill="none" stroke-dasharray="6 10" stroke-linecap="round"/>
+<g transform="translate(135 177)"><use href="#isle" fill="#92bf64"/><use href="#tree" x="-35"/><use href="#tree" x="-11" y="-13"/><use href="#tree" x="48" y="12"/><path d="M-5-5v31l21 8 21-10V-6" fill="#f3cc94"/><path d="M-15-6l20-22 26-9 13 28-29 12z" fill="#b75534"/></g>
+<g transform="translate(288 82)"><path d="M-48-2h95L29 21h-57z" fill="#613e30"/><path d="M-3-62h6V0h-6" fill="#7e4833"/><path d="M-4-55L-38-9H-4M7-53Q37-40 31-8H7" fill="#ffecbe"/><path d="M0-71l35 7-35 7" fill="#fa6646"/></g>
+<g transform="translate(451 160) scale(.93)"><use href="#isle" fill="#eabd69"/><ellipse rx="39" ry="16" fill="#69ccbe"/><use href="#palm" x="-31" y="12"/><use href="#palm" x="21" y="-10"/></g>
+<g transform="translate(604 81) scale(.8)"><use href="#isle" fill="#509444"/><use href="#tree" x="-40"/><use href="#palm" x="-16" y="-23"/><use href="#tree" x="13"/><use href="#palm" x="40" y="7"/><use href="#palm" x="-22" y="28"/></g>
+<g transform="translate(766 213) scale(.76)"><use href="#isle" fill="#ac9a7a"/><path d="M-51 9l42-73L16 6l11-46 36 51-51 10" fill="#676865"/><path d="M-9-64L7-13l-21-11-18 4z" fill="#c6c1a8"/></g>
+<g transform="translate(785 48) scale(.52)"><use href="#isle" fill="#839452"/><ellipse rx="39" ry="16" fill="#397469"/><use href="#tree" x="-38"/><use href="#tree" x="29"/></g>
+<g transform="translate(82 55)" fill="#f7dc9f"><circle r="25" fill="none" stroke="#d7cd95"/><path d="M0-42L7-7 34 0 7 6 0 35-6 7-32 0-7-7Z"/><path d="M0-42V0L-7-7M0 35V0L7 6" fill="#ca6943"/></g>
+</svg>

@@ -162,7 +162,7 @@ export function createPeoplePanel(context: {
         </div>
         <div id="person-overview">
           ${isCarrier(person) ? '' : '<p id="person-skill-summary" class="section-hint"></p>'}
-          <div id="person-armor"></div>
+          <p id="person-role" hidden>⚔ Bojovník · dvojnásobný zásah a poloviční zranění</p><div id="person-armor"></div>
           <div id="person-actions" role="group" aria-label="${isCarrier(person) ? 'Činnost nosiče' : 'Akce trosečníka'}">${Object.entries(
             ACTIONS,
           )
@@ -217,6 +217,8 @@ export function createPeoplePanel(context: {
         'aria-pressed',
         String(button.dataset.action === (person.action ?? 'move')),
       );
+    const role = $('#person-role');
+    role.hidden = !person.warrior;
     const armor = $('#person-armor'),
       worn = person.equipment?.some((i) => i.kind === 'armor' && i.quantity > 0) ?? false;
     const dressing = context.scene.settlement.jobs.get(person.id)?.kind === 'equip',
