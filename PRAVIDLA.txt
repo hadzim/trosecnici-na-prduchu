@@ -576,9 +576,9 @@ zpřístupní ostatní akce a budovy volné hry. Uložená hra si pamatuje etapu
 KAMPAŇ – PLAVBA MEZI OSTROVY
 ------------------------------
 
-Na mapě najdeš pět ostrovů. Druhá mise se hraje na moři mezi ostrovy.
-První čtyři mise můžeš zkoušet v libovolném pořadí. Kamenný ostrov
-a Bažina zatím ukazují, kudy by mohla výprava pokračovat.
+Na mapě najdeš šest ostrovů a loď. Všech sedm misí můžeš zkoušet
+v libovolném pořadí. Po výhře můžeš rovnou přejít k výběru posádky
+pro další misi.
 Před každou misí vyber čtyři postavy a stiskni Vyplout. Když se
 rozmyslíš, znovu klikni na vybranou postavu a uvolníš její místo.
 
@@ -610,11 +610,17 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    střelbě způsobí dvojnásobné zranění a sám při útoku utrpí polovinu.
 
 2. Na lodi
-   Klikni na postavu a pak na prkno, které má hlídat. Každé ze tří
-   prken potřebuje na začátku obránce. Tlačítkem Do boje! spustíš útok.
-   Obránci používají meče sami. Posily můžeš poslat i během pauzy.
-   Odraz devět pirátů včetně kapitána. Jakmile se pirát dostane
-   k truhle s mapou nebo padnou všichni obránci, zkus souboj znovu.
+   Na palubě začínají čtyři vybraní trosečníci. Stiskni Vyrazit!
+   Posádka běží sama. Směr vybírej šipkami vlevo a vpravo, tlačítky
+   pod palubou nebo dotykem či tažením po palubě. Stranu můžeš změnit
+   až do průchodu branou. Mezerník spustí hru nebo přepne pauzu.
+   V pauze vidíš na tlačítkách, kolik lidí by ti na každé cestě zbylo.
+
+   Čeká tě 14 vln. Zelená brána přidá posily, modrá zdvojnásobí
+   posádku. Piráti v červené bráně část posádky odeberou. Při dělení
+   dvěma ti zůstane menší polovina, takže ze sedmi zbývají tři.
+   Při nule prohráváš. Za kapitánem musí zbýt aspoň jeden kamarád.
+   Tlačítko Znovu vrátí na start původní čtveřici.
 
 3. Pouštní ostrov
    Kolem palem a kaktusů pobíhají velbloudi, fenci, supi a hadi.
@@ -624,7 +630,7 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    kuš po dvou dnech hotová.
 
    V ostrovních misích drží střelec v jedné ruce luk nebo kuš
-   a ve druhé jeden šíp. Výstřel šíp spotřebuje. Luk způsobí zranění
+   a bez toulce ve druhé jeden šíp. Výstřel šíp spotřebuje. Luk způsobí zranění
    za 30 bodů, kuš za 90. Šípy vyzvedneš jako ostatní výzbroj.
    Další šíp vyrobíš v kovárně za 1 dřevo.
 
@@ -637,6 +643,41 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    pravým na strážkyni. Po poražení všech tří pošli trosečníka
    ochočit královnu. Dojde si pro lano a královna ho pak následuje.
    Stáj na to nepotřebuješ.
+
+5. Kamenný ostrov
+   Fialové krystaly skrývají kouzelný jed. Pomocí tlačítka Ukázat
+   krystaly najdeš skálu. Klikni na Vytěžit jed u jména trosečníka.
+   Vezme si krumpáč a začne těžit. Každý krystal dá jeden jed.
+   Po deseti kusech zůstane obyčejná skála.
+
+   Postav kovárnu. Tlačítkem + objednej otrávený šíp za 1 dřevo a 1 jed.
+   Automatika umí potřebný jed vytěžit a přinést k objednávce.
+   Výroba zabere půl dne. Mise končí dokončením prvního šípu.
+
+6. Bažina
+   První vybraná postava má kuš a jeden šíp. Klikni na Ukázat hada
+   a vyber střelce. Z uloveného hada zůstane na zemi jedna hadí kůže.
+   Krejčovna stojí 3 dřeva a 2 kameny. Nosiči přinesou kůži ke krejčímu.
+   Tlačítkem + objednej toulec. Za jeden den bude ušitý a mise splněná.
+
+   Toulec zvedneš jako ostatní výzbroj. V nabídce postavy klikni na
+   Nasadit toulec. Na těle je místo buď na brnění, nebo na toulec.
+   Vyzvednutím šípů naplníš toulec až pěti kusy. Při střelbě se
+   spotřebují přednostně obyčejné šípy, pokud cíl nechrání kouzlo.
+   Střelec střílí na vybraný cíl, dokud ho nepřemůže nebo mu nedojdou
+   vhodné šípy. Při sundání toulce se jeho obsah vysype na zem.
+
+7. Ledový ostrov
+   Každý ze čtyř trosečníků přistane s kuší a toulcem s pěti otrávenými
+   šípy. Ostatní výstroj zůstane ve vraku. V kovárně můžeš vyrobit
+   další otrávené šípy jako na Kamenném ostrově.
+
+   Tlačítky v přehledu úkolu najdeš trojici loupežníků, očarovaného
+   medvěda a čaroděje. Vyber protivníka a pošli střelce. K jednomu
+   cíli můžeš poslat i víc kamarádů. Loupežníky zasáhne i obyčejný
+   šíp. Na čaroděje a zakletého medvěda platí jen otrávené šípy.
+   Když zlomíš kouzlo, medvěd se k tobě přidá. Po záchraně medvěda
+   a poražení čaroděje i všech loupežníků je výprava u konce.
 
 TAJNÉ REŽIMY
 ------------
