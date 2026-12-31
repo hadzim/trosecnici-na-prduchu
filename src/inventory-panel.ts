@@ -30,7 +30,10 @@ export function createInventoryPanel(context: {
     )
       return;
     context.view = { kind: 'inventory' };
-    const kinds = [...new Set([...Object.keys(ITEMS), ...Object.keys(totals)])];
+    const available = Object.keys(ITEMS).filter((kind) =>
+      context.scene.settlement.allowsItem(kind),
+    );
+    const kinds = [...new Set([...available, ...Object.keys(totals)])];
     const count = Object.values(totals).reduce((sum, item) => sum + item.total, 0);
     $('#context-content').innerHTML =
       `<section id="inventory-panel"><div class="inventory-heading"><h2>Inventář</h2><button type="button" id="open-reserves">Cíle zásob</button></div><p class="section-hint">Předměty v rukou a brašnách, na těle, ve skladech a na zemi včetně rozestavěných staveb.</p><p class="inventory-total">Celkem <strong id="inventory-total">${count}</strong> ks</p><div class="inventory-grid">${kinds

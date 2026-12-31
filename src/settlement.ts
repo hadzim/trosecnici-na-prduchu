@@ -410,9 +410,11 @@ export class Settlement {
       this.canQueueProduction(id, item) && this.productionSystem.canProduce(id, item, quantity)
     );
   }
+  allowsItem(item: string): boolean {
+    return !!this.campaign?.mission || (item !== 'arrow' && item !== 'crossbow');
+  }
   canQueueProduction(id: string, item: string): boolean {
-    if (!this.campaign?.mission && (item === 'arrow' || item === 'crossbow')) return false;
-    return this.productionSystem.canQueueProduction(id, item);
+    return this.allowsItem(item) && this.productionSystem.canQueueProduction(id, item);
   }
   queueProduction(id: string, item: string, quantity = 1): boolean {
     return (
@@ -949,7 +951,9 @@ export class Settlement {
     )
       return building.kind === 'tower'
         ? 'Věž je obsazená. Pojme jednoho lučištníka.'
-        : 'Budova je plná.';
+        : building.kind === 'house'
+          ? 'Dům je plný.'
+          : 'Bylinkářství je plné.';
     return null;
   }
   get cobraCount() {

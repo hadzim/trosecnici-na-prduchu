@@ -233,7 +233,13 @@ export class ContextCommands {
                 detail: objectName(object),
               },
             }
-          : blocked(label, 'Trosečník musí mít v ruce luk nebo kuš.', 'hunt');
+          : blocked(
+              label,
+              this.host.settlement.campaign?.mission
+                ? 'Trosečník musí mít v ruce luk nebo kuš.'
+                : 'Trosečník musí mít v ruce luk.',
+              'hunt',
+            );
       }
       if (
         building &&
