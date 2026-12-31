@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('map, four different crew members, finished village and save', async ({ page }) => {
   await page.goto('/');
   await page.locator('#start-campaign').click();
-  await expect(page.locator('[data-mission]')).toHaveCount(4);
+  await expect(page.locator('[data-mission]')).toHaveCount(7);
   for (const id of [0, 4, 8]) await page.locator('[data-crew="' + id + '"]').click();
   await expect(page.locator('#embark')).toBeDisabled();
   await page.locator('[data-crew="9"]').click();
@@ -104,5 +104,5 @@ test('use the animal panel to shoot, then tame the queen without a stable', asyn
     });
   }
   await expect(page.locator('#campaign-objective')).toContainText('kamarádkou');
-  await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=');
+  await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=5');
 });

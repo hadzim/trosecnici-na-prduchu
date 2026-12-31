@@ -34,10 +34,34 @@ export const MISSIONS = {
       'V korunách stromů to šustí. V hloubi lesa se blyští malá zlatá korunka. Ostatní kobry svou královnu hlídají.',
     task: 'Najdi královskou kobru a ochoč ji lanem.',
   },
+  5: {
+    name: 'Kamenný ostrov',
+    seed: 2410,
+    crew: 4,
+    story:
+      'Mezi šedými skalami se třpytí fialové krystaly. Ukrývají kouzelný jed, který prorazí i ledové zaklínadlo.',
+    task: 'Najdi jed a v kovárně vyrob otrávený šíp.',
+  },
+  6: {
+    name: 'Bažina',
+    seed: 2411,
+    crew: 4,
+    story:
+      'V tůních číhají hadi. Z jejich pevné kůže umí krejčí ušít toulec, do kterého se vejde pět šípů.',
+    task: 'Postav krejčovnu, ulov hada a nech ušít toulec.',
+  },
+  7: {
+    name: 'Ledový ostrov',
+    seed: 2412,
+    crew: 4,
+    story:
+      'Čaroděj zaklel ledního medvěda a s loupežníky hlídá zasněženou mýtinu. Otrávené šípy dokážou kouzlo zlomit!',
+    task: 'Poraz loupežníky a čaroděje a vysvoboď medvěda.',
+  },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
 export function missionId(value: unknown): MissionId | undefined {
-  if (value === 1 || value === 2 || value === 3 || value === 4) return value;
+  if (typeof value === 'number' && Object.hasOwn(MISSIONS, value)) return value as MissionId;
 }
 export function validCrew(value: unknown, id: MissionId, count: number): value is number[] {
   return (
