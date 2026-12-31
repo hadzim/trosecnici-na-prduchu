@@ -21,6 +21,14 @@ const itemPaths: Record<string, string> = {
   shield: '<path d="m4 5 8-3 8 3-2 12-6 5-6-5Z" fill="#5086aa" stroke="#c5d7dc" stroke-width="2"/>',
   armor:
     '<path d="m2 6 6-4 4 4 4-4 6 4-3 6-3-2 1 11H7l1-11-3 2Z" fill="#abc0cc" stroke="#e1e9e5"/>',
+  poison:
+    '<path d="M5 8 12 1 19 8 16 21 9 23Z" fill="#c459eb"/><path d="m5 8 8 3-4 12M5 8l7-7 1 10" fill="#faaeff"/>',
+  poisonArrow:
+    '<path d="M4 20 18 6" stroke="#e5b477" stroke-width="2"/><path d="M10 5 22 2 19 14z" fill="#e277ff"/><path d="M2 22v-6l6-6v6h6l-6 6z" fill="#a2d662"/>',
+  snakeSkin:
+    '<path d="M6 4 19 8 5 16 18 20" fill="none" stroke="#8eb861" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/><path d="M6 4 19 8 5 16 18 20" fill="none" stroke="#ffe0a2" stroke-dasharray="2 3" stroke-width="3"/>',
+  quiver:
+    '<path d="M7 2v10m5-11v10m5-9v10" stroke="#e08a5e" stroke-width="3"/><path d="M5 8H19l-2 14H7z" fill="#a55e3c" stroke="#ffda88" stroke-width="2"/>',
   arrow:
     '<path d="M4 20 18 6" stroke="#e5b477" stroke-width="2"/><path d="M11 5 22 2 19 13z" fill="#d8e3f0"/><path d="M2 22v-6l6-6v6h6l-6 6z" fill="#ef8556"/>',
   crossbow:
@@ -67,6 +75,8 @@ const buildingPaths = {
     '<path d="m3 34 21-10 21 10-21 11Z" fill="#a49275"/><path d="m7 30 3-13 9-7 12 1 8 8 3 12-10 8H16Z" fill="#866d56"/><path d="m10 17 9-7 12 1 8 8-14 5Z" fill="#b79b7c"/><path d="M20 14V8h10v7l-4 3Z" fill="#655246"/><path d="M20 38V28l8-4 7 3v10Z" fill="#3e2e29"/><path d="m23 35 6-5 3 4-4 3Z" fill="#dc7648"/>',
   herbalist:
     '<path d="M5 22h38v20H5" fill="#f3d9a1"/><path d="M1 22 24 3 47 22" fill="#6ba358"/><path d="M24 24v16m-8-8h16" stroke="#589449" stroke-width="5"/>',
+  tailor:
+    '<path d="M7 19h34v22H7z" fill="#f3cf95"/><path d="M2 20 14 6h20l12 14Z" fill="#a85184"/><path d="M7 20h34v5H7z" fill="#fff1cd"/><path d="M8 20h32" stroke="#b74054" stroke-width="7" stroke-dasharray="5 6"/><path d="M12 41V27h11v14" fill="#774535"/><path d="M28 29l8 9m-8 0 8-9" stroke="#594074" stroke-width="3"/>',
   armory:
     '<path d="M5 42V7h9v8h6V7h8v8h6V7h9v35" fill="#879ca0"/><path d="M15 20h18v10l-9 9-9-9" fill="#bf5134"/><path d="M24 22v12m-5-8h10" stroke="#ffe0a6" stroke-width="2"/>',
   mine: '<path d="M2 42 8 15 24 4 41 16 46 42" fill="#808b91"/><path d="M12 42V20h24v22" stroke="#ae7444" stroke-width="4" fill="#29262c"/><path d="M21 25l-4 18m10-18 4 18" stroke="#e0bc79" stroke-width="2"/>',

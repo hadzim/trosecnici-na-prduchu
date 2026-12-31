@@ -327,7 +327,7 @@ export class WorkerSystem {
         : action === 'hunt'
           ? kind === 'meat'
           : action === 'mine'
-            ? ['iron', 'coal', 'gold'].includes(kind)
+            ? ['iron', 'coal', 'gold', 'poison'].includes(kind)
             : false;
   }
 }

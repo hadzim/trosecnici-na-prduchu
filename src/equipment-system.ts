@@ -1,6 +1,6 @@
 import { dist, toolName } from './settlement-helpers';
 
-import { isEquipment } from './equipment';
+import { isEquipment, isArrow, quiverSpace, stowArrows } from './equipment';
 import {
   actorMaxHealth,
   isCarrier,
@@ -44,12 +44,22 @@ export interface EquipmentSystemHost {
 export class EquipmentSystem {
   constructor(private host: EquipmentSystemHost) {}
   equip(person: Settler, kind: string) {
-    if (isCarrier(person) || kind !== 'armor' || (person.equipment ?? []).length) return false;
+    if (
+      isCarrier(person) ||
+      (kind !== 'armor' && kind !== 'quiver') ||
+      (person.equipment ?? []).length
+    )
+      return false;
     const item = person.inventory.find((i) => i.kind === kind && i.quantity > 0);
     if (!item) return false;
     item.quantity--;
     this.host.clean(person);
-    this.putOnArmor(person);
+    if (kind === 'quiver') {
+      person.equipment = [{ kind, quantity: 1 }];
+      for (const held of person.inventory)
+        held.quantity -= stowArrows(person, held.kind, held.quantity);
+      this.host.clean(person);
+    } else this.putOnArmor(person);
     return true;
   }
   putOnArmor(person: Settler) {
@@ -108,7 +118,18 @@ export class EquipmentSystem {
     if (isCarrier(person)) return false;
     const items = person.equipment ?? [],
       index = items.findIndex((i) => i.kind === kind);
-    if (index < 0) return false;
+    if (index < 0 || isArrow(kind)) return false;
+    if (kind === 'quiver') {
+      this.host.dropItems(
+        person,
+        items.filter((i) => isArrow(i.kind)),
+        person.id,
+      );
+      person.equipment = [];
+      if (!this.host.add(person, kind, 1))
+        this.host.dropItems(person, [{ kind, quantity: 1 }], person.id);
+      return true;
+    }
     const oldMax = actorMaxHealth(person);
     if (this.host.add(person, kind, 1) === 0)
       this.host.dropItems(person, [{ kind, quantity: 1 }], person.id);
@@ -120,7 +141,12 @@ export class EquipmentSystem {
     return true;
   }
   takeEquipment(person: Settler, kind: string, dropIndex?: number) {
-    if (person.health <= 0 || isCarrier(person) || !isEquipment(kind) || this.host.free(person) < 1)
+    if (
+      person.health <= 0 ||
+      isCarrier(person) ||
+      !isEquipment(kind) ||
+      (!quiverSpace(person, kind) && this.host.free(person) < 1)
+    )
       return false;
     const source = this.sources(person, kind, dropIndex).find(({ position }) =>
       this.host.canApproach(person, position),

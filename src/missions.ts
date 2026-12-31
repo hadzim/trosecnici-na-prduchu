@@ -83,20 +83,35 @@ export const VILLAGE: Partial<Record<BuildingKind, number>> = {
   armory: 1,
 };
 export const isMissionBuilding = (kind: BuildingKind) =>
-  kind === 'herbalist' || kind === 'mine' || kind === 'armory';
+  kind === 'tailor' || kind === 'herbalist' || kind === 'mine' || kind === 'armory';
 export function mineProducts(cell: { x: number; y: number }) {
   return ['stone', ['gold', 'coal', 'iron'][(cell.x + cell.y) % 3]];
 }
 /** Transfer initial gear once at landing. Loading a save must not reissue ammunition. */
-export function equipArchers(people: Settler[], items: Record<string, number>) {
-  for (const person of people.slice(0, 3)) {
+export function equipArchers(
+  people: Settler[],
+  items: Record<string, number>,
+  mission: MissionId = 4,
+) {
+  const count = mission === 4 ? 3 : mission === 6 ? 1 : mission === 7 ? 4 : 0;
+  for (const person of people.slice(0, count)) {
     for (const item of person.inventory) items[item.kind] = (items[item.kind] ?? 0) + item.quantity;
-    person.inventory = [
-      { kind: 'crossbow', quantity: 1 },
-      { kind: 'arrow', quantity: 1 },
-    ];
+    person.inventory = [{ kind: 'crossbow', quantity: 1 }];
     items.crossbow--;
-    items.arrow--;
+    if (mission === 7) {
+      for (const item of person.equipment ?? [])
+        items[item.kind] = (items[item.kind] ?? 0) + item.quantity;
+      person.equipment = [
+        { kind: 'quiver', quantity: 1 },
+        { kind: 'poisonArrow', quantity: 5 },
+      ];
+      person.health = 100;
+      items.quiver--;
+      items.poisonArrow -= 5;
+    } else {
+      person.inventory.push({ kind: 'arrow', quantity: 1 });
+      items.arrow--;
+    }
   }
 }
 export function prepareCrew(people: Settler[], crew: number[]) {

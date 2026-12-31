@@ -763,7 +763,7 @@ export function charcoalKilnMesh() {
   return m;
 }
 
-export function expeditionMesh(kind: 'herbalist' | 'mine' | 'armory') {
+export function expeditionMesh(kind: 'tailor' | 'herbalist' | 'mine' | 'armory') {
   const m = new Mesh();
   ground(m);
   if (kind === 'mine') {
@@ -786,6 +786,30 @@ export function expeditionMesh(kind: 'herbalist' | 'mine' | 'armory') {
     for (let i = 0; i < 4; i++) m.box(0.97, 2.34 + i * 0.18, 0.14, 1, 0.1, 0.07, DARK);
     for (const x of [1.18, 1.8]) m.box(x, 2.3, 0.21, 0.065, 0.69, 0.07, IRON);
     for (const x of [0.84, 2.01]) m.box(x, 2.51, 0.85, 0.16, 0.13, 0.24, 0xffca56);
+  } else if (kind === 'tailor') {
+    masonry(m, 0.34, 0.21, 0.14, 2.32, 1.9, 1.48, 0xffd49d);
+    gable(m, 0.17, 0.08, 2.66, 2.21, 1.59, 0.88, 0x904478, 'x');
+    doors(m, 0.63, 2.12, 0.14, 0.76, 1.18);
+    windowX(m, 2.67, 0.88, 0.68);
+    windowY(m, 1.71, 2.12, 0.64, 0.65, 0.6);
+    // Cloth awning and bolts of fabric outside the tailor's shop.
+    for (let i = 0; i < 8; i++) {
+      const colour = i % 2 ? 0xffefb5 : 0xb84c63;
+      m.box(0.31 + i * 0.3, 2.12, 1.36, 0.3, 0.65, 0.09, colour);
+      m.box(0.31 + i * 0.3, 2.69, 1.21, 0.3, 0.08, 0.19, colour);
+    }
+    for (const x of [0.36, 2.54]) m.box(x, 2.57, 0.14, 0.09, 0.09, 1.2, DARK);
+    m.box(1.46, 2.39, 0.14, 0.95, 0.48, 0.26, WOOD);
+    for (let i = 0; i < 4; i++)
+      m.box(
+        1.48 + i * 0.23,
+        2.44,
+        0.4,
+        0.2,
+        0.25,
+        0.34 + i * 0.09,
+        [0x298f97, 0xe68c47, 0x884275, 0x50afa2][i],
+      );
   } else if (kind === 'armory') {
     masonry(m, 0.22, 0.22, 0.14, 2.56, 2, 1.66, 0x899897);
     m.box(0.18, 0.18, 1.8, 2.64, 2.08, 0.12, IRON);

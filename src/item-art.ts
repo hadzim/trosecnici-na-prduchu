@@ -18,6 +18,10 @@ export const ITEM_KINDS = [
     'bow',
     'crossbow',
     'arrow',
+    'poison',
+    'poisonArrow',
+    'snakeSkin',
+    'quiver',
     'armor',
     'rope',
     ...TOOL_KINDS,
@@ -27,7 +31,31 @@ export const isToolItem = (kind: string) => (TOOL_KINDS as readonly string[]).in
 type G = Phaser.GameObjects.Graphics;
 
 function smallItem(g: G, kind: string) {
-  if (kind === 'steel') {
+  if (kind === 'poison') {
+    poly(g, [13, 15, 23, 1, 36, 13, 31, 34, 18, 37], 0xc156ee);
+    poly(g, [13, 15, 23, 1, 26, 17, 18, 37], 0xf7a4ff);
+    poly(g, [26, 17, 36, 13, 31, 34, 18, 37], 0x773298);
+  } else if (kind === 'snakeSkin') {
+    g.lineStyle(10, 0x809747)
+      .lineBetween(13, 8, 35, 14)
+      .lineBetween(35, 14, 12, 25)
+      .lineBetween(12, 25, 32, 31);
+    for (const [x, y] of [
+      [17, 9],
+      [28, 13],
+      [25, 19],
+      [15, 26],
+      [28, 30],
+    ])
+      g.fillStyle(0xd0d98a).fillCircle(x, y, 3);
+  } else if (kind === 'quiver') {
+    for (const x of [18, 24, 30]) {
+      g.lineStyle(2, 0xecbb78).lineBetween(x, 3, x, 23);
+      g.fillStyle(0xc85954).fillRect(x - 2, 1, 4, 8);
+    }
+    poly(g, [13, 14, 35, 14, 31, 37, 17, 37], 0x935232);
+    g.fillStyle(0xe4b156).fillRect(12, 13, 24, 5).fillRect(16, 32, 16, 5);
+  } else if (kind === 'steel') {
     brick(g, 24, 12, 32, 14, 9, 0xd3dfe0, 0x748e9a, 0x9cb3bd);
   } else if (kind === 'goldBrick') {
     brick(g, 24, 12, 32, 14, 9, 0xffe696, 0xb47c29, 0xe9ae42);
@@ -40,10 +68,10 @@ function smallItem(g: G, kind: string) {
   } else if (kind === 'shield') {
     poly(g, [9, 7, 24, 2, 39, 7, 36, 25, 24, 37, 12, 25], 0xc5d7dc);
     poly(g, [14, 10, 24, 6, 34, 10, 31, 24, 24, 31, 17, 24], 0x5086aa);
-  } else if (kind === 'arrow' || kind === 'crossbow') {
-    g.lineStyle(kind === 'arrow' ? 3 : 6, 0xc1894e).lineBetween(24, 36, 24, 7);
-    poly(g, [18, 12, 24, 0, 30, 12], 0xf1f6fc);
-    if (kind === 'arrow') poly(g, [17, 37, 17, 28, 24, 23, 31, 28, 31, 37, 24, 32], 0xd45030);
+  } else if (kind === 'arrow' || kind === 'poisonArrow' || kind === 'crossbow') {
+    g.lineStyle(kind === 'crossbow' ? 6 : 3, 0xc1894e).lineBetween(24, 36, 24, 7);
+    poly(g, [18, 12, 24, 0, 30, 12], kind === 'poisonArrow' ? 0xcf72ff : 0xf1f6fc);
+    if (kind !== 'crossbow') poly(g, [17, 37, 17, 28, 24, 23, 31, 28, 31, 37, 24, 32], 0xd45030);
     else {
       g.lineStyle(4, 0x684228).lineBetween(6, 21, 24, 13).lineBetween(24, 13, 42, 21);
       g.lineStyle(1, 0xf5dfaa).lineBetween(6, 21, 24, 29).lineBetween(24, 29, 42, 21);

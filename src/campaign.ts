@@ -53,13 +53,19 @@ export class Campaign {
   }
 
   allowsBuilding(kind: BuildingKind) {
-    if (this.mission) return this.mission !== 2 && (kind !== 'harbor' || this.mission === 1);
+    if (this.mission)
+      return (
+        this.mission !== 2 &&
+        (kind !== 'tailor' || this.mission === 6) &&
+        (kind !== 'harbor' || this.mission === 1)
+      );
     if (isMissionBuilding(kind)) return false;
     return this.step >= (buildingUnlocks[kind] ?? FINAL_CAMPAIGN_STEP);
   }
 
   advance(people: Settler[], settlement: Settlement) {
     if (this.mission) {
+      if (this.mission === 7 && !this.complete) this.complete = settlement.iceEnemies.length === 0;
       if (this.mission === 1 && !this.complete)
         this.complete = this.goals(settlement).every((g) => g.built >= g.needed);
       return;

@@ -36,6 +36,7 @@ export function personPieces(person: Settler) {
 }
 function profile(person: Settler) {
   const armor = person.equipment?.some((i) => i.kind === 'armor' && i.quantity > 0) ?? false;
+  const quiver = person.equipment?.some((i) => i.kind === 'quiver' && i.quantity > 0) ?? false;
   const swords =
     person.appearance === 'ninja'
       ? Math.min(
@@ -49,9 +50,10 @@ function profile(person: Settler) {
     hands = held === 2 ? 3 : held === 1 ? 2 : 0;
   return {
     armor,
+    quiver,
     swords,
     hands,
-    key: `person-${person.appearance}-${person.color.toString(16)}-${Number(armor)}-${swords}-${hands}`,
+    key: `person-${person.appearance}-${person.color.toString(16)}-${Number(armor)}-${Number(quiver)}-${swords}-${hands}`,
   };
 }
 export function personTexture(person: Settler) {
@@ -103,7 +105,7 @@ export function personHandOffsets(frame: Phaser.Textures.Frame) {
 
 function model(person: Settler, direction: number, phase: number, moving: boolean) {
   const m = new IsoModel(direction),
-    { armor, swords, hands } = profile(person),
+    { armor, quiver, swords, hands } = profile(person),
     color = person.color;
   const ninja = person.appearance === 'ninja',
     shorts = person.appearance === 'brown-shorts',
@@ -165,6 +167,14 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
   }
   B([0, 0, 46], [20, 28, 28], armor ? 0xaabdc7 : color, 0.55);
   B([0, 0, 33], [21, 29, 5], ninja ? 0x35403e : armor ? color : pants, 0.45);
+  if (quiver) {
+    m.rod([-12, -8, 31], [-12, 14, 62], 14, 15, 0x84472e);
+    m.rod([-12, 12, 59], [-12, 15, 64], 16, 16, 0xe5ac4e);
+    for (const s of [-1, 0, 1]) {
+      m.rod([-12 + 4 * s, 14, 63], [-12 + 6 * s, 24 + s * 2, 76], 2, 2, 0xae7544);
+      B([-12 + 6 * s, 24 + s * 2, 77], [3, 5, 8], 0xd65343);
+    }
+  }
   if (armor) {
     B([10.3, 0, 48], [5, 23, 21], 0xd4dfe0, 0.55);
     B([13, 0, 47], [1.5, 8, 13], color, 0.3);

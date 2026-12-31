@@ -55,6 +55,7 @@ export function isHuntTarget(
   return (
     !!object &&
     object.kind !== 'queen' &&
+    !object.tamedBy &&
     (object.category === 'animals' || object.category === 'predators') &&
     !object.ledBy &&
     (object.health ?? 1) > 0
@@ -87,6 +88,6 @@ export const productionAction = (kind: string): WorkAction | undefined =>
       ? 'stone'
       : kind === 'berries'
         ? 'gather'
-        : ['iron', 'coal', 'gold'].includes(kind)
+        : ['iron', 'coal', 'gold', 'poison'].includes(kind)
           ? 'mine'
           : undefined;

@@ -13,6 +13,7 @@ import { Building, FOOTPRINTS, Storage } from './definitions';
 
 export interface ProductionSystemHost {
   produced?(item: string): void;
+  allowsItem?(item: string): boolean;
   buildings: Building[];
   storages: Storage[];
   demand: Record<string, number>;
@@ -23,7 +24,9 @@ export class ProductionSystem {
   updateProduction(dt: number) {
     for (const building of this.host.buildings)
       if (building.progress >= 1 && isFactory(building.kind)) {
-        const capacity = factoryInputs(building.kind).length * FACTORY_INPUT_CAPACITY;
+        const capacity =
+          factoryInputs(building.kind).filter((item) => this.host.allowsItem?.(item) ?? true)
+            .length * FACTORY_INPUT_CAPACITY;
         let store = this.host.storages.find((s) => s.id === building.id);
         if (!store) {
           store = {

@@ -64,6 +64,7 @@ export function createFactoryPanel(context: {
       `<section id="building-detail" class="factory-detail"><h2 class="building-heading">${buildingIcon(building.kind)}${BUILDING_NAMES[building.kind]}</h2><p class="section-hint">Výrobky čekají na políčku před vchodem.</p><div class="storage-items"><table class="factory-stock"><thead><tr><th scope="col">Surovina</th><th scope="col">Ve výrobně</th><th scope="col">Ve skladech</th></tr></thead><tbody>${factoryInputs(
         building.kind,
       )
+        .filter((kind) => settlement.allowsItem(kind))
         .map(
           (kind) =>
             `<tr><th scope="row"><span class="item-label">${itemIcon(kind)}${ITEMS[kind]}</span></th><td>${store?.items[kind] ?? 0} / 5</td><td data-warehouse-stock="${kind}"></td></tr>`,

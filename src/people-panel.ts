@@ -1,4 +1,4 @@
-import { EQUIPMENT_KINDS } from './equipment';
+import { EQUIPMENT_KINDS, isArrow, quiverSpace } from './equipment';
 import type { IslandScene } from './game';
 import { DAYS_PER_YEAR } from './game-time';
 import { actionIcon, itemIcon } from './icons';
@@ -253,20 +253,20 @@ export function createPeoplePanel(context: {
       if (isCarrier(person))
         gear.innerHTML = `<div class="equipment-controls">${person.inventory.map((item) => `<button data-drop-held="${item.kind}">${itemIcon(item.kind)}Položit</button>`).join('')}</div>`;
       else
-        gear.innerHTML = `<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment ?? []).map((i) => ITEMS[i.kind]).join(', ') || 'volné'}</p><div class="equipment-controls">${(
+        gear.innerHTML = `<p class="section-hint">Ruce ${inventoryCount(person)}/2 · Tělo ${(person.equipment ?? []).map((i) => (isArrow(i.kind) ? i.quantity + '× ' + ITEMS[i.kind] : ITEMS[i.kind])).join(', ') || 'volné'}</p><div class="equipment-controls">${(
           person.equipment ?? []
         )
-          .filter((i) => i.kind !== 'armor')
+          .filter((i) => i.kind !== 'armor' && !isArrow(i.kind))
           .map(
             (i) =>
               `<button data-unequip="${i.kind}">${itemIcon(i.kind)}Sundat ${ITEMS[i.kind]}</button>`,
           )
           .join(
             '',
-          )}${person.inventory.map((i) => `<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${availableGear
+          )}${!person.equipment?.length && person.inventory.some((i) => i.kind === 'quiver') ? '<button data-equip="quiver">' + itemIcon('quiver') + 'Nasadit toulec</button>' : ''}${person.inventory.map((i) => `<button data-drop-held="${i.kind}">${itemIcon(i.kind)}Položit</button>`).join('')}${availableGear
           .map(
             (k) =>
-              `<button data-take-gear="${k}" ${inventoryCount(person) >= CARRY_CAPACITY || person.health <= 0 ? 'disabled' : ''} title="Vyzvednout ze země nebo ze skladu">${itemIcon(k)}Vyzvednout ${toolName(k)}</button>`,
+              `<button data-take-gear="${k}" ${(inventoryCount(person) >= CARRY_CAPACITY && !quiverSpace(person, k)) || person.health <= 0 ? 'disabled' : ''} title="Vyzvednout ze země nebo ze skladu">${itemIcon(k)}Vyzvednout ${toolName(k)}</button>`,
           )
           .join('')}</div>`;
     }

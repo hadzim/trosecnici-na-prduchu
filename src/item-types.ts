@@ -17,6 +17,10 @@ export const ITEM_IDS = [
   'shield',
   'bow',
   'arrow',
+  'poison',
+  'poisonArrow',
+  'snakeSkin',
+  'quiver',
   'crossbow',
   'armor',
 ] as const;

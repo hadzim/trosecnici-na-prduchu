@@ -1,4 +1,5 @@
-import { animalTraits } from './animal-rules';
+import { ammunition, quiverSpace, stowArrows } from './equipment';
+import { animalTraits, enchanted, iceGuard } from './animal-rules';
 import { createArrival } from './arrivals';
 import { CorralSimulation } from './corral-simulation';
 import type { Campaign } from './campaign';
@@ -95,7 +96,7 @@ import {
 const BOW_RANGE = 5;
 const BOW_DAMAGE = 30;
 const BOW_SHOT_SECONDS = 1;
-export type BowShot = (person: Settler, animal: WorldObject) => void;
+export type BowShot = (person: Settler, animal: WorldObject, poisoned: boolean) => void;
 export interface TerrainChange extends Cell {
   terrain: 'grass' | 'shallows';
 }
@@ -114,8 +115,16 @@ export class Settlement {
       get demand() {
         return owner.demand;
       },
+      allowsItem: (item: string) => owner.allowsItem(item),
       produced: (item: string) => {
-        if (owner.campaign?.mission === 3 && item === 'crossbow') owner.campaign.complete = true;
+        const campaign = owner.campaign;
+        if (
+          campaign &&
+          ((campaign.mission === 3 && item === 'crossbow') ||
+            (campaign.mission === 5 && item === 'poisonArrow') ||
+            (campaign.mission === 6 && item === 'quiver'))
+        )
+          campaign.complete = true;
       },
       dropItems: (...args: Parameters<StableSystemHost['dropItems']>) => owner.dropItems(...args),
       clean: (...args: Parameters<EquipmentSystemHost['clean']>) => owner.clean(...args),
@@ -337,6 +346,9 @@ export class Settlement {
       if (campaign.mission === 4) {
         wreckStore.items.crossbow = 3;
         wreckStore.items.arrow = 10;
+      } else if (campaign.mission === 6) wreckStore.items.crossbow = 2;
+      else if (campaign.mission === 7) {
+        Object.assign(wreckStore.items, { crossbow: 5, quiver: 5, poisonArrow: 25, arrow: 2 });
       }
     }
   }
@@ -411,7 +423,11 @@ export class Settlement {
     );
   }
   allowsItem(item: string): boolean {
-    return !!this.campaign?.mission || (item !== 'arrow' && item !== 'crossbow');
+    const id = this.campaign?.mission;
+    if (item === 'poison' || item === 'poisonArrow') return id === 5 || id === 7;
+    if (item === 'snakeSkin') return id === 6;
+    if (item === 'quiver') return id === 6 || id === 7;
+    return !!id || (item !== 'arrow' && item !== 'crossbow');
   }
   canQueueProduction(id: string, item: string): boolean {
     return this.allowsItem(item) && this.productionSystem.canQueueProduction(id, item);
@@ -956,6 +972,9 @@ export class Settlement {
           : 'Bylinkářství je plné.';
     return null;
   }
+  get iceEnemies() {
+    return this.world.objects.filter((o) => iceGuard(o.kind) && !o.tamedBy);
+  }
   get cobraCount() {
     return this.world.objects.filter((o) => o.kind === 'cobra' && (o.health ?? 1) > 0).length;
   }
@@ -975,7 +994,7 @@ export class Settlement {
       isCarrier(person) ||
       person.health <= 0 ||
       !hasBow(person) ||
-      (this.campaign?.mission && !this.has(person, 'arrow')) ||
+      (this.campaign?.mission && !ammunition(person, enchanted(animal.kind))) ||
       !this.allowsAction('hunt') ||
       !isHuntTarget(animal) ||
       !this.world.objects.includes(animal)
@@ -1027,6 +1046,7 @@ export class Settlement {
         Number(claimed.has(a.id)) - Number(claimed.has(b.id)) || dist(person, a) - dist(person, b),
     );
     for (const target of targets) {
+      if (enchanted(target.kind) && !ammunition(person, true)) continue;
       if (dist(person, target) > BOW_RANGE) {
         const path = this.huntPath(person, target);
         if (!path) continue;
@@ -1061,8 +1081,10 @@ export class Settlement {
   ) {
     if (
       !isHuntTarget(animal) ||
-      (!this.autoHunt &&
-        (!hasBow(person) || (this.campaign?.mission && !this.has(person, 'arrow'))))
+      (!this.autoHunt && !hasBow(person)) ||
+      (this.campaign?.mission &&
+        (!this.autoHunt || enchanted(animal.kind)) &&
+        !ammunition(person, enchanted(animal.kind)))
     ) {
       this.cancelJob(person);
       person.workStatus = undefined;
@@ -1093,15 +1115,32 @@ export class Settlement {
     if (job.progress > 0) return;
 
     job.progress = BOW_SHOT_SECONDS;
-    if (this.campaign?.mission && !this.autoHunt) {
-      person.inventory.find((i) => i.kind === 'arrow' && i.quantity > 0)!.quantity--;
+    const shot =
+      this.campaign?.mission && (!this.autoHunt || enchanted(animal.kind))
+        ? ammunition(person, enchanted(animal.kind))
+        : undefined;
+    if (shot) {
+      shot.quantity--;
       this.clean(person);
-      this.cancelJob(person);
-      person.workStatus = 'Vystřelil poslední šíp';
+      person.equipment = person.equipment?.filter((i) => i.quantity > 0);
+      if (!ammunition(person, enchanted(animal.kind))) {
+        this.cancelJob(person);
+        person.workStatus = 'Vystřelil poslední šíp';
+      }
     }
     const damage = (this.has(person, 'crossbow') ? 90 : BOW_DAMAGE) * (person.warrior ? 2 : 1);
     animal.health = Math.max(0, (animal.health ?? animalTraits(animal.kind).maxHealth) - damage);
     if (animal.health === 0) {
+      if (iceGuard(animal.kind)) {
+        if (animal.kind === 'polarBear') {
+          animal.tamedBy = person.id;
+          animal.health = animalTraits(animal.kind).maxHealth;
+        } else this.world.objects = this.world.objects.filter((o) => o !== animal);
+        this.cancelJob(person);
+        person.workStatus = animal.tamedBy ? 'Zlomil kouzlo' : 'Porazil protivníka';
+        onShot?.(person, animal, shot?.kind === 'poisonArrow');
+        return;
+      }
       this.world.objects = this.world.objects.filter((object) => object !== animal);
       if (this.autoHunt)
         for (const entry of this.livestockTargets()) {
@@ -1113,13 +1152,15 @@ export class Settlement {
         }
       this.dropItems(
         { x: Math.round(animal.x), y: Math.round(animal.y) },
-        [{ kind: 'meat', quantity: 3 }],
+        animal.kind === 'snake' && this.campaign?.mission === 6
+          ? [{ kind: 'snakeSkin', quantity: 1 }]
+          : [{ kind: 'meat', quantity: 3 }],
         animal.id,
       );
       this.cancelJob(person);
       person.workStatus = `Úlovek · ${objectName(animal)}`;
     }
-    onShot?.(person, animal);
+    onShot?.(person, animal, shot?.kind === 'poisonArrow');
   }
   targetBuilding(person: Settler, building: Building) {
     if (!this.allowsAction('build')) return;
@@ -1538,13 +1579,19 @@ export class Settlement {
         const kind = job.kind === 'tool' ? job.tool! : job.item!;
         if (job.kind === 'tool' && job.source === 'ground') {
           const item = drop!.items.find((item) => item.kind === kind && item.quantity > 0)!;
-          item.quantity -= this.add(person, kind, 1);
+          item.quantity -= stowArrows(person, kind, item.quantity) || this.add(person, kind, 1);
           drop!.items = drop!.items.filter((item) => item.quantity > 0);
         } else {
           const limit =
-            job.kind === 'tool' ? 1 : goal ? this.missing(goal, kind) : this.free(person);
+            job.kind === 'tool'
+              ? quiverSpace(person, kind) || 1
+              : goal
+                ? this.missing(goal, kind)
+                : this.free(person);
           const available = this.logisticsSystem.withdrawableStock(storage!, kind, goal);
-          const amount = this.add(person, kind, Math.min(available, limit));
+          const amount =
+            (job.kind === 'tool' && stowArrows(person, kind, Math.min(available, limit))) ||
+            this.add(person, kind, Math.min(available, limit));
           storage!.items[kind] = (storage!.items[kind] ?? 0) - amount;
         }
         this.jobs.delete(person.id);

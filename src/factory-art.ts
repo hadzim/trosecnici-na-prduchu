@@ -6,7 +6,8 @@ import {
   schoolMesh,
   type DesignKind,
 } from './factory-designs';
-type WorkshopArt = 'herbalist' | 'mine' | 'armory' | DesignKind | 'charcoal' | 'school' | 'academy';
+type WorkshopArt =
+  'tailor' | 'herbalist' | 'mine' | 'armory' | DesignKind | 'charcoal' | 'school' | 'academy';
 const WIDTH = 320,
   HEIGHT = 320,
   RESOLUTION = 2,
@@ -32,7 +33,7 @@ export function factoryArtHeight(kind: WorkshopArt, progress: number) {
 /** The selected models rise progressively from their foundations. */
 export function factoryConstructionMesh(kind: WorkshopArt, progress: number) {
   const full =
-    kind === 'armory' || kind === 'herbalist' || kind === 'mine'
+    kind === 'tailor' || kind === 'armory' || kind === 'herbalist' || kind === 'mine'
       ? expeditionMesh(kind)
       : kind === 'charcoal'
         ? charcoalKilnMesh()

@@ -104,7 +104,7 @@ export function createBuildingPanel(context: {
       )}</div>${work ? '<p class="section-hint">Suroviny musí donést postavy. Vylepšení dokončí trosečník s akcí Stavět.</p>' : ''}</div>`;
   }
   function renderBuilding(building: Building) {
-    if (isMissionBuilding(building.kind) && building.progress >= 1) {
+    if (isMissionBuilding(building.kind) && building.kind !== 'tailor' && building.progress >= 1) {
       context.view = { kind: 'building', id: building.id };
       missionPanel(context.scene, building);
       return;
