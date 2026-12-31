@@ -567,11 +567,75 @@ V přehledu mapy lze ručně uložit aktuální hru do prohlížeče nebo
 ji stáhnout do souboru. Volba Pokračovat otevře poslední hru ručně
 uloženou v tomto prohlížeči. Načtení souboru spustí stav ze souboru.
 
-První kampaň První noc na Prduchu začíná bez šelem. Po prvním přesunu
+Návod První noc na Prduchu začíná bez šelem. Po prvním přesunu
 odemkne kácení a nošení. Po uložení dvou dřev ve vraku se odemkne
 těžba kamene. Jeden kámen ve vraku odemkne stavění a dům. Po schování
 dvou panáčků do stejného domu se odemkne skladiště. Dokončení skladiště
-zpřístupní ostatní akce a budovy. Uložená hra si pamatuje etapu kampaně.
+zpřístupní ostatní akce a budovy volné hry. Uložená hra si pamatuje etapu návodu.
+
+KAMPAŇ – PLAVBA MEZI OSTROVY
+------------------------------
+
+Na mapě najdeš pět ostrovů. Druhá mise se hraje na moři mezi ostrovy.
+První čtyři mise můžeš zkoušet v libovolném pořadí. Kamenný ostrov
+a Bažina zatím ukazují, kudy by mohla výprava pokračovat.
+Před každou misí vyber čtyři postavy a stiskni Vyplout. Když se
+rozmyslíš, znovu klikni na vybranou postavu a uvolníš její místo.
+
+Každá mise má vlastní zásoby a začíná s novou posádkou. Během roku
+nepřibývají další lidé. Na ostrovech mají trosečníci neomezené životy,
+vrak pojme 30 věcí a v nabídce staveb najdeš i tři nové budovy.
+Přehled úkolu nad mapou můžeš kliknutím sbalit. Přes informace o mapě
+uložíš rozehranou ostrovní misi. Krátký souboj na lodi můžeš pozastavit
+a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
+
+1. Ostrov Prduch
+   Postav dva domy, bylinkářství, školu, přístaviště, důl a zbrojírnu.
+   Započítají se až hotové budovy. Přístaviště patří na vodu vedle
+   mořského břehu. Po dokončení všech sedmi budov můžeš rovnou vyplout.
+   V lese potkáš ze šelem jen vlky a medvědy.
+
+   Bylinkářství stojí 2 dřeva a 1 kámen. Léčí dvě postavy najednou.
+   Během dne obnoví celé zdraví. Uzdravená postava vyjde ven sama.
+
+   Důl stojí 3 dřeva a 2 kameny. Podle polohy nabízí vedle kamene
+   zlato, uhlí nebo železo. U jména horníka klikni na surovinu.
+   Každý den vytěží jeden kus před vchod. Těžbu ukončíš tlačítkem
+   Zastavit nebo novým pokynem.
+
+   Zbrojírna stojí 3 dřeva a 3 kameny. Nosiči tam dopraví až 5 mečů.
+   Jeden meč najdeš i ve vraku. V nabídce budovy vyber, kdo bude cvičit.
+   Výcvik trvá den a spotřebuje meč. Bojovník dál umí pracovat, při
+   střelbě způsobí dvojnásobné zranění a sám při útoku utrpí polovinu.
+
+2. Na lodi
+   Klikni na postavu a pak na prkno, které má hlídat. Každé ze tří
+   prken potřebuje na začátku obránce. Tlačítkem Do boje! spustíš útok.
+   Obránci používají meče sami. Posily můžeš poslat i během pauzy.
+   Odraz devět pirátů včetně kapitána. Jakmile se pirát dostane
+   k truhle s mapou nebo padnou všichni obránci, zkus souboj znovu.
+
+3. Pouštní ostrov
+   Kolem palem a kaktusů pobíhají velbloudi, fenci, supi a hadi.
+   Najdi zelenou oázu. Na trávě postav slévárnu a kovárnu.
+   Objednej ocel z jednoho železa a jednoho uhlí. V kovárně tlačítkem +
+   objednej kuš za 2 dřeva, 1 lano a 1 ocel. Mise končí, až bude
+   kuš po dvou dnech hotová.
+
+   V ostrovních misích drží střelec v jedné ruce luk nebo kuš
+   a ve druhé jeden šíp. Výstřel šíp spotřebuje. Luk způsobí zranění
+   za 30 bodů, kuš za 90. Šípy vyzvedneš jako ostatní výzbroj.
+   Další šíp vyrobíš v kovárně za 1 dřevo.
+
+4. Džungle
+   Mezi vysokými stromy žijí hadi, tygři a jaguáři. Hledej mýtinu
+   s královskou kobrou. Poznáš ji podle zlaté korunky. Tři červené
+   kobry ji brání i proti skupině. První tři vybrané postavy začínají
+   s kuší a šípem. Původní výzbroj z rukou zůstane ve vraku.
+   Klikni na strážkyni a vyber střelce nebo vyber střelce a klikni
+   pravým na strážkyni. Po poražení všech tří pošli trosečníka
+   ochočit královnu. Dojde si pro lano a královna ho pak následuje.
+   Stáj na to nepotřebuješ.
 
 TAJNÉ REŽIMY
 ------------
