@@ -30,7 +30,10 @@ test('steer the chosen crew by touch and keyboard, pause and reach the desert', 
   await deck.click({ position: { x: (await deck.boundingBox())!.width - 25, y: 140 } });
   await expect(page.locator('[data-lane="1"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#battle-toggle').click();
+  await page.clock.runFor(250);
   await page.locator('#battle-toggle').click();
+  await expect(page.locator('[data-lane="1"]')).toHaveText('4 ×2 → 8');
+  await expect(page.locator('[data-lane="0"]')).toHaveText('4 +2 → 6');
   await page.clock.fastForward(30000);
   await expect(page.locator('#score')).toHaveText('Posádka 4');
   await page.locator('#battle-toggle').click();

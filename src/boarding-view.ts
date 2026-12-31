@@ -1,5 +1,5 @@
 import './boarding.css';
-import { Boarding, RAID, pirateGate, type Side } from './boarding';
+import { Boarding, RAID, pirateGate, throughGate, type Side } from './boarding';
 import { boardingArt } from './boarding-art';
 import { markComplete } from './mission-menu';
 import { createSettler } from './settlers';
@@ -52,11 +52,11 @@ export function playBoarding(crew: number[]) {
             ? people.map((p) => p.name).join(', ') +
               ' · Řiď šipkami nebo dotykem. V cíli musí někdo zbýt!'
             : !running
-              ? 'Pauza · Vyber cestu a pokračuj.'
+              ? 'Pauza · Tlačítka ukazují, kolik kamarádů ti na každé cestě zbude.'
               : game.wave === RAID.length - 1
                 ? 'Kapitán! Vydrží tvá posádka poslední útok?'
                 : pair.includes('÷2')
-                  ? 'Piráti při dělení vezmou větší polovinu.'
+                  ? 'Při dělení dvěma zůstane ze sedmi trojice, z osmi čtveřice.'
                   : pirateGate(pair[0])
                     ? 'Piráti! Kde ti zůstane víc kamarádů?'
                     : 'Posily! Která brána ti přidá víc kamarádů?';
@@ -64,7 +64,10 @@ export function playBoarding(crew: number[]) {
       b.disabled = !!game.outcome;
       b.setAttribute('aria-pressed', String(game.lane === i));
       b.classList.toggle('danger', !!pair && pirateGate(pair[i]));
-      b.textContent = (i ? 'Vpravo →' : '← Vlevo') + (pair ? '   ' + pair[i] : '');
+      const paused = !running && game.elapsed > 0 && !game.outcome;
+      b.textContent = paused
+        ? game.size + ' ' + pair[i] + ' → ' + throughGate(game.size, pair[i])
+        : (i ? 'Vpravo →' : '← Vlevo') + (pair ? '   ' + pair[i] : '');
     });
     progress.value = game.wave + game.progress;
     draw(game, running);

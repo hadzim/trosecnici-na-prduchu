@@ -186,16 +186,16 @@ function planks(c: Canvas, travel: number, lane: number) {
   shape(c, '#ffe98346', 480, 133, 480 + dir * edge(133), 133, 480 + dir * edge(680), 680, 480, 680);
   for (const d of [-1, 1]) {
     const rail = (y: number) => cx + d * edge(y);
-    for (const [offset, w, color] of [
-      [0, 33, '#472d25'],
-      [0, 23, '#a35f35'],
-      [0, 8, '#f9c977'],
+    for (const [w, color] of [
+      [33, '#472d25'],
+      [23, '#a35f35'],
+      [8, '#f9c977'],
     ] as const) {
       c.strokeStyle = color;
       c.lineWidth = w;
       c.beginPath();
-      c.moveTo(rail(107) + offset, 107);
-      c.lineTo(rail(680) + offset, 680);
+      c.moveTo(rail(107), 107);
+      c.lineTo(rail(680), 680);
       c.stroke();
     }
     for (let i = 0; i < 5; i++) {
@@ -303,7 +303,11 @@ export function boardingArt(c: Canvas, people: Settler[]) {
         c,
         x,
         424 - 64 * age,
-        effect.before + ' ' + effect.gate + ' = ' + game.size,
+        effect.before +
+          ' ' +
+          effect.gate +
+          (effect.gate === '÷2' && effect.before % 2 ? ' → ' : ' = ') +
+          game.size,
         33,
         pirateGate(effect.gate) ? '#942727' : '#187155',
         272,
