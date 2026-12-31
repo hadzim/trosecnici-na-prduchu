@@ -1,7 +1,7 @@
-import { canTame } from './animal-rules';
+import { canTame, enchanted, iceGuard } from './animal-rules';
 import { bodySize } from './body-size';
 import { constructionWork } from './definitions';
-import { isEquipment } from './equipment';
+import { isEquipment, ammunition, quiverSpace } from './equipment';
 import { BUILDING_NAMES, Settlement, type Building } from './settlement';
 import { isHuntTarget, toolName } from './settlement-helpers';
 import type { WorkAction } from './settlers';
@@ -120,7 +120,7 @@ export class ContextCommands {
     if (loose) {
       if (!isCarrier(person) && loose.item !== 'armor' && isEquipment(loose.item)) {
         const label = `Vyzvednout ${toolName(loose.item)}`;
-        return inventoryCount(person) >= CARRY_CAPACITY
+        return inventoryCount(person) >= CARRY_CAPACITY && !quiverSpace(person, loose.item)
           ? blocked(label, 'Postava má plné ruce.', 'carry')
           : { kind: 'takeEquipment', ...loose, hint: { label, icon: 'carry', available: true } };
       }
@@ -158,6 +158,8 @@ export class ContextCommands {
       if (object || building)
         return blocked('Tuto akci oslík neumí', 'Oslík nosič umí pouze nosit předměty.', 'carry');
     } else {
+      if (object?.kind === 'polarBear' && object.tamedBy)
+        return blocked('Vysvobozený medvěd', 'Už je tvůj kamarád.', 'hunt');
       if (object?.kind === 'queen') {
         if (object.tamedBy) return blocked('Královská kobra', 'Už je tvoje kamarádka.', 'catch');
         if (this.host.settlement.cobraCount)
@@ -215,13 +217,23 @@ export class ContextCommands {
             }
           : blocked('Sbírat bobule', 'Na keři právě nejsou zralé bobule.', 'gather');
       if (isHuntTarget(object)) {
-        const label = object.category === 'predators' ? 'Ulovit šelmu' : 'Ulovit zvíře';
+        const label = iceGuard(object.kind)
+          ? object.kind === 'polarBear'
+            ? 'Zlomit kouzlo'
+            : 'Vystřelit'
+          : object.category === 'predators'
+            ? 'Ulovit šelmu'
+            : 'Ulovit zvíře';
         if (
           hasBow(person) &&
           this.host.settlement.campaign?.mission &&
-          !person.inventory.some((i) => i.kind === 'arrow' && i.quantity > 0)
+          !ammunition(person, enchanted(object.kind))
         )
-          return blocked(label, 'Vezmi do druhé ruky šíp.', 'hunt');
+          return blocked(
+            label,
+            enchanted(object.kind) ? 'Potřebuješ otrávený šíp.' : 'Vezmi si šíp.',
+            'hunt',
+          );
         return hasBow(person)
           ? {
               kind: 'hunt',

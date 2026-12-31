@@ -7,7 +7,7 @@ import {
   carrierTexture,
   type AnimalVisual,
 } from './animal-art';
-import { animalTraits as rawAnimalTraits } from './animal-rules';
+import { animalTraits as rawAnimalTraits, iceGuard } from './animal-rules';
 import { createArt, createPersonTextures, drawFoundation, drawTower, poly } from './art';
 import { bodySize } from './body-size';
 import { BuildingLabel } from './building-label';
@@ -424,8 +424,8 @@ export class IslandScene extends Phaser.Scene {
         : undefined,
     );
     if (saved) this.settlement.restore(saved.settlement);
-    else if (this.options.mission === 4)
-      equipArchers(this.people, this.settlement.storages[0].items);
+    else if (this.options.mission)
+      equipArchers(this.people, this.settlement.storages[0].items, this.options.mission);
     this.settlement.autoHunt = modes?.autoHunt ?? false;
     if (landing) {
       const store = this.settlement.storages[0];
@@ -506,11 +506,21 @@ export class IslandScene extends Phaser.Scene {
       minY: Math.min(...positions.map((p) => p.y)) - 85,
       maxY: Math.max(...positions.map((p) => p.y)) + 50,
     };
-    const sandColors = [0xe3cd8c, 0xdec887, 0xe7d294, 0xe0ca8c];
+    const biome = this.options.mission;
+    const sandColors =
+      biome === 7
+        ? [0xb3d4de, 0x9acae6, 0xa6c8dd, 0xbedde7]
+        : [0xe3cd8c, 0xdec887, 0xe7d294, 0xe0ca8c];
     const grassColors =
-      this.options.mission === 4
-        ? [0x589747, 0x68a74d, 0x5da14a, 0x539540]
-        : [0x89b857, 0x8dbb5b, 0x93bf61, 0x84b252];
+      biome === 7
+        ? [0xeef9ff, 0xf7fbff, 0xd7e9f4, 0xe3f0fa]
+        : biome === 6
+          ? [0x809844, 0x749044, 0x709445, 0x879a50]
+          : biome === 5
+            ? [0x989d85, 0xb4ac95, 0xb4b399, 0x9d9f8b]
+            : biome === 4
+              ? [0x589747, 0x68a74d, 0x5da14a, 0x539540]
+              : [0x89b857, 0x8dbb5b, 0x93bf61, 0x84b252];
     const random = randomFrom(this.world.seed ^ 0x11223);
     for (const tile of [...this.world.tiles].sort((a, b) => a.x + a.y - b.x - b.y)) {
       const { x, y } = toWorld(tile.x, tile.y);
@@ -520,9 +530,13 @@ export class IslandScene extends Phaser.Scene {
         poly(
           this.terrain,
           points,
-          tile.terrain === 'pond'
-            ? 0x64aaa0
-            : [0x55a7a5, 0x59aba7, 0x5caeaa, 0x57a9a7][tile.variant],
+          biome === 6
+            ? [0x457679, 0x468274, 0x54897a, 0x447b71][tile.variant]
+            : biome === 7
+              ? 0x76bdce
+              : tile.terrain === 'pond'
+                ? 0x64aaa0
+                : [0x55a7a5, 0x59aba7, 0x5caeaa, 0x57a9a7][tile.variant],
         );
         this.terrain.lineStyle(1, 0x8bc3b2, 0.15);
         this.terrain.strokePoints(
@@ -541,12 +555,12 @@ export class IslandScene extends Phaser.Scene {
       poly(
         this.terrain,
         [x - 40, y, x, y + 20, x, y + 28, x - 40, y + 8],
-        sand ? 0xc3ac73 : 0x789354,
+        biome === 7 ? 0x86b9d1 : sand ? 0xc3ac73 : 0x789354,
       );
       poly(
         this.terrain,
         [x, y + 20, x + 40, y, x + 40, y + 8, x, y + 28],
-        sand ? 0xb49f6b : 0x6d894f,
+        biome === 7 ? 0x709aad : sand ? 0xb49f6b : 0x6d894f,
       );
       poly(this.terrain, points, (sand ? sandColors : grassColors)[tile.variant]);
       if (tile.elevation) {
@@ -572,7 +586,7 @@ export class IslandScene extends Phaser.Scene {
         ],
         true,
       );
-      if (!sand && random() < 0.12) {
+      if (!sand && biome !== 7 && random() < 0.12) {
         const px = x + (random() - 0.5) * 34,
           py = y + (random() - 0.5) * 10;
         this.terrain.lineStyle(1.3, 0x5b8b4c, 0.6);
@@ -951,13 +965,19 @@ export class IslandScene extends Phaser.Scene {
     this.notifyPeople();
     this.refreshCursorHint();
   }
-  private showBowShot(person: Settler, animal: WorldObject) {
+  private showBowShot(person: Settler, animal: WorldObject, poisoned: boolean) {
     const from = toWorld(person.x, person.y),
       to = toWorld(animal.x, animal.y),
       startY = from.y - 42,
       endY = to.y - 32;
     const arrow = this.add
-      .rectangle(from.x, startY, 15, 2, 0xf3db9b)
+      .rectangle(
+        from.x,
+        startY,
+        poisoned ? 23 : 15,
+        poisoned ? 4 : 2,
+        poisoned ? 0xbd48e6 : 0xf3db9b,
+      )
       .setRotation(Math.atan2(endY - startY, to.x - from.x))
       .setDepth(Math.max(from.y, to.y) + 1);
     this.tweens.add({
@@ -967,7 +987,12 @@ export class IslandScene extends Phaser.Scene {
       duration: 100 + Math.hypot(person.x - animal.x, person.y - animal.y) * 35,
       onComplete: () => arrow.destroy(),
     });
-    if (animal.health === 0)
+    if (iceGuard(animal.kind)) {
+      if (animal.tamedBy) this.hooks.message('Kouzlo je zlomené! Medvěd vás následuje.');
+      else if (animal.health === 0) this.hooks.message(objectName(animal) + ' je poražen!');
+    } else if (animal.kind === 'snake' && this.options.mission === 6 && animal.health === 0)
+      this.hooks.message('Hadí kůže zůstala na zemi. Nosič ji odnese ke krejčímu.');
+    else if (animal.health === 0)
       this.hooks.message(`${person.name} dokončil lov. Maso zůstalo na zemi.`);
   }
   private pointerDistance() {
@@ -1104,6 +1129,15 @@ export class IslandScene extends Phaser.Scene {
     }
   }
 
+  focusObject(object: WorldObject) {
+    this.startPlacement(null);
+    const camera = this.cameras.main;
+    if (camera.zoom < 0.95) this.zoomBy(0.95 / camera.zoom);
+    const p = toWorld(object.x, object.y);
+    camera.centerOn(p.x, p.y);
+    this.clampCamera();
+    this.selectObject(object);
+  }
   selectObject(object: WorldObject | null) {
     if (object) this.selectPerson(null);
     this.inspectedTower = null;
@@ -1607,9 +1641,19 @@ export class IslandScene extends Phaser.Scene {
       ctx.fillStyle =
         tile.elevation === 3
           ? '#969e93'
-          : { grass: '#a3bf76', sand: '#dfcf94', shallows: '#57a49e', pond: '#579b90' }[
-              tile.terrain
-            ];
+          : {
+              grass:
+                this.options.mission === 7
+                  ? '#e7f6ff'
+                  : this.options.mission === 5
+                    ? '#b4ac95'
+                    : this.options.mission === 6
+                      ? '#769343'
+                      : '#a3bf76',
+              sand: '#dfcf94',
+              shallows: '#57a49e',
+              pond: '#579b90',
+            }[tile.terrain];
       ctx.beginPath();
       ctx.moveTo(x, y - (TILE_H / 2) * scale);
       ctx.lineTo(x + (TILE_W / 2) * scale, y);
@@ -1627,13 +1671,15 @@ export class IslandScene extends Phaser.Scene {
         continue;
       const p = toWorld(object.x, object.y);
       ctx.fillStyle =
-        object.category === 'trees'
-          ? '#3d7750'
-          : object.category === 'minerals'
-            ? '#ece3a0'
-            : object.kind === 'wreck'
-              ? '#f1e4bb'
-              : '#7b8a64';
+        object.kind === 'poison'
+          ? '#9422c9'
+          : object.category === 'trees'
+            ? '#3d7750'
+            : object.category === 'minerals'
+              ? '#ece3a0'
+              : object.kind === 'wreck'
+                ? '#f1e4bb'
+                : '#7b8a64';
       ctx.fillRect((p.x - cx) * scale + width / 2 - 1, (p.y - cy) * scale + height / 2 - 1, 2, 2);
     }
   }
@@ -1737,7 +1783,7 @@ export class IslandScene extends Phaser.Scene {
       const date = this.simulation.advanceSettlement(
           dt,
           this.motionPaused,
-          (person, animal) => this.showBowShot(person, animal),
+          (person, animal, poisoned) => this.showBowShot(person, animal, poisoned),
           (person) => {
             this.hooks.message(`Na ostrov dorazila nová posila · ${person.name}.`);
             this.hooks.population();
@@ -1949,7 +1995,9 @@ export class IslandScene extends Phaser.Scene {
                 ? victim.lives === 1
                   ? `${victim.name} ztratil poslední život.`
                   : `${victim.name} se po smrti vrací k lodi.`
-                : this.wildlife.hostileAnimals
+                : this.wildlife.hostileAnimals ||
+                    iceGuard(event.hunter.kind) ||
+                    event.hunter.kind === 'cobra'
                   ? `${objectName(event.hunter)} útočí na postavu ${victim.name}!`
                   : `${objectName(event.hunter)} útočí! ${victim.name} potřebuje poblíž dalšího trosečníka.`,
           );

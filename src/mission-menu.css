@@ -3,6 +3,22 @@
   max-height: 60%;
   overflow: auto;
 }
+#map-area:has(#campaign-objective[data-mission]) .map-caption {
+  display: none;
+}
+#campaign-objective [data-find-kind] {
+  margin: 6px 3px 0 0;
+  background: #fce0a4;
+  color: #163f38;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 9px;
+  display: inline-block;
+}
+#campaign-objective [data-find-kind]:hover {
+  background: var(--lime);
+}
 #campaign-objective summary {
   cursor: pointer;
   color: var(--lime);

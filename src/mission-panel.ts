@@ -1,3 +1,5 @@
+import { ammunition } from './equipment';
+import { enchanted, iceGuard } from './animal-rules';
 import { BUILDING_NAMES, ITEMS, type Building } from './definitions';
 import { demolitionControls } from './demolition-controls';
 import type { IslandScene } from './game';
@@ -7,23 +9,33 @@ import { hasBow } from './tower-defense';
 import type { WorldObject } from './world';
 import { actorMaxHealth, isCarrier } from './settlers';
 
+export function hasMissionAction(object: WorldObject, mission?: number) {
+  return (
+    (mission === 4 && (object.kind === 'cobra' || object.kind === 'queen')) ||
+    (mission === 5 && object.kind === 'poison') ||
+    (mission === 6 && object.kind === 'snake') ||
+    (mission === 7 && iceGuard(object.kind))
+  );
+}
 export function missionAnimalActions(scene: IslandScene, object: WorldObject) {
   const panel = document.querySelector<HTMLElement>('#mission-animal-actions');
   if (!panel) return;
-  const queen = object.kind === 'queen';
+  const queen = object.kind === 'queen',
+    crystal = object.kind === 'poison';
   const actions = scene.people
     .filter((p) => !isCarrier(p) && p.health > 0)
     .map((person) => {
       const ready =
-        queen ||
-        (hasBow(person) && person.inventory.some((i) => i.kind === 'arrow' && i.quantity > 0));
+        crystal || queen || (hasBow(person) && ammunition(person, enchanted(object.kind)));
       const job = scene.settlement.jobs.get(person.id);
-      const aiming = job?.kind === 'hunt';
-      return `<button class="person-stop" data-guardian="${object.id}" data-hero="${person.id}" ${!ready || aiming ? 'disabled' : ''}>${person.name} · ${queen ? 'Ochočit lanem' : aiming ? 'Míří' : ready ? 'Vystřelit' : 'Chybí výzbroj'}</button>`;
+      const aiming = job?.kind === 'hunt' || (crystal && job?.target === object.id);
+      return `<button class="person-stop" data-guardian="${object.id}" data-hero="${person.id}" ${!ready || aiming ? 'disabled' : ''}>${person.name} · ${crystal ? (aiming ? 'Těží' : 'Vytěžit jed') : queen ? 'Ochočit lanem' : aiming ? 'Míří' : ready ? 'Vystřelit' : enchanted(object.kind) ? 'Potřebuje otrávený šíp' : 'Chybí výzbroj'}</button>`;
     })
     .join('');
   const html = object.tamedBy
-    ? '<p>Královna je tvoje kamarádka!</p>'
+    ? queen
+      ? '<p>Královna je tvoje kamarádka!</p>'
+      : '<p>Kouzlo je zlomené. Medvěd jde s tebou!</p>'
     : queen && scene.settlement.cobraCount
       ? '<p>Nejdřív přemoz strážkyně. Klikni na některou z červených kober.</p>'
       : actions;
@@ -33,6 +45,7 @@ export function missionAnimalActions(scene: IslandScene, object: WorldObject) {
   }
 }
 export const missionBlurb: Record<string, string> = {
+  tailor: 'Z hadí kůže ušije toulec na pět šípů.',
   mine: 'Těží kámen a jeden druh rudy podle místa.',
   herbalist: 'Vyléčí dva trosečníky během jednoho dne.',
   armory: 'Z dělníka vycvičí bojovníka za jeden meč.',

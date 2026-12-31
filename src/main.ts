@@ -1,6 +1,6 @@
 import { createGame, type MapHooks } from './game';
 import './disaster-effects.css';
-import { missionAnimalActions } from './mission-panel';
+import { missionAnimalActions, hasMissionAction } from './mission-panel';
 import { renderMission } from './mission-objective';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, SAVE_KEY } from './game-save';
@@ -342,7 +342,8 @@ const hooks: MapHooks = {
       } else emptyPanel();
     } else if (view.kind === 'object') {
       const object = world.objects.find((o) => view.kind === 'object' && o.id === view.id);
-      if (object?.kind === 'cobra' || object?.kind === 'queen') missionAnimalActions(scene, object);
+      if (object && hasMissionAction(object, settlement.campaign?.mission))
+        missionAnimalActions(scene, object);
       if (object?.kind === 'wreck')
         renderStorage(
           settlement,
@@ -467,11 +468,13 @@ document.addEventListener('click', (event) => {
     const hero = scene.people.find((p) => p.id === order.dataset.hero);
     const animal = world.objects.find((o) => o.id === order.dataset.guardian);
     if (hero && animal) {
-      if (animal.kind === 'queen') {
-        scene.settlement.setAction(hero, 'catch');
+      if (animal.kind === 'queen' || animal.kind === 'poison') {
+        scene.settlement.setAction(hero, animal.kind === 'queen' ? 'catch' : 'mine');
         scene.settlement.target(hero, animal);
       } else if (!scene.settlement.hunt(hero, animal)) toast('Vezmi si kuš nebo luk a jeden šíp.');
-      scene.selectPerson(hero.id);
+      if (scene.settlement.campaign?.mission === 7) {
+        missionAnimalActions(scene, animal);
+      } else scene.selectPerson(hero.id);
       if (window.innerWidth <= 760) setSidebar(false);
     }
     return;
