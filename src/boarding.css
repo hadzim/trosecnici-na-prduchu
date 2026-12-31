@@ -7,117 +7,124 @@
   background: radial-gradient(ellipse at 50% 5%, #347476, #112e33 72%);
 }
 #boarding section {
-  width: min(100%, 108dvh, 1000px);
+  width: min(100%, max(380px, calc(139dvh - 310px)), 960px);
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 #boarding header,
-#boarding footer,
-.crew-buttons {
+.raid-hud,
+.paths {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 9px;
 }
 #boarding h1,
 #boarding p {
   margin: 0;
+  text-align: center;
 }
 #boarding h1 {
-  font-size: clamp(18px, 3vw, 26px);
+  font-size: clamp(17px, 3vw, 26px);
 }
 #boarding p {
   color: #e5efdf;
-  line-height: 1.4;
+  line-height: 1.35;
+  min-height: 2.7em;
+  font-size: clamp(14px, 2.4vw, 16px);
 }
 #boarding button,
 #boarding a {
   background: #234e52;
-  padding: 10px 15px;
+  padding: 11px 15px;
   border-radius: 10px;
   font-weight: bold;
   color: white;
   text-decoration: none;
-}
-#boarding button:disabled {
-  opacity: 0.55;
+  text-align: center;
+  touch-action: manipulation;
 }
 #boarding button:hover:enabled,
 #boarding a:hover {
-  outline: 2px solid #ffd675;
+  filter: brightness(1.13);
 }
 #boarding .deck {
-  background: repeating-radial-gradient(ellipse at 80% -20%, #42a6aa, #388f9d 27px, #43a1ad 31px);
-  border: 1px solid #ffffff44;
   position: relative;
   border-radius: 16px;
   overflow: hidden;
+  border: 1px solid #ffffff44;
+  box-shadow: 0 12px 25px #081e224d;
 }
 #boarding .deck canvas {
   display: block;
   width: 100%;
+  touch-action: none;
+  cursor: pointer;
 }
-#boarding [data-plank] {
+#boarding .raid-hud {
   position: absolute;
-  left: 34%;
-  width: 32%;
-  height: 15%;
+  inset: 10px 10px auto;
+  pointer-events: none;
+}
+#boarding .raid-hud > * {
   border-radius: 8px;
-  font-size: clamp(16px, 3vw, 25px);
-  text-shadow: 1px 2px 3px #241008;
-  background: transparent;
-  padding: 0;
+  padding: 7px 12px;
+  background: #102e36ed;
+  font-size: clamp(14px, 2.6vw, 21px);
+  font-weight: bold;
 }
-#boarding [data-plank='0'] {
-  top: 23%;
+#boarding #score {
+  color: var(--lime);
 }
-#boarding [data-plank='1'] {
-  top: 49.5%;
+#boarding progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--lime);
+  border: 0;
+  background: #0b373e;
 }
-#boarding [data-plank='2'] {
-  top: 76%;
+#boarding progress::-webkit-progress-bar {
+  background: #0b373e;
 }
-#boarding [data-guard] {
+#boarding progress::-webkit-progress-value {
+  background: var(--lime);
+}
+#boarding [data-lane] {
   flex: 1;
-  display: flex;
-  align-items: center;
-  padding: 3px;
-  border: 1px solid #ffffff44;
-  justify-content: center;
+  background: #166753;
+  white-space: pre;
+  font-size: clamp(16px, 3.8vw, 23px);
+  border: 3px solid transparent;
+  padding: 12px 4px;
 }
-#boarding small {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
+#boarding [data-lane].danger {
+  background: #983637;
 }
-#boarding .crew-buttons canvas {
-  width: 53px;
+#boarding [aria-pressed='true'] {
+  border-color: #ffe98e;
+  box-shadow: inset 0 0 18px #ffda6944;
 }
-#boarding :is(#battle-next, #battle-toggle:enabled, [aria-pressed='true']) {
+#boarding :is(#battle-next, #battle-toggle) {
   background: var(--lime);
   color: #182d27;
 }
-#boarding footer span {
-  flex: 1;
-}
-@media (max-width: 680px) {
-  #boarding [data-guard] {
-    flex-direction: column;
-    font-size: 12px;
-  }
-  #boarding small {
-    font-size: 10px;
-  }
+@media (max-width: 500px) {
   #boarding {
-    font-size: 13px;
+    padding: 8px;
   }
-  #boarding footer {
-    flex-wrap: wrap;
+  #boarding .raid-hud {
+    inset: 4px 4px auto;
   }
-  #boarding .crew-buttons canvas {
-    width: 42px;
+  #boarding .raid-hud > * {
+    padding: 5px 8px;
   }
-  #boarding .crew-buttons {
-    gap: 4px;
+  #boarding header > * {
+    font-size: 14px;
+  }
+  #boarding header :is(button, a) {
+    padding: 10px 9px;
   }
 }

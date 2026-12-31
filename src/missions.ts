@@ -14,8 +14,9 @@ export const MISSIONS = {
     name: 'Na lodi',
     seed: 2407,
     crew: 4,
-    story: 'Na obzoru se objevila černá vlajka. Piráti chtějí vaši mapu! Odrazte jejich útok.',
-    task: 'Poraz piráty.',
+    story:
+      'Ze čtyř kamarádů může být celá armáda! Proběhni palubou, sbírej posily a vybírej, které skupině pirátů se postavíš.',
+    task: 'Doběhni za kapitána aspoň s jedním členem posádky.',
   },
   3: {
     name: 'Pouštní ostrov',
