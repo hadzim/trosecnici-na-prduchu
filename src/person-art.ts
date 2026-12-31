@@ -301,10 +301,18 @@ function model(person: Settler, direction: number, phase: number, moving: boolea
   };
 }
 
-export function drawPortrait(canvas: HTMLCanvasElement, person: Settler, direction=1, phase?:number) {
+export function drawPortrait(
+  canvas: HTMLCanvasElement,
+  person: Settler,
+  direction = 1,
+  phase?: number,
+) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  model(person, direction, phase??0, phase!==undefined).m.draw(canvas.getContext('2d')!, { width: WIDTH, ground: GROUND });
+  model(person, direction, phase ?? 0, phase !== undefined).m.draw(canvas.getContext('2d')!, {
+    width: WIDTH,
+    ground: GROUND,
+  });
 }
 
 /** Bake the rounded model once per outfit/load, then only switch atlas frames. */

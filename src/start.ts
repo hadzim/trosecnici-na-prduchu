@@ -2,7 +2,7 @@ import './style.css';
 import './start.css';
 import { openChart } from './mission-menu';
 import { missionId, missionUrl } from './missions';
-import { parseSeed } from './game-options';
+import { parseGameOptions, parseSeed } from './game-options';
 import { launch, parseSave, readLocalSave, SAVE_LIMIT, type GameSave } from './game-save';
 
 function begin(saved?: GameSave) {
@@ -21,6 +21,12 @@ function begin(saved?: GameSave) {
     history.pushState({}, '', url);
   }
   document.querySelector<HTMLElement>('#start-menu')!.hidden = true;
+  const options = saved?.options ?? parseGameOptions(params);
+  if (options.mission === 2 && options.crew) {
+    const crew = options.crew;
+    void import('./boarding-view').then(({ playBoarding }) => playBoarding(crew));
+    return;
+  }
   document.querySelector<HTMLElement>('#app')!.hidden = false;
   void import('./main');
 }
