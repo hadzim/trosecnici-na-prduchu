@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CannonBattle, aim, shot, onArc } from '../../src/cannon';
 import { Campaign } from '../../src/campaign';
 import {
   equipArchers,
@@ -15,6 +16,60 @@ import { advanceSettler, createSettlers, key, type DeathSite } from '../../src/s
 import { Settlement, type BuildingKind } from '../../src/settlement';
 import { inventoryTotals } from '../../src/inventory';
 import { days } from '../../src/game-time';
+
+test('the first cannon shot starts the clock, misses allow a retry and pirates can sink us', () => {
+  const battle = new CannonBattle();
+  battle.advance(100);
+  assert.equal(battle.pirates[0].fuse, 10);
+  const miss = aim(1, 1);
+  const ball = shot(miss);
+  assert.deepEqual(onArc(ball, 1), ball.to);
+  assert.ok(onArc(ball, 0.5).y < ball.to.y);
+  battle.fire(miss);
+  battle.fire(aim(-0.36, 0.54));
+  battle.advance(1.2);
+  assert.equal(battle.sunk, 0);
+  assert.equal(battle.bursts[0].kind, 'miss');
+  assert.ok(battle.canShoot);
+  battle.advance(30);
+  assert.equal(battle.state, 'lost');
+  assert.equal(battle.hearts, 0);
+  assert.equal(battle.canShoot, false);
+});
+
+test('a late hit cannot undo an incoming cannonball', () => {
+  const battle = new CannonBattle();
+  battle.fire(aim(1, 0));
+  battle.advance(9.4);
+  battle.fire(aim(-0.36, 0.54));
+  battle.advance(1);
+  assert.equal(battle.sunk, 1);
+  assert.equal(battle.incoming.length, 1);
+  assert.equal(battle.hearts, 3);
+  battle.advance(1.8);
+  assert.equal(battle.hearts, 2);
+  assert.equal(battle.wave, 1);
+});
+
+test('six aimed shots win all three waves without taking damage', () => {
+  const battle = new CannonBattle();
+  for (const [side, power] of [
+    [-0.36, 0.54],
+    [0.66, 0.27],
+    [-0.72, 0.81],
+    [-0.85, 0.31],
+    [0.08, 0.87],
+    [0.85, 0.47],
+  ]) {
+    const direction = aim(side, power);
+    assert.ok(battle.target(shot(direction)));
+    battle.fire(direction);
+    battle.advance(3);
+  }
+  assert.equal(battle.state, 'won');
+  assert.equal(battle.hearts, 3);
+  assert.equal(battle.sunk, 6);
+});
 
 function mission(id: MissionId, crew = [2, 4, 7, 9]) {
   const world = generateWorld(MISSIONS[id].seed);
