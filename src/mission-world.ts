@@ -1,7 +1,7 @@
 import { ISLAND_KINDS, type AnimalKind } from './animal-rules';
 import { bodySize } from './body-size';
 import { MINERAL_MAX } from './minerals';
-import type { MissionId } from './missions';
+import { isSeaMission, type MissionId } from './missions';
 import { type Cell, key } from './settlers';
 import {
   MAP_SIZE,
@@ -29,7 +29,7 @@ export function shapeIsland(world: World, id: MissionId) {
     world.objects = world.objects.filter((o) => o.kind !== 'jaguar' && o.kind !== 'tiger');
     return;
   }
-  if (id === 2) return;
+  if (isSeaMission(id)) return;
   const wreck = world.objects.find((o) => o.kind === 'wreck')!;
   const random = randomFrom(world.seed + id);
   const grass = world.tiles.filter((t) => t.terrain === 'grass');

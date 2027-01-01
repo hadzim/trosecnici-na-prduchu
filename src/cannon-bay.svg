@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#48aece"/><stop offset=".65" stop-color="#96dee3"/><stop offset="1" stop-color="#ffebae"/>
+  </linearGradient>
+  <linearGradient id="water" x2="0" y2="1">
+    <stop stop-color="#459eb1"/><stop offset=".18" stop-color="#39bfc3"/>
+    <stop offset=".63" stop-color="#158baa"/><stop offset="1" stop-color="#085977"/>
+  </linearGradient>
+  <radialGradient id="glow"><stop stop-color="#ffee99"/><stop offset="1" stop-color="#ffffb0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wood" x2="0" y2="1">
+    <stop stop-color="#9a4e37"/><stop offset=".32" stop-color="#e99a54"/><stop offset="1" stop-color="#b55b38"/>
+  </linearGradient>
+  <pattern id="grain" width="297" height="73" patternUnits="userSpaceOnUse">
+    <path d="M1 7h87l30 6h90m34 0h38M48 51l95 1 36-7h66m-194-9h84m113-9h60M1 27h17" fill="none" stroke="#743324" stroke-width="3" opacity=".22"/>
+    <path d="M0 11h81l30 6h63m40 47h68M46 56l91 1 36-7h66" stroke="#ffda86" stroke-width="3" opacity=".3" fill="none"/>
+  </pattern>
+  <g id="cloud">
+    <path d="M0 0Q5-20 41-17Q55-51 88-38Q114-106 192-68Q226-53 229-35Q274-42 295-15Q329-16 336 1Z" fill="#fffae5"/>
+    <path d="M0 0L45-9L80-8Q114-36 161-19Q190-50 237-19Q279-23 284-8L336 1Z" fill="#c1e6e3"/>
+  </g>
+  <g id="palm">
+    <path d="M-5 5Q-3-47 20-67Q4-40 5 5" fill="#995035" stroke="#633829" stroke-width="2"/>
+    <path d="M18-64Q-19-98-44-44L-15-62L-14-55L-3-66L11-65Q-25-47-10-25L14-54L26-33L29-49L59-38Q56-64 22-67Q46-78 66-65Q50-93 16-71Q-7-104-28-81Q-2-83 18-64" fill="#12574b"/>
+    <path d="M-44-44Q-25-88 16-65Q-11-76-44-44M16-67Q48-93 66-65Q55-83 16-67M22-65Q57-64 59-38Q54-54 22-65" fill="#87ba40"/>
+  </g>
+  <g id="island">
+    <path d="M0 70L50 35L107 117L129 99L169 161H0" fill="#40898a"/>
+    <path d="M50 35L107 117L129 99L169 161H107L76 125L74 91Z" fill="#286272"/>
+    <path d="M0 141Q26 99 59 134Q97 97 113 140Q139 141 140 172H0" fill="#368350"/>
+    <use href="#palm" x="48" y="158"/><use href="#palm" transform="translate(97 164) scale(.64)"/>
+    <path d="M0 154L98 161L145 169L184 187L47 203L0 199" fill="#ffdc8a"/>
+    <path d="M0 199L48 206L198 187L157 174M20 216L166 201" fill="none" stroke="#d7fff1" stroke-width="5"/>
+  </g>
+  <g id="post">
+    <path d="M-23 6V-70H23V6Q0 22-23 6" fill="#844330" stroke="#562c23" stroke-width="4"/>
+    <path d="M-18-67H-4V5H-18" fill="#c46539"/>
+    <ellipse rx="23" ry="9" cy="-70" fill="#ffc16b" stroke="#743829" stroke-width="4"/>
+    <path d="M-24-50q24 10 48 0m-48 9q24 10 48 0m-48 9q24 10 48 0" fill="none" stroke="#ecc078" stroke-width="7"/>
+  </g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1000V158H0Z"/>
+<circle cx="701" cy="94" r="155" fill="url(#glow)"/><circle cx="701" cy="94" r="42" fill="#fff9cd"/>
+<use href="#cloud" x="-80" y="104"/><use href="#cloud" transform="translate(175 122) scale(.52)"/>
+<use href="#cloud" transform="translate(635 139) scale(.48)"/><use href="#cloud" x="745" y="99"/>
+<path d="M0 154L169 143L210 121L239 141L313 149L370 134L434 155L582 153L610 146L635 152L783 147L874 108L938 143L1000 126V170H0" fill="#6ba6a7"/>
+<path d="M0 155H1000V500H0" fill="url(#water)"/>
+<path d="M140 156H870M232 168H490M374 180H550M99 264H225M28 326H89M316 298H511M783 190H882M781 361H986M71 391H208" stroke="#aff9e6" stroke-width="3" opacity=".5"/>
+<path d="M628 159h147m-166 6h124m-69 7h99m-125 9h70m-31 6h64m-120 10h109m-36 10h93m-151 12h72m-32 19h85m-42 12h30m-109 8h56m-25 16h92m-141 21h41m18 13h69" stroke="#fff5ad" stroke-width="5" opacity=".57" stroke-linecap="round"/>
+<use href="#island"/><use href="#island" transform="translate(1000 25) scale(-.84 .84)"/>
+<g fill="none" stroke="#386476" stroke-width="3" stroke-linecap="round">
+  <path d="M466 62q12-4 18 5q6-13 18-12M514 43q10-2 14 4q6-11 13-9M535 81q8-2 12 4q5-10 11-8"/>
+</g>
+<!-- The edge of our ship and its perspective planking. -->
+<path d="M-10 419Q75 463 165 411Q221 443 301 430M699 430Q779 443 835 411Q925 463 1010 419" fill="none" stroke="#76462c" stroke-width="13"/>
+<path d="M-10 417Q75 461 165 409Q221 441 301 428M699 428Q779 441 835 409Q925 461 1010 417" fill="none" stroke="#ffd484" stroke-width="6"/>
+<path d="M0 435Q500 484 1000 435V660H0" fill="url(#wood)"/>
+<path d="M0 435Q500 484 1000 435V660H0" fill="url(#grain)"/>
+<path d="M210 454L-50 660M292 458L107 660M375 460L262 660M460 462L423 660M540 462L577 660M625 460L738 660M708 458L893 660M790 454L1050 660M20 608H147M225 535H337M663 535H775M853 608H980" stroke="#783521" stroke-width="6"/>
+<path d="M210 460L-41 660M292 466L115 660M375 472L270 660M460 480L430 660M540 480L570 660M625 472L730 660M708 466L885 660M790 460L1041 660" stroke="#ffc46d" stroke-width="3"/>
+<path d="M0 445Q500 494 1000 445" fill="none" stroke="#6e3428" stroke-width="34"/>
+<path d="M0 432Q500 481 1000 432" fill="none" stroke="#ee9c54" stroke-width="18"/>
+<path d="M0 425Q500 474 1000 425" fill="none" stroke="#ffcf77" stroke-width="5"/>
+<use href="#post" x="165" y="452"/><use href="#post" x="835" y="452"/>
+<use href="#post" x="15" y="450"/><use href="#post" x="985" y="450"/>
+</svg>

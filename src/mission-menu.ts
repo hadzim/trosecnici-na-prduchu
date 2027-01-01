@@ -1,5 +1,12 @@
 import './mission-menu.css';
-import { MISSIONS, missionUrl, type MissionId } from './missions';
+import {
+  CANNON_MISSION,
+  MISSIONS,
+  missionUrl,
+  missionNumber,
+  VOYAGE as route,
+  type MissionId,
+} from './missions';
 import { drawPortrait } from './person-art';
 import { SETTLER_PROFILES, createSettler } from './settlers';
 
@@ -18,14 +25,13 @@ function finished(id: MissionId) {
     return false;
   }
 }
-const route = Object.keys(MISSIONS).map(Number) as MissionId[];
 export function openChart(initial?: MissionId) {
   const dialog = document.querySelector<HTMLDialogElement>('#voyage-chart')!;
-  let selected = initial ?? route.find((id) => !finished(id)) ?? 1;
+  let selected: MissionId = initial ?? route.find((id) => !finished(id)) ?? 1;
   const crew = new Set<number>();
   dialog.innerHTML = `
     <div class="chart-heading"><h2 id="chart-title">Plavba mezi ostrovy</h2><button id="chart-back">Zpět</button></div>
-    <div class="chart-map">${route.map((id) => `<button data-mission="${id}" aria-pressed="false">${finished(id) ? '✓ ' : ''}${id}. ${MISSIONS[id].name.replace(/ostrov/i, (word) => '<span>' + word + '</span>')}</button>`).join('')}
+    <div class="chart-map">${route.map((id) => `<button data-mission="${id}" aria-pressed="false">${finished(id) ? '✓ ' : ''}${missionNumber(id)}. ${id === CANNON_MISSION ? 'Děla<span> na obzoru</span>' : MISSIONS[id].name.replace(/ostrov/i, (word) => '<span>' + word + '</span>')}</button>`).join('')}
     </div>
     <section class="mission-intro"><h3></h3><p></p><strong></strong></section>
     <div class="chart-heading"><h3>Vyber posádku <output></output></h3><button id="embark" disabled>Vyplout</button></div>
@@ -34,7 +40,8 @@ export function openChart(initial?: MissionId) {
   const portraits = dialog.querySelectorAll<HTMLButtonElement>('[data-crew]');
   function refresh() {
     const mission = MISSIONS[selected];
-    dialog.querySelector('.mission-intro h3')!.textContent = selected + '. ' + mission.name;
+    dialog.querySelector('.mission-intro h3')!.textContent =
+      missionNumber(selected) + '. ' + mission.name;
     dialog.querySelector('.mission-intro p')!.textContent = mission.story;
     dialog.querySelector('.mission-intro strong')!.textContent = mission.task;
     dialog.querySelector('output')!.textContent = crew.size + ' / ' + mission.crew;

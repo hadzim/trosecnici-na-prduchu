@@ -2,7 +2,7 @@ import type { BuildingKind } from './definitions';
 import type { Settlement } from './settlement';
 import type { Settler, WorkAction } from './settlers';
 
-import { isMissionBuilding, VILLAGE, type MissionId } from './missions';
+import { isSeaMission, isMissionBuilding, VILLAGE, type MissionId } from './missions';
 const steps = [
   { title: 'Rozhlédni se po ostrově', task: 'Vyber panáčka a pošli ho o políčko dál.' },
   { title: 'Dřevo na přístřešek', task: 'Pokácej strom a doprav do vraku alespoň 2 kusy dřeva.' },
@@ -48,14 +48,14 @@ export class Campaign {
   }
 
   allowsAction(action: WorkAction) {
-    if (this.mission) return this.mission !== 2;
+    if (this.mission) return !isSeaMission(this.mission);
     return this.step >= (actionUnlocks[action] ?? FINAL_CAMPAIGN_STEP);
   }
 
   allowsBuilding(kind: BuildingKind) {
     if (this.mission)
       return (
-        this.mission !== 2 &&
+        !isSeaMission(this.mission) &&
         (kind !== 'tailor' || this.mission === 6) &&
         (kind !== 'harbor' || this.mission === 1)
       );

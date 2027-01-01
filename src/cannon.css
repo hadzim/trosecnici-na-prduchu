@@ -1,0 +1,140 @@
+#cannon {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: auto;
+  background: radial-gradient(ellipse at 50% 32%, #245f69, #102e36 72%);
+}
+#cannon section {
+  width: min(100%, max(350px, calc((100dvh - 211px) * 1.515)), 1100px);
+  display: grid;
+  gap: 10px;
+}
+#cannon :is(header, .cannon-score) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#cannon :is(a, button) {
+  font-weight: 700;
+  font-size: clamp(13px, 2.4vw, 16px);
+  background: #26535a;
+  border-radius: 10px;
+  padding: 10px 15px;
+  color: #fff9de;
+  text-decoration: none;
+  text-align: center;
+}
+#cannon :is(a, button):hover {
+  filter: brightness(1.17);
+}
+#cannon :is(h1, h2, p) {
+  margin: 0;
+  text-align: center;
+}
+#cannon h1 {
+  font: 700 clamp(16px, 3vw, 26px) var(--display);
+}
+.cannon-score {
+  font-size: clamp(14px, 2.6vw, 19px);
+  font-weight: 700;
+}
+#cannon-health {
+  color: #ff846c;
+  letter-spacing: 0.12em;
+  font-size: 1.35em;
+}
+#cannon-sunk {
+  color: var(--lime);
+}
+.cannon-sea {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 22px #06141b55;
+}
+#cannon canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  background: #2593ac url('./cannon-bay.svg') center/cover no-repeat;
+}
+#cannon canvas:active {
+  cursor: grabbing;
+}
+#cannon [role='status'] {
+  font-size: clamp(16px, 2.5vw, 20px);
+  font-weight: bold;
+  color: #ffe09b;
+  min-height: 1.4em;
+}
+#cannon small {
+  font-size: clamp(13px, 2.1vw, 15px);
+  color: #d5e9e9;
+  text-align: center;
+  line-height: 1.45;
+}
+.cannon-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: #082831d9;
+  padding: 16px;
+}
+#cannon .cannon-message h2 {
+  color: #ffe09b;
+  font-size: clamp(22px, 4vw, 40px);
+}
+#cannon .cannon-message div {
+  display: flex;
+  gap: 8px;
+}
+#cannon #cannon-next,
+#cannon #cannon-retry:has(+ [hidden]) {
+  background: var(--lime);
+  color: var(--panel);
+}
+@media (max-width: 700px), (max-height: 610px) {
+  #cannon [role='status'] {
+    min-height: 2.7em;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 550px) {
+  #cannon {
+    padding: 8px;
+  }
+  #cannon header :is(a, button) {
+    padding: 10px 8px;
+  }
+}
+@media (pointer: coarse) {
+  #cannon small span {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #cannon {
+    padding: 4px;
+  }
+  #cannon section {
+    width: min(100%, calc((100dvh - 110px) * 1.515));
+    gap: 3px;
+  }
+  #cannon small {
+    display: none;
+  }
+  #cannon header :is(a, button) {
+    padding: 4px 8px;
+  }
+  #cannon .cannon-score,
+  #cannon [role='status'] {
+    font-size: 13px;
+  }
+}

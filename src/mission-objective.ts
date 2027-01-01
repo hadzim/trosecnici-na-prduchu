@@ -1,7 +1,7 @@
 import { BUILDING_NAMES } from './definitions';
 import type { IslandScene } from './game';
 import { markComplete } from './mission-menu';
-import { MISSIONS, missionId, type MissionId } from './missions';
+import { MISSIONS, missionNumber, nextMission, type MissionId } from './missions';
 
 export function renderMission(objective: HTMLElement, scene: IslandScene, id: MissionId) {
   const settlement = scene.settlement;
@@ -12,11 +12,12 @@ export function renderMission(objective: HTMLElement, scene: IslandScene, id: Mi
   const stamp = JSON.stringify([id, goals, campaign.complete, guards, enemies.map((o) => o.id)]);
   if (objective.dataset.stamp === stamp) return;
   objective.dataset.stamp = stamp;
-  const next = missionId(id + 1);
+  const next = nextMission(id);
+  const number = missionNumber(id);
   const title = MISSIONS[id].name;
   if (!objective.dataset.mission) {
     document.querySelector('#map-info-button h1')!.textContent = title.toLocaleUpperCase('cs');
-    document.querySelector('#map-info-button p')!.textContent = 'Kampaň · ' + id + '. mise';
+    document.querySelector('#map-info-button p')!.textContent = 'Kampaň · ' + number + '. mise';
     document
       .querySelector('#map-info-button')!
       .setAttribute('aria-label', 'Informace o mapě ' + title);
@@ -59,7 +60,7 @@ export function renderMission(objective: HTMLElement, scene: IslandScene, id: Mi
       6: 'Toulec je ušitý!',
       7: 'Kouzlo je zlomené. Ostrovy jsou v bezpečí!',
     };
-    objective.innerHTML = `<small>✓ ${id}. MISE · ${title}</small><h2>${victories[id]}</h2><a href="?vyprava=${next ?? ''}">${next ? 'Další mise · ' + MISSIONS[next].name : 'Zpět na mapu výpravy'} →</a>`;
+    objective.innerHTML = `<small>✓ ${number}. MISE · ${title}</small><h2>${victories[id]}</h2><a href="?vyprava=${next ?? ''}">${next ? 'Další mise · ' + MISSIONS[next].name : 'Zpět na mapu výpravy'} →</a>`;
     return;
   }
   const expanded = objective.querySelector('details')?.open ?? window.innerWidth > 680;
@@ -99,5 +100,5 @@ export function renderMission(objective: HTMLElement, scene: IslandScene, id: Mi
               : guards
                 ? `Na mýtině uprostřed džungle hledej korunku. Zbývají strážkyně (${guards}). Vyber strážkyni a pošli střelce. První tři postavy mají kuš a jeden šíp. Další šípy jsou ve vraku.`
                 : 'Vyber královnu a pošli k ní trosečníka. Sám si dojde pro lano. Stáj nepotřebuješ.';
-  objective.innerHTML = `<details ${expanded ? 'open' : ''}><summary>${id}. ${title} · ${id === 1 ? 'Vesnice ' + goals.reduce((n, g) => n + Math.min(g.built, g.needed), 0) + '/7' : MISSIONS[id].task}</summary>${list ? '<ul>' + list + '</ul>' : ''}<p>${hint}</p></details>`;
+  objective.innerHTML = `<details ${expanded ? 'open' : ''}><summary>${number}. ${title} · ${id === 1 ? 'Vesnice ' + goals.reduce((n, g) => n + Math.min(g.built, g.needed), 0) + '/7' : MISSIONS[id].task}</summary>${list ? '<ul>' + list + '</ul>' : ''}<p>${hint}</p></details>`;
 }

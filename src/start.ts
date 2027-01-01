@@ -1,7 +1,7 @@
 import './style.css';
 import './start.css';
 import { openChart } from './mission-menu';
-import { missionId, missionUrl } from './missions';
+import { CANNON_MISSION, missionId, missionUrl } from './missions';
 import { parseGameOptions, parseSeed } from './game-options';
 import { launch, parseSave, readLocalSave, SAVE_LIMIT, type GameSave } from './game-save';
 
@@ -22,6 +22,11 @@ function begin(saved?: GameSave) {
   }
   document.querySelector<HTMLElement>('#start-menu')!.hidden = true;
   const options = saved?.options ?? parseGameOptions(params);
+  if (options.mission === CANNON_MISSION && options.crew) {
+    const crew = options.crew;
+    void import('./cannon-view').then(({ playCannon }) => playCannon(crew));
+    return;
+  }
   if (options.mission === 2 && options.crew) {
     const crew = options.crew;
     void import('./boarding-view').then(({ playBoarding }) => playBoarding(crew));

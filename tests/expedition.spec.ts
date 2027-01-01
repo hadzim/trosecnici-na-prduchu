@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('map, four different crew members, finished village and save', async ({ page }) => {
   await page.goto('/');
   await page.locator('#start-campaign').click();
-  await expect(page.locator('[data-mission]')).toHaveCount(7);
+  await expect(page.locator('[data-mission]')).toHaveCount(8);
   for (const id of [0, 4, 8]) await page.locator('[data-crew="' + id + '"]').click();
   await expect(page.locator('#embark')).toBeDisabled();
   await page.locator('[data-crew="9"]').click();
@@ -81,7 +81,8 @@ test('desert crossbow completes after production, not at order time', async ({ p
     s.settlement.update(31, false);
     s.hooks.settlement(s.settlement);
   });
-  await expect(page.locator('#campaign-objective a')).toContainText('Džungle');
+  await expect(page.locator('#campaign-objective a')).toContainText('Děla na obzoru');
+  await expect(page.locator('#campaign-objective a')).toHaveAttribute('href', '?vyprava=8');
 });
 
 test('use the animal panel to shoot, then tame the queen without a stable', async ({ page }) => {

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" stroke-linejoin="round">
+<defs>
+  <linearGradient id="sail" x2="0.2" y2="1">
+    <stop stop-color="#181a2b"/><stop offset=".52" stop-color="#3d4153"/><stop offset="1" stop-color="#16182a"/>
+  </linearGradient>
+  <g id="gun"><circle r="7" fill="#141725" stroke="#f4b65d" stroke-width="2"/><circle r="4" fill="#000"/></g>
+</defs>
+<path d="M16 115L88 26L149 56L179 106M41 122L88 28L165 118M105 118L149 56L185 110" fill="none" stroke="#5b4135" stroke-width="2"/>
+<path d="M88 127V7M148 122V45M43 127L7 94" fill="none" stroke="#432a26" stroke-width="7" stroke-linecap="round"/>
+<path d="M87 116V6M147 121V46" stroke="#b37a48" stroke-width="2"/>
+<path d="M89 4Q109-2 122 6L139 3L129 13L135 21Q118 24 113 18L89 20Z" fill="#ec4439" stroke="#872c30" stroke-width="2"/>
+<path d="M148 42L177 49L148 55" fill="#ffb135"/>
+<path d="M16 99Q25 72 53 53L40 110Z" fill="#cc3b37" stroke="#5e2930" stroke-width="3"/>
+<path d="M133 58H166Q178 75 174 99Q152 91 127 103Z" fill="url(#sail)" stroke="#191727" stroke-width="3"/>
+<path d="M136 59H147Q160 77 156 95L143 97Q148 76 136 59M163 59L171 61Q181 80 175 100L169 98Q173 74 163 59" fill="#e24437"/>
+<path d="M52 34L129 31Q114 67 131 103Q89 92 39 106Q28 68 52 34Z" fill="url(#sail)" stroke="#171728" stroke-width="4"/>
+<path d="M56 35Q34 65 44 100M120 32Q102 63 119 98" fill="none" stroke="#767183" stroke-width="2"/>
+<path d="M44 34L138 30M123 58L177 58" stroke="#5b352a" stroke-width="6" stroke-linecap="round"/>
+<g fill="#fff2d6" stroke="#fff2d6" stroke-linecap="round">
+  <path d="M63 77L99 89M63 89L99 77" stroke-width="5"/>
+  <path d="M70 74V70C51 61 63 42 81 42C99 42 110 61 92 70V74H87V70H84V75H79V70H76V74Z"/>
+</g>
+<path d="M67 56L78 60Q77 68 70 65Q65 62 67 56M95 56L84 60Q85 68 92 65Q97 62 95 56M81 63L78 68H84Z" fill="#1e1f2c"/>
+<path d="M17 107L52 114H126V104H181L172 136L152 154H57L36 139Z" fill="#843d2b" stroke="#382027" stroke-width="5"/>
+<path d="M20 111L52 116H128V106H180V114H135V122H48Z" fill="#f3a043"/>
+<path d="M41 140L159 141L146 156H61Z" fill="#53282a"/>
+<path d="M38 138Q114 151 170 135" fill="none" stroke="#e4833a" stroke-width="4"/>
+<path d="M141 118H170L167 127H141Z" fill="#ffce66"/>
+<use href="#gun" x="61" y="130"/><use href="#gun" x="86" y="131"/><use href="#gun" x="111" y="131"/>
+<path d="M26 148L48 152L43 146Q74 156 101 152L123 155L167 146L154 152L187 150Q157 162 95 158Q35 161 26 148Z" fill="#ebffed"/>
+</svg>

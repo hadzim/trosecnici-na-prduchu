@@ -1,6 +1,8 @@
 import type { BuildingKind } from './definitions';
 import type { Settler } from './settlers';
 
+// Save files and completion marks use stable IDs, even if the voyage changes.
+export const CANNON_MISSION = 8;
 export const MISSIONS = {
   1: {
     name: 'Ostrov Prduch',
@@ -25,6 +27,14 @@ export const MISSIONS = {
     story:
       'Mezi dunami se zelená oáza. Velbloudi vás dovedli k palmám. Ze dřeva, lana a oceli tu můžete vyrobit kuš.',
     task: 'Vyrob kuš v kovárně.',
+  },
+  [CANNON_MISSION]: {
+    name: 'Děla na obzoru',
+    seed: 2413,
+    crew: 4,
+    story:
+      'Piráti zatarasili cestu do džungle! Táhni dolů a do strany jako u praku. Až zaměřovač zezelená, pusť kouli. Odpočet začíná první ranou.',
+    task: 'Potop šest pirátských lodí. Při třetím zásahu se vaše loď potopí.',
   },
   4: {
     name: 'Džungle',
@@ -60,6 +70,16 @@ export const MISSIONS = {
   },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
+export const VOYAGE: readonly MissionId[] = [1, 2, 3, CANNON_MISSION, 4, 5, 6, 7];
+export function missionNumber(id: MissionId) {
+  return VOYAGE.indexOf(id) + 1;
+}
+export function nextMission(id: MissionId): MissionId | undefined {
+  return VOYAGE[missionNumber(id)];
+}
+export function isSeaMission(id: MissionId) {
+  return id === 2 || id === CANNON_MISSION;
+}
 export function missionId(value: unknown): MissionId | undefined {
   if (typeof value === 'number' && Object.hasOwn(MISSIONS, value)) return value as MissionId;
 }
