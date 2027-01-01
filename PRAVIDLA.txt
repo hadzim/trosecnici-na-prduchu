@@ -576,7 +576,7 @@ zpřístupní ostatní akce a budovy volné hry. Uložená hra si pamatuje etapu
 KAMPAŇ – PLAVBA MEZI OSTROVY
 ------------------------------
 
-Na mapě najdeš šest ostrovů a loď. Všech sedm misí můžeš zkoušet
+Na mapě najdeš šest ostrovů a dva námořní souboje. Všech osm misí můžeš zkoušet
 v libovolném pořadí. Po výhře můžeš rovnou přejít k výběru posádky
 pro další misi.
 Před každou misí vyber čtyři postavy a stiskni Vyplout. Když se
@@ -586,7 +586,7 @@ Každá mise má vlastní zásoby a začíná s novou posádkou. Během roku
 nepřibývají další lidé. Na ostrovech mají trosečníci neomezené životy,
 vrak pojme 30 věcí a v nabídce staveb najdeš i tři nové budovy.
 Přehled úkolu nad mapou můžeš kliknutím sbalit. Přes informace o mapě
-uložíš rozehranou ostrovní misi. Krátký souboj na lodi můžeš pozastavit
+uložíš rozehranou ostrovní misi. Oba souboje na lodi můžeš pozastavit
 a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
 
 1. Ostrov Prduch
@@ -634,7 +634,26 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    za 30 bodů, kuš za 90. Šípy vyzvedneš jako ostatní výzbroj.
    Další šíp vyrobíš v kovárně za 1 dřevo.
 
-4. Džungle
+4. Děla na obzoru
+   Mezi pouští a džunglí číhá šest pirátských lodí. V první vlně
+   potkáš jednu, ve druhé dvě a ve třetí tři. Na první ránu máš
+   času, kolik chceš. Teprve tvůj výstřel spustí odpočet.
+
+   Chyť dělo nebo jiné místo v obrázku a táhni prstem nebo myší
+   dolů a do strany jako u praku. Táhni doprava pro střelu doleva
+   a naopak. Čím víc táhneš dolů, tím dál koule doletí. Tečky
+   ukazují její dráhu. Miř na trup lodi u hladiny. Až se v zaměřovači
+   objeví zelená fajfka, pusť. Můžeš také mířit šipkami a vystřelit
+   mezerníkem.
+
+   Na potopení pirátské lodi stačí jedna přesná rána. Až jí
+   doběhne odpočet nad plachtou, sama vystřelí a začne znovu
+   nabíjet. Pozor, její koule doletí i po potopení lodi!
+   Každý zásah ti vezme jedno ze tří srdíček. Když přijdeš
+   o poslední, zkus souboj znovu. Potop všech šest lodí a zůstaň
+   nad vodou, abys mohl vyplout do džungle.
+
+5. Džungle
    Mezi vysokými stromy žijí hadi, tygři a jaguáři. Hledej mýtinu
    s královskou kobrou. Poznáš ji podle zlaté korunky. Tři červené
    kobry ji brání i proti skupině. První tři vybrané postavy začínají
@@ -644,7 +663,7 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    ochočit královnu. Dojde si pro lano a královna ho pak následuje.
    Stáj na to nepotřebuješ.
 
-5. Kamenný ostrov
+6. Kamenný ostrov
    Fialové krystaly skrývají kouzelný jed. Pomocí tlačítka Ukázat
    krystaly najdeš skálu. Klikni na Vytěžit jed u jména trosečníka.
    Vezme si krumpáč a začne těžit. Každý krystal dá jeden jed.
@@ -654,7 +673,7 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    Automatika umí potřebný jed vytěžit a přinést k objednávce.
    Výroba zabere půl dne. Mise končí dokončením prvního šípu.
 
-6. Bažina
+7. Bažina
    První vybraná postava má kuš a jeden šíp. Klikni na Ukázat hada
    a vyber střelce. Z uloveného hada zůstane na zemi jedna hadí kůže.
    Krejčovna stojí 3 dřeva a 2 kameny. Nosiči přinesou kůži ke krejčímu.
@@ -667,7 +686,7 @@ a opakovat. Fajfky za dokončené mise si pamatuje prohlížeč.
    Střelec střílí na vybraný cíl, dokud ho nepřemůže nebo mu nedojdou
    vhodné šípy. Při sundání toulce se jeho obsah vysype na zem.
 
-7. Ledový ostrov
+8. Ledový ostrov
    Každý ze čtyř trosečníků přistane s kuší a toulcem s pěti otrávenými
    šípy. Ostatní výstroj zůstane ve vraku. V kovárně můžeš vyrobit
    další otrávené šípy jako na Kamenném ostrově.
